@@ -1,0 +1,71 @@
+## Konteks Masalah
+
+Saat rilis makin sering, gerbang keamanan sering jadi korban: tiap tim mengecek ala kadarnya dengan
+standar berbeda, hasil scan tersebar di banyak dashboard, dan keputusan "boleh rilis atau tidak" jadi
+lambat atau asal lolos. Akibatnya rilis yang mengandung kerentanan tetap keluar karena tak ada yang
+melihat gambaran utuhnya. Kamu butuh gerbang terakhir yang konsisten untuk SEMUA rilis — checklist
+seragam dan laporan gabungan — tanpa memperlambat kecepatan DevOps. Bab ini soal inspeksi sebelum berlayar itu.
+
+## Cerita
+
+Sebelum kapal berlayar, ada inspeksi terakhir — cek semua sistem, semua muatan, semua izin.
+Bab ini bahas gerbang terakhir sebelum rilis: kebijakan tinjauan keamanan yang harus dilewati
+tiap rilis baru, secepat apa pun rilis itu perlu keluar.
+
+## Konsep
+
+- **Kebijakan tinjauan keamanan untuk rilis** — aturan baku APA yang wajib dicek sebelum
+  sebuah rilis diizinkan lanjut ke produksi.
+- **Daftar periksa dan alat keamanan** — checklist konkret + tool otomatis yang dipakai buat
+  eksekusi tinjauan itu secara konsisten (gak beda-beda tiap orang yang review).
+- **Kerangka kerja keamanan BDD (Behavior-Driven Development)** — pengujian keamanan ditulis
+  dalam skenario "Given-When-Then" yang bisa diintegrasikan ke pengujian integrasi otomatis.
+- **Hasil pengujian terkonsolidasi** — dari berbagai alat pengujian (SAST, DAST, dependency
+  check, dll), hasilnya perlu DIGABUNG jadi satu laporan biar gampang diambil keputusan
+  "boleh rilis atau enggak".
+
+## Mekanisme
+
+Gerbang rilis bekerja dengan menstandarkan APA yang dicek jadi kebijakan + checklist yang sama untuk
+semua tim — sehingga keputusan tak bergantung siapa yang kebetulan review. Agar konsisten & cepat,
+pengecekannya diotomatiskan; kerangka BDD ("Given-When-Then") membuat skenario keamanan bisa dibaca tim
+non-security sekaligus dijalankan sebagai pengujian integrasi otomatis. Kunci keputusan ada di
+**konsolidasi**: hasil dari SAST, DAST, dependency scan, dll digabung jadi SATU laporan, sehingga
+gambaran risiko utuh terlihat sekali pandang dan "boleh rilis atau tidak" bisa diputuskan cepat — bukan
+menyusun potongan dari banyak dashboard terpisah. Rilis cepat tetap punya gerbang; bedanya gerbang itu otomatis, bukan dihapus.
+
+## Command
+
+Bab ini soal KEBIJAKAN & PROSES rilis, bukan tool teknis baru (tool-nya sudah dibahas di Bab
+12-13). Yang perlu kamu bawa:
+
+- Checklist rilis harus KONSISTEN buat semua tim, bukan tergantung siapa yang kebetulan
+  review hari itu
+- Hasil dari banyak alat pengujian (SAST, DAST, dependency scan) perlu digabung jadi SATU
+  laporan terkonsolidasi — kalau tersebar di banyak dashboard, keputusan "boleh rilis" jadi
+  lambat dan gampang kelewat
+- Rilis yang cepat tetap butuh gerbang keamanan — bedanya, gerbang itu harus OTOMATIS dan
+  cepat juga, bukan dihapus
+
+**Kapan ini kepakai:**
+
+- Rilis makin sering tapi checklist keamanan masih manual dan beda-beda tiap tim → standardisasi
+  jadi kebijakan tinjauan rilis yang seragam
+- Hasil scan tersebar di banyak tool berbeda → bangun laporan terkonsolidasi biar keputusan
+  rilis lebih cepat diambil
+
+## Jebakan Umum
+
+- Membiarkan tiap tim punya checklist rilis sendiri-sendiri — standar jadi tak konsisten dan celah
+  lolos tergantung siapa yang review; standarkan jadi satu kebijakan tinjauan rilis untuk semua
+- Menghapus gerbang keamanan demi kecepatan rilis — rilis rentan langsung ke produksi; jangan hapus
+  gerbangnya, jadikan otomatis & cepat (dengan laporan terkonsolidasi) supaya tak jadi bottleneck
+
+## Referensi
+
+Sumber: **Hands-On Security in DevOps** (Tony Hsu) — Bab 16 (Penilaian Keamanan untuk Rilis
+Baru): kebijakan tinjauan keamanan rilis, daftar periksa & alat keamanan, kerangka kerja BDD,
+dan hasil pengujian terkonsolidasi.
+
+Selanjutnya: **Mata-Mata Musuh** — kamu akan mendalami inspeksi & intelijen ancaman untuk mengenali
+serangan sebelum menghantam.

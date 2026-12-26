@@ -1,0 +1,122 @@
+## Konteks Masalah
+
+Kamu perlu memproses file log 10GB untuk mencari pola, tapi begitu kamu `read()` seluruhnya ke memori,
+laptop langsung kehabisan RAM dan mati — `pandas` saja butuh RAM beberapa kali lipat ukuran file.
+Data adalah bahan bakar ML dan analitik, tapi data besar tidak bisa diperlakukan seperti data kecil.
+Kamu butuh cara memproses berkas raksasa sepotong demi sepotong tanpa memuat semuanya sekaligus,
+dan tahu kapan sebuah data sudah terlalu besar untuk satu mesin.
+
+## Cerita
+
+Robotmu udah jago ramal (ML) dan urus infrastruktur. Sekarang saatnya kuasai fondasi yang jadi
+bahan bakar semuanya: **data itu sendiri**. Kilang data ini punya dua level: **data kecil** yang
+muat di laptop, dan **Big Data** yang butuh mesin khusus.
+
+## Konsep
+
+- **Uji laptop**: kalau alat/data itu bisa diproses di laptop biasa, itu "data kecil". Kalau
+  gak muat, itu "Big Data" — butuh alat khusus (contoh: `pandas` butuh RAM 5-10x ukuran
+  dataset, jadi file 2GB bisa bikin laptop nyerah).
+- Pernyataan **`with`** = pola favorit Python untuk baca/tulis file — otomatis tutup handle file,
+  mencegah bug lupa `close()`.
+- **Generator** (`yield`) = cara memproses file BESAR baris-per-baris tanpa memuat semuanya
+  ke memori sekaligus — disebut evaluasi "malas" (lazy).
+- Format data umum yang wajib dikuasai: **JSON**, **YAML**, `pickle` (serialisasi objek Python).
+
+## Mekanisme
+
+Fungsi biasa mengumpulkan seluruh hasil di memori sebelum mengembalikannya; **generator** (`yield`)
+berbeda — ia menghasilkan satu nilai, lalu "membeku" di tempat sampai kamu minta nilai berikutnya.
+Artinya file 10GB diproses satu baris pada satu waktu, dan hanya baris itu yang ada di memori — inilah
+evaluasi "malas" (lazy). Kamu bisa merangkai beberapa generator jadi pipeline, dan data mengalir
+melewatinya sepotong-sepotong, bukan sekaligus. "Uji laptop" adalah aturan praktis di balik ini: kalau
+data muat & bisa diproses di laptop, perlakukan sebagai data kecil; kalau tidak, itu Big Data yang butuh alat khusus.
+
+## Command
+
+Tulis ke file dengan `with` (otomatis nutup handle):
+
+```python
+with open("containers.txt", "w") as file_to_write:
+    file_to_write.write("Pod\n")
+    file_to_write.write("Service\n")
+```
+
+- `with` menangani boilerplate tutup file secara otomatis
+- Analoginya: nulis catatan, buku otomatis nutup sendiri pas selesai
+
+Baca file kembali:
+
+```python
+with open("containers.txt") as file_to_read:
+    lines = file_to_read.readlines()
+print(lines)  # ['Pod\n', 'Service\n', ...]
+```
+
+- Analoginya: buka lagi buku catatan, baca isi per baris
+
+Proses file BESAR baris-per-baris pakai generator (hemat memori):
+
+```python
+def process_file_lazily():
+    with open("containers.txt") as file_to_read:
+        for line in file_to_read.readlines():
+            yield line
+
+pipeline = process_file_lazily()
+lowercase = (line.lower() for line in pipeline)
+print(next(lowercase))
+```
+
+- `yield` bikin fungsi jadi generator — cuma proses SATU baris dalam satu waktu, bukan muat
+  semua ke memori
+- Cocok buat file log raksasa yang gak muat kalau dibaca sekaligus
+- Analoginya: baca buku setebal apa pun, cukup satu halaman di tangan tiap saat, bukan seluruh
+  bukunya diangkat sekaligus
+
+Baca & tulis data terstruktur pakai YAML:
+
+```python
+import yaml
+
+with open("config.yaml") as opened_file:
+    config = yaml.safe_load(opened_file)
+
+with open("output.yaml", "w") as opened_file:
+    yaml.dump(config, opened_file)
+```
+
+- `yaml.safe_load` membaca YAML jadi dict Python; `yaml.dump` sebaliknya
+- Analoginya: alih bahasa antara format catatan konfigurasi dan struktur data Python
+
+**Kapan ini kepakai:**
+
+- File log/data terlalu besar buat dimuat sekaligus → generator, bukan `read()` biasa
+- Butuh cek dulu apakah pandas cukup atau perlu alat Big Data → uji laptop (muat RAM atau tidak)
+- Baca/tulis file konfigurasi (mis. Kubernetes manifest, Docker Compose) → `yaml.safe_load`/
+  `yaml.dump`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "python", output: "Python 3.11.4" },
+    { cmd: ">>> with open('containers.txt') as f:\n...     print(f.readlines())", output: "['Pod\\n', 'Service\\n', 'Volume\\n']" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Membaca file besar dengan `read()`/`readlines()` sekaligus — memori jebol dan program mati;
+  untuk file raksasa pakai generator/iterasi baris-per-baris supaya hemat memori
+- Memakai `yaml.load` biasa (bukan `yaml.safe_load`) pada file dari sumber tak tepercaya — YAML
+  penuh bisa mengeksekusi kode berbahaya; selalu `safe_load` untuk data yang bukan kamu yang buat
+
+## Referensi
+
+Sumber: **Python for DevOps** (Noah Gift dkk) — Bab 15 (Rekayasa Data): konsep data kecil vs Big
+Data ("uji laptop"), pola `with` untuk baca/tulis file, generator (`yield`) untuk pemrosesan hemat
+memori, dan modul `yaml` untuk data terstruktur.
+
+Selanjutnya: **Ruang Cerita Veteran** — misi terakhir Bengkel Automasi: mendengar kisah nyata para
+praktisi DevOps sebelum menghadapi Boss Fight.

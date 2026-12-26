@@ -1,0 +1,103 @@
+## Konteks Masalah
+
+Kamu ketik sebuah perintah dan muncul `command not found`, padahal kamu YAKIN sudah menginstalnya.
+Atau sebuah perintah berperilaku aneh dan kamu curiga itu "bukan yang asli". Atau kamu lupa opsi
+sebuah perintah dan gak mau nebak-nebak yang bisa berbahaya. Kamu butuh cara buat menyelidiki
+perintah itu sendiri: apa dia, di mana filenya, dan cara pakainya menurut manual resmi.
+
+## Cerita
+
+Kamu sudah punya beberapa jurus. Tapi jurus apa lagi yang tersedia? Dan kalau kamu lupa cara
+pakainya, ke mana harus bertanya? Setiap petualang sejati tahu di mana kitab jurus disimpan.
+
+## Konsep
+
+Sebuah "perintah" di Linux sebenarnya bisa berupa beberapa jenis: **builtin** (bagian dari shell
+itu sendiri, seperti `cd`), **alias** (nama pendek untuk perintah panjang), atau **program**
+yang benar-benar berupa file di disk (seperti `ls`). Tahu bedanya membantumu paham kenapa
+sebuah perintah kadang berperilaku unik.
+
+## Mekanisme
+
+Saat kamu ketik nama perintah, shell mengecek berurutan: apakah ini alias? builtin? kalau bukan,
+dia menyusuri folder-folder di variabel `PATH` satu per satu sampai nemu file program yang namanya
+cocok. `type` menunjukkan hasil keputusan itu; `which` menunjukkan file mana yang akhirnya
+dipilih. Kalau perintahmu "gak ketemu", biasanya foldernya memang gak ada di `PATH`.
+
+## Command
+
+Cari tahu sebuah perintah itu jenisnya apa:
+
+```bash
+type ls
+```
+
+- `type` ngasih tahu perintah itu alias, builtin, atau program di disk
+- Analoginya: cek identitas sebuah jurus sebelum dipakai
+
+Cari tahu **di mana** file program sebuah perintah berada:
+
+```bash
+which python3
+```
+
+- `which` mencari lokasi file program di `PATH` (daftar folder yang dicari shell)
+- Analoginya: tanya alamat gudang tempat senjata itu disimpan
+
+Butuh manual lengkap sebuah perintah? Buka `man`:
+
+```bash
+man ls
+```
+
+- `man` = *manual*, buku petunjuk resmi tiap perintah. Panah/Space gulir, `q` keluar
+- Analoginya: buka kitab jurus buat baca semua gerakan yang tersedia
+
+Cari kata kunci di dalam manual:
+
+```bash
+man -k copy
+```
+
+- `-k` mencari perintah yang deskripsinya mengandung kata tertentu
+- Analoginya: cari indeks kitab jurus berdasarkan kata kunci
+
+Beberapa perintah punya bantuan singkat tanpa buka manual penuh:
+
+```bash
+ls --help
+```
+
+- `--help` menampilkan ringkasan opsi yang tersedia, lebih cepat dari `man`
+- Analoginya: contekan kilat di sudut kitab
+
+**Kapan ini kepakai:**
+
+- Lupa opsi sebuah perintah → `man <perintah>` atau `<perintah> --help`
+- Command gak ketemu padahal yakin sudah terpasang → cek `which`/`type`
+- Belajar perintah baru dari kolega → tanya `type` biar tahu itu alias atau program asli
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "type ls", output: "ls is aliased to `ls --color=auto'" },
+    { cmd: "type cd", output: "cd is a shell builtin" },
+    { cmd: "which python3", output: "/usr/bin/python3" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Nyerah pas lihat `command not found` tanpa cek `PATH` — sering perintahnya ADA, cuma foldernya
+  belum masuk `PATH`; `type`/`which` langsung nunjukin masalahnya sebelum kamu install ulang sia-sia
+- Menyamakan `man` dengan `--help` — `man` = manual lengkap (buka pakai penavigasi, `q` buat keluar),
+  `--help` = ringkasan kilat; pemula sering terjebak di dalam `man` gak tahu cara keluarnya (`q`)
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 5 (Bekerja dengan Perintah): `type`,
+`which`, `man`, `man -k`, dan `--help`.
+
+Selanjutnya: **Aliran Sungai** — setelah kenal perintah satu per satu, kamu akan menyambungkan
+output satu perintah ke input perintah lain lewat pengalihan dan pipa.

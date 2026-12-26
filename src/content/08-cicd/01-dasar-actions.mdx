@@ -1,0 +1,70 @@
+## Konteks Masalah
+
+Dulu, kode di GitHub hanya "diam" — untuk membangun & mengetesnya otomatis tiap ada perubahan, kamu
+harus menyambungkan alat CI/CD terpisah (Jenkins, Travis) yang dikonfigurasi di tempat lain, dikelola
+sendiri, dan gampang lepas sinkron dari repo. Setup-nya ribet, dan konfigurasinya tak ikut ter-versi
+bersama kode. GitHub Actions lahir untuk menjawab itu: mesin otomasi yang hidup LANGSUNG di dalam repo,
+sehingga "apa yang terjadi saat kode berubah" tersimpan sebagai kode di sampingnya.
+
+## Cerita
+
+Selamat datang di **Pabrik Pipeline**. Dulu, tiap perubahan kode di GitHub harus diproses manual
+atau lewat alat luar (Jenkins, Travis CI) buat di-build dan dites otomatis. Sekarang GitHub punya
+mesinnya SENDIRI: **GitHub Actions** — otomasi yang hidup langsung di dalam repo-mu.
+
+## Konsep
+
+- **GitHub Actions** = proses SDLC (Software Development Life Cycle) end-to-end yang berpusat
+  di GitHub — platform otomatisasi + kerangka kerja terintegrasi, gak perlu alat CI/CD terpisah lagi.
+- Sebagai **platform otomatisasi**: kamu tentukan APA, KAPAN, dan BAGAIMANA respons
+  otomatis terhadap event GitHub (push, pull request, dll) — semua definisi tersimpan sebagai
+  KODE di repo-mu sendiri.
+- Sebagai **kerangka kerja**: event memicu **workflow** yang tersimpan di repo, yang menjalankan
+  tugas di sistem bernama **runner**, lewat urutan **langkah (steps)** — baik memicu action siap
+  pakai maupun menjalankan perintah shell biasa.
+- Ada **Marketplace** aksi publik siap pakai — gak perlu tulis semua otomasi dari nol.
+- Model biaya: **gratis** untuk repo publik & jatah tertentu di repo privat, **berbayar** kalau
+  pemakaian menit runner melebihi jatah.
+
+## Mekanisme
+
+Inti GitHub Actions adalah rantai event → workflow → runner. Tiap kejadian di repo (push, pull request,
+jadwal, dll) bisa memicu **workflow** — file YAML yang tersimpan di `.github/workflows/`. Saat terpicu,
+GitHub menyiapkan sebuah **runner** (mesin sementara), meng-clone repo, lalu menjalankan **langkah-langkah**
+workflow satu per satu — bisa memanggil action siap pakai dari Marketplace atau menjalankan perintah
+shell. Karena definisinya kode di dalam repo, otomasi ikut ter-versi, ter-review, dan berpindah bersama
+kode — bukan setelan tersembunyi di server CI terpisah.
+
+## Command
+
+Bab ini murni konsep pengantar — belum ada perintah teknis baru yang diperkenalkan (workflow
+YAML pertama baru muncul di bab berikutnya). Yang perlu kamu bawa dari bab ini:
+
+- GitHub Actions cocok dipakai kalau tim SUDAH investasi di ekosistem GitHub — otomasi jadi
+  terpusat di satu tempat, gak perlu kelola tool CI/CD terpisah
+- Sebelum pindah dari CI/CD lama, pertimbangkan: seberapa banyak kamu mau pakai action publik
+  vs bikin sendiri, dan berapa besar kebutuhan manajemen artefak build
+
+**Kapan ini kepakai:**
+
+- Tim sudah pakai GitHub untuk kode, mau otomasi test/build/deploy tanpa tool terpisah →
+  GitHub Actions
+- Butuh alur kerja yang tersimpan & versioned bareng kode → workflow YAML di repo, bukan
+  konfigurasi di tool eksternal
+- Mau hemat waktu bangun otomasi dari nol → cari dulu di Marketplace action publik
+
+## Jebakan Umum
+
+- Mengira menit runner selalu gratis — repo privat punya jatah terbatas dan kelebihannya berbayar;
+  pantau pemakaian, terutama workflow yang sering jalan atau lama
+- Menyalin action publik dari Marketplace tanpa memeriksanya — action pihak ketiga berjalan dengan
+  akses ke repo/rahasiamu; pakai yang tepercaya dan pin ke versi tertentu (dibahas di bab keamanan nanti)
+
+## Referensi
+
+Sumber: **Learning GitHub Actions** (Brent Laster) — Bab 1 (Dasar-dasar): definisi GitHub Actions
+sebagai platform otomatisasi + kerangka kerja, kasus penggunaan, model biaya gratis/berbayar,
+dan kapan sebaiknya beralih ke GitHub Actions.
+
+Selanjutnya: **Roda Gigi Utama** — kamu akan membedah cara kerja internal Actions: event, workflow,
+job, dan runner bekerja bersama.

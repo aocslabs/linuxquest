@@ -1,0 +1,67 @@
+## Konteks Masalah
+
+Banyak tim mengadopsi kerangka kerja keamanan (SDL/SAMM) di atas kertas, lalu heran kenapa tak berjalan:
+tim tak konsisten memakainya, checklist cuma dicek saat mau rilis, dan keamanan tetap terasa sebagai
+beban tempelan. Akar masalahnya sering BUKAN kerangka kerjanya, melainkan aspek non-teknis yang diremehkan —
+pelatihan dan budaya. Bab ini menghadirkan studi kasus nyata (termasuk Microsoft) untuk menunjukkan
+bagaimana proses, budaya, dan tool harus berjalan bersama agar program keamanan benar-benar hidup.
+
+## Cerita
+
+Cerita dari garnisun lain sering lebih ngena daripada teori kering. Bab ini ngajak kamu lihat
+dua studi kasus NYATA gimana program jaminan keamanan diterapkan — dari kerangka kerja
+raksasa (Microsoft) sampai budaya kerja sehari-hari.
+
+## Konsep
+
+- **Microsoft SDL + SAMM** — studi kasus gimana dua kerangka kerja (dari Bab 3) DIGABUNG
+  dalam praktik nyata, bukan dipilih salah satu doang.
+- **Pelatihan & kesadaran keamanan (security training & awareness)** — bagian NON-TEKNIS yang
+  krusial; kerangka kerja sebagus apa pun gak berguna kalau timnya gak paham cara pakainya.
+- **Budaya keamanan (security culture)** — keamanan harus jadi kebiasaan sehari-hari tim,
+  bukan checklist yang cuma dicek pas mau rilis.
+- **Kerangka kerja keamanan web** — contoh konkret gimana teori keamanan diterjemahkan jadi
+  library/tool yang dipakai tim development sehari-hari.
+- **Integrasi keamanan ke DevOps** — studi kasus ini nunjukin gimana ketiga elemen (proses,
+  budaya, tool) harus jalan BARENGAN, gak bisa cuma salah satu.
+
+## Mekanisme
+
+Bab ini kumpulan studi kasus, jadi "mekanisme"-nya bersifat organisasi: pelajaran berulang dari kasus
+nyata adalah bahwa program keamanan yang berhasil menopang tiga kaki sekaligus — PROSES (kerangka seperti
+SDL/SAMM yang digabung, bukan dipilih salah satu), BUDAYA (keamanan jadi kebiasaan harian tim), dan TOOL
+(teori diterjemahkan jadi library/alat yang benar-benar dipakai developer). Kalau salah satu kaki lemah —
+misalnya proses ada tapi tim tak dilatih memakainya — keseluruhannya goyah. Itu sebabnya kasus-kasus ini
+menekankan pelatihan & budaya yang sering diremehkan sebagai penentu apakah kerangka kerja benar-benar dijalankan.
+
+## Command
+
+Bab ini studi kasus naratif, bukan tutorial teknis. Yang perlu kamu bawa:
+
+- Kerangka kerja (SDL/SAMM) doang gak cukup — pelatihan dan budaya harus jalan bareng biar
+  kerangka kerja itu benar-benar dipakai
+- "Aspek non-teknis" (training, budaya) sering diremehkan padahal jadi faktor penentu
+  keberhasilan program keamanan di kasus nyata
+
+**Kapan ini kepakai:**
+
+- Sudah punya kerangka kerja keamanan tapi tim gak konsisten pakainya → masalahnya mungkin
+  di training/budaya, bukan di kerangka kerjanya
+- Mau mulai program jaminan keamanan tapi bingung mulai dari mana → pelajari studi kasus
+  yang mirip skala organisasimu
+
+## Jebakan Umum
+
+- Memasang kerangka kerja keamanan tanpa pelatihan & pembentukan budaya — tim tak konsisten memakainya
+  dan kerangka itu jadi dokumen mati; investasikan di training dan budaya, bukan cuma proses
+- Mengandalkan hanya satu kaki (mis. beli tool keamanan mahal saja) — tanpa proses & budaya pendamping,
+  tool tak dipakai maksimal; garap proses + budaya + tool bersamaan
+
+## Referensi
+
+Sumber: **Hands-On Security in DevOps** (Tony Hsu) — Bab 5 (Studi Kasus - Program Jaminan
+Keamanan): studi kasus Microsoft SDL + SAMM, pelatihan & kesadaran keamanan, budaya
+keamanan, dan integrasi keamanan ke proses DevOps.
+
+Selanjutnya: **Cetak Biru Benteng** — kamu akan merancang arsitektur keamanan dengan prinsip-prinsip
+desain yang aman sejak awal.

@@ -1,0 +1,114 @@
+## Konteks Masalah
+
+Fitur yang kamu kerjakan di branch terpisah sudah selesai dan teruji — tapi sekarang dia terisolasi di
+jalurnya sendiri, gak ada di kode utama yang dipakai orang. Kalau branch itu dibiarkan, kerja kerasmu
+gak pernah sampai ke pengguna. Kamu butuh cara menyatukan perubahan dari branch itu kembali ke `main`,
+supaya semua yang kamu bangun jadi bagian resmi dari proyek.
+
+## Cerita
+
+Timeline paralelmu udah selesai — fitur login jadi, teruji, siap dipakai. Sekarang saatnya
+**menggabungkan** (merge) timeline itu balik ke naskah utama. Sekali digabung, semua kerja kerasmu
+di branch resmi jadi bagian dari `main`.
+
+## Konsep
+
+- **Merge** = menyatukan riwayat commit sebuah branch ke branch lain yang sedang aktif.
+- Kamu juga bisa **melompat ke commit lama** untuk melihat kondisi proyek di titik waktu tertentu
+  (pakai hash commit-nya).
+- Bikin-sekaligus-pindah ke branch baru itu ada versi ringkasnya — satu perintah, bukan dua.
+
+## Mekanisme
+
+`git merge` menyatukan riwayat sebuah branch ke branch tempat kamu berdiri SEKARANG — makanya kamu
+harus `switch` ke branch tujuan (biasanya `main`) dulu, baru merge. Kalau branch tujuan gak berubah
+sejak branch fitur dibuat, Git cukup "fast-forward" (geser penunjuk maju) tanpa bikin commit baru.
+Kalau keduanya sama-sama berubah, Git membuat commit gabungan — dan kalau ada baris yang bentrok,
+dia menandainya buat kamu selesaikan (dibahas di misi konflik nanti).
+
+## Command
+
+Gabungkan branch lain ke branch yang sedang aktif:
+
+```bash
+git merge fitur-login
+```
+
+- Jalankan ini SAAT kamu berdiri di branch tujuan (biasanya `main`)
+- Menyatukan seluruh perubahan `fitur-login` ke branch aktif
+- Kalau ada conflict, Git menandainya di file untuk kamu selesaikan manual
+- Analoginya: satukan naskah timeline paralel ke buku utama
+
+Lihat riwayat SEMUA branch sekaligus (bukan cuma yang aktif):
+
+```bash
+git log --all
+```
+
+- Nampilin commit dari semua branch, bukan cuma branch yang lagi kamu tempati
+- Analoginya: buka peta lengkap semua timeline, bukan cuma yang lagi kamu jalani
+
+Lompat sementara ke commit lama (pakai hash-nya):
+
+```bash
+git checkout <hash_komitmen>
+```
+
+- Pindahin working directory ke kondisi persis seperti commit itu — mode "lihat-lihat" saja
+- Analoginya: buka halaman lama di buku sejarah untuk lihat gimana naskah dulu
+
+Buat sekaligus langsung pindah ke branch baru (perintah modern, satu langkah):
+
+```bash
+git switch -c fitur-baru
+```
+
+- `-c` = create; membuat branch baru lalu langsung pindah ke sana dalam satu perintah
+- Analoginya: buka pintu timeline baru sambil langsung melangkah masuk
+
+Buat sekaligus langsung pindah ke branch baru (perintah klasik, satu langkah):
+
+```bash
+git checkout -b fitur-baru
+```
+
+- Fungsinya sama persis dengan `git switch -c`, cuma pakai perintah lama
+- Analoginya: pintu lama menuju timeline baru, tapi tetap sekali langkah
+
+**Kapan ini kepakai:**
+
+- Fitur di branch sudah selesai & teruji → pindah ke `main`, `git merge fitur-login`
+- Mau lihat kondisi proyek di masa lalu → cari hash-nya di `git log --all`, lalu `git checkout <hash>`
+- Mulai kerjaan baru dari branch baru sekaligus → `git switch -c` (atau `git checkout -b`) daripada
+  dua langkah terpisah
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "git switch main", output: "Switched to branch 'main'" },
+    { cmd: "git merge fitur-login", output: [
+      "Updating a1b2c3d..e4f5g6h",
+      "Fast-forward",
+      " login.js | 32 ++++++++++++++",
+      " 1 file changed, 32 insertions(+)",
+    ] },
+    { cmd: "git switch -c fitur-baru", output: "Switched to a new branch 'fitur-baru'" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Jalankan `git merge fitur` sambil masih berdiri di branch fitur — kamu malah menggabungkan ke tempat
+  yang salah; `switch` ke branch TUJUAN (mis. `main`) dulu, baru merge
+- Lupa kamu di "detached HEAD" setelah `git checkout <hash>` — commit baru di sana bisa "hilang" karena
+  gak nempel ke branch; itu mode lihat-lihat, `git switch main` buat balik ke jalur normal
+
+## Referensi
+
+Sumber: **Learning Git** (Anna Skoulikari) — Bab 5 (Penggabungan): `git merge`, `git log --all`,
+`git checkout <hash_komitmen>`, `git switch -c <nama_cabang_baru>`, `git checkout -b
+<nama_cabang_baru>`.
+
+Selanjutnya: **Perpustakaan Awan** — setelah menguasai kerja lokal, kamu akan menyiapkan akun layanan
+hosting (GitHub) dan autentikasinya.

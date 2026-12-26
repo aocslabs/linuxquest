@@ -1,0 +1,105 @@
+## Konteks Masalah
+
+Kamu masuk tim baru dan ternyata mereka tidak pakai Docker — melainkan `podman`, atau klaster
+Kubernetes yang basisnya `containerd` murni tanpa daemon Docker. Perubahan lisensi Docker Desktop juga
+mendorong banyak perusahaan pindah. Kalau kamu kira Docker satu-satunya cara, kamu bakal kaget dan
+merasa harus belajar dari nol. Padahal ekosistem kontainer distandarkan (OCI), jadi alat-alat ini
+sengaja meniru perintah Docker — skill-mu tetap kepakai, tinggal kenali tetangganya.
+
+## Cerita
+
+Docker bukan satu-satunya kapal di lautan kontainer. Seiring waktu, muncul alat-alat lain yang
+terinspirasi dari Docker tapi fokus ke kasus penggunaan berbeda — beberapa bahkan gak butuh
+daemon sama sekali. Kenalan sedikit sama tetangga-tetangga di Cakrawala Baru ini, biar gak kaget
+kalau ketemu di lingkungan kerja lain.
+
+## Konsep
+
+- **`nerdctl`** = CLI kompatibel-Docker buat `containerd` langsung (tanpa daemon Docker). Berguna
+  di klaster Kubernetes yang basisnya `containerd`, bukan Docker.
+- **`podman`** = alternatif dari Red Hat, TANPA daemon — langsung ngobrol ke runtime kontainer
+  (mis. `runc`). Sintaks perintahnya sengaja mirip banget sama `docker`.
+- **`buildah`** = alat khusus build image, dari tim yang sama dengan podman, bisa scripting build
+  tanpa Dockerfile sama sekali.
+- **Rancher Desktop / Podman Desktop** = alternatif Docker Desktop, sering dipilih karena
+  perubahan lisensi Docker Desktop atau fokus lebih ke Kubernetes lokal.
+
+## Mekanisme
+
+Alat-alat ini kompatibel karena semuanya berpijak pada standar terbuka **OCI** untuk format image &
+runtime — image yang kamu build dengan Docker bisa dijalankan `podman`/`nerdctl`, dan sebaliknya.
+Perbedaan utamanya soal arsitektur: Docker memakai daemon terpusat (`dockerd`), sedangkan `podman`
+tanpa daemon — tiap perintah langsung memanggil runtime (`runc`) sebagai proses biasa milik user-mu,
+yang lebih aman & mudah dijalankan tanpa root. `nerdctl` berbicara langsung ke `containerd`, itulah
+kenapa ia butuh `--namespace` (containerd mengelompokkan kontainer per namespace, mis. `k8s.io`).
+
+## Command
+
+Jalankan kontainer pakai `nerdctl` (sintaks nyaris identik Docker):
+
+```bash
+nerdctl --namespace k8s.io container run --rm --net=host debian sleep 5
+```
+
+- Beda utama: kamu sering perlu sebutin `--namespace` karena `containerd` emang berbasis namespace
+- `nerdctl --namespace k8s.io container list` buat lihat kontainer di namespace Kubernetes
+- Analoginya: dermaga tetangga yang formatnya beda dikit, tapi kapalmu (skill Docker) tetap
+  kepakai
+
+Jalankan kontainer pakai `podman` (tanpa daemon):
+
+```bash
+podman container run -d --rm --name test debian sleep 120
+```
+
+- Perintahnya nyaris sama persis kayak `docker container run`
+- Bedanya di baliknya: `podman` langsung ngobrol ke runtime (`runc`), gak lewat daemon terpisah
+- `podman container list` dan `podman container stop test` — semua nama perintah dipertahankan
+- Analoginya: kapal yang kemudinya langsung nyambung ke mesin, gak lewat kapten perantara
+
+Cek status kontainer podman:
+
+```bash
+podman container list
+```
+
+- Formatnya mirip `docker container ls` — kolom ID, image, command, nama
+- Analoginya: absen kapal, formatnya beda dikit tapi info yang dicari sama
+
+**Kapan ini kepakai:**
+
+- Kerja di lingkungan Kubernetes berbasis `containerd` murni (mis. dari `kind`) → `nerdctl` buat
+  debug langsung tanpa install Docker
+- Perusahaan/tim pindah dari Docker ke `podman` demi hindari daemon atau alasan lisensi →
+  skill `docker`-mu tetap kepakai, tinggal ganti nama perintah
+- Baca dokumentasi/tutorial yang pakai `podman`/`nerdctl` → gak bingung karena strukturnya
+  mirip Docker
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "podman container run -d --rm --name test debian sleep 120", output: "9b6b333313c0d54e2da6cda49f2787bc" },
+    { cmd: "podman container list", output: [
+      "CONTAINER ID  IMAGE           COMMAND     NAMES",
+      "548a2f709785  debian:latest   sleep 120   test",
+    ] },
+    { cmd: "podman container stop test", output: "test" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Menganggap `podman`/`nerdctl` 100% identik Docker di segala hal — perilaku default bisa beda
+  (mis. rootless, kebutuhan `--namespace` di nerdctl); periksa perbedaan kecil, jangan asumsikan sama persis
+- Lupa `containerd` berbasis namespace saat pakai `nerdctl` — kontainer Kubernetes ada di namespace
+  `k8s.io` dan tak muncul di list default; sebutkan `--namespace` yang tepat agar tidak "hilang"
+
+## Referensi
+
+Sumber: **Docker: Up & Running** (Kane & Matthias) — Bab 12 (Lanskap yang Terus Berkembang):
+`nerdctl` (CLI untuk containerd), `podman`/`buildah` (alat tanpa daemon dari Red Hat), Rancher
+Desktop & Podman Desktop.
+
+Selanjutnya: **Cetak Biru Pelabuhan** — setelah mengenal ekosistemnya, kamu akan merancang platform
+kontainer yang utuh.

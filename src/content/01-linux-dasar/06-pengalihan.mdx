@@ -1,0 +1,120 @@
+## Konteks Masalah
+
+Sebuah perintah menghasilkan ratusan baris output, tapi kamu cuma butuh yang mengandung kata
+tertentu. Atau kamu mau menyimpan hasil sebuah perintah ke file laporan, bukan cuma dilihat sekilas
+lalu hilang. Atau pesan error tercampur sama output normal sampai susah dibedakan. Menyalin-tempel
+manual itu lambat dan rawan salah — kamu butuh cara membelokkan aliran output ke tempat yang kamu mau.
+
+## Cerita
+
+Tiap perintah yang kamu jalankan itu punya "aliran": input yang masuk, dan output yang keluar.
+Selama ini output selalu jatuh ke layar. Tapi bagaimana kalau kamu mau aliran itu mengalir ke
+tempat lain — ke sebuah file, atau langsung ke perintah lain? Kamu baru saja menemukan **sungai**
+yang bisa kamu belokkan sesuka hati.
+
+## Konsep
+
+Tiap program di Linux punya tiga "pipa" standar:
+
+- **stdin** (input standar) — dari mana ia menerima masukan (biasanya keyboard)
+- **stdout** (output standar) — ke mana ia mengirim hasil normal (biasanya layar)
+- **stderr** (output error) — ke mana ia mengirim pesan error (juga biasanya layar)
+
+**Pengalihan** (*redirection*) membelokkan pipa-pipa itu. **Pipe** (`|`) menyambungkan stdout
+satu perintah langsung jadi stdin perintah berikutnya — merangkai beberapa jurus jadi satu combo.
+
+## Mekanisme
+
+Tiap program gak tahu (dan gak peduli) ke mana output-nya pergi — dia cuma menulis ke "stdout" dan
+"stderr". Shell-lah yang, SEBELUM program jalan, menyambungkan ujung pipa itu: ke layar (default),
+ke file (`>`), atau ke stdin program lain (`|`). Karena penyambungan terjadi di level shell, program
+yang sama bisa dipakai ulang di rangkaian mana pun tanpa diubah — itu rahasia kenapa perintah kecil
+Linux bisa dikombinasikan jadi combo kuat.
+
+## Command
+
+Alihkan output ke sebuah file (menimpa isi lama):
+
+```bash
+ls -l > daftar.txt
+```
+
+- `>` menimpa isi file tujuan dengan output perintah
+- Analoginya: tuang air ke ember, ember lama dikosongkan dulu
+
+Tambahkan output ke akhir file tanpa menghapus isi lama:
+
+```bash
+echo "baris baru" >> catatan.txt
+```
+
+- `>>` menambahkan (append), bukan menimpa
+- Analoginya: tuang air ke ember yang sudah ada isinya, ditambah bukan diganti
+
+Alihkan pesan error ke file terpisah:
+
+```bash
+perintah-salah 2> error.log
+```
+
+- `2>` mengalihkan stderr (`2` = deskriptor file untuk error); `1>` (atau `>` saja) untuk stdout
+- Analoginya: pisahkan surat biasa dari surat komplain ke kotak berbeda
+
+Sambungkan output satu perintah jadi input perintah lain:
+
+```bash
+ls -l | less
+```
+
+- `|` (pipe) menyalurkan stdout `ls -l` langsung ke stdin `less`
+- Analoginya: air mengalir dari satu ember langsung ke ember berikutnya lewat pipa
+
+Simpan output SEKALIGUS tampilkan di layar:
+
+```bash
+ls -l | tee daftar.txt
+```
+
+- `tee` bercabang: satu aliran ke layar, satu aliran ke file
+- Analoginya: pipa air yang punya keran cabang
+
+Ambil isi file sebagai input (bukan dari keyboard):
+
+```bash
+sort < daftar.txt
+```
+
+- `<` mengalihkan stdin dari sebuah file
+- Analoginya: suapi perintah dengan isi file, bukan ketikan tangan
+
+**Kapan ini kepakai:**
+
+- Simpan hasil sebuah command ke file laporan → `perintah > laporan.txt`
+- Cari baris tertentu dari output panjang → `ps aux | grep node`
+- Log error terpisah dari log normal → `app 2> error.log`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "ls -l > daftar.txt" },
+    { cmd: "cat daftar.txt", output: "-rw-r--r-- 1 me me 220 Jan 1 10:00 app.js" },
+    { cmd: "echo \"catatan baru\" >> daftar.txt" },
+    { cmd: "ls -l | grep app", output: "-rw-r--r-- 1 me me 220 Jan 1 10:00 app.js" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Pakai `>` padahal maksudnya `>>` — `>` MENIMPA isi file lama sampai habis, jadi salah simbol bisa
+  menghapus laporan yang susah payah dikumpulkan; `>>` yang menambahkan tanpa merusak isi lama
+- Lupa error itu jalur terpisah (stderr) — `perintah > out.txt` cuma menangkap output normal, pesan
+  error tetap tumpah ke layar; kalau mau ikut ditangkap pakai `2>` atau `2>&1`
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 6 (Pengalihan): stdin/stdout/stderr,
+`>`, `>>`, `2>`, `|`, `tee`, dan `<`.
+
+Selanjutnya: **Mata Elang** — setelah bisa mengalirkan output, kamu akan belajar gimana shell
+"mengembangkan" simbol seperti `*` dan `$VAR` jadi teks sebenarnya sebelum perintah jalan.

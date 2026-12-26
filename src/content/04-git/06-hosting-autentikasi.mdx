@@ -1,0 +1,78 @@
+## Konteks Masalah
+
+Selama ini repo-mu cuma ada di komputermu — kalau laptop rusak, semua riwayat hilang, dan gak ada
+yang bisa berkolaborasi. Kamu mau menaruh proyek di cloud supaya aman dan bisa dikerjakan tim. Tapi
+kamu gak bisa asal push ke server orang; server harus tahu kamu SIAPA dan kamu BOLEH mengubahnya.
+Dan GitHub/Bitbucket kini menolak password akun biasa untuk ini — kamu perlu menyiapkan kredensial khusus dulu.
+
+## Cerita
+
+Sejauh ini kamu cuma kerja sendirian di buku catatan lokal di komputermu. Sekarang saatnya buka
+gerbang ke dunia luar — tempat orang lain bisa lihat, salin, dan ikut nulis di proyekmu. Tempat itu
+namanya **layanan hosting**, dan sebelum masuk kamu perlu tunjukkan identitas di gerbangnya.
+
+## Konsep
+
+- **Repo lokal** ada di komputermu; **repo jarak jauh** (*remote*) di-hosting di cloud lewat
+  **layanan hosting** — tiga yang paling umum: **GitHub**, **GitLab**, **Bitbucket**.
+- Buat pindahin data antara lokal dan remote (`git push`, `git clone`, `git fetch`, `git pull`),
+  kamu wajib **otentikasi** dulu lewat salah satu dari dua protokol: **HTTPS** atau **SSH** —
+  cukup pilih satu, gak perlu dua-duanya.
+- **HTTPS** = pakai nama pengguna + semacam kata sandi. Tapi hati-hati: GitHub & Bitbucket TIDAK
+  lagi menerima kata sandi akun biasa untuk ini — mereka minta kredensial khusus:
+
+  | Layanan Hosting | Nama Pengguna | "Kata Sandi" |
+  |---|---|---|
+  | GitHub | Email atau username | **Token akses pribadi** |
+  | GitLab | Email atau username | Kata sandi akun (masih boleh) |
+  | Bitbucket | Email atau username | **Kata sandi aplikasi** |
+
+- **SSH** = pakai sepasang kunci digital (publik & privat), bukan kata sandi. Tiga langkah
+  utamanya:
+  1. Buat pasangan kunci SSH di komputermu
+  2. Tambahkan kunci privat ke agen SSH
+  3. Tambahkan kunci publik ke akun layanan hosting
+
+## Mekanisme
+
+Repo lokal dan repo remote itu dua salinan yang saling sinkron: kamu kerja di lokal, lalu mengirim/
+menarik perubahan ke/dari remote lewat jaringan. Karena remote ada di server publik, tiap operasi
+(`push`/`pull`) harus membuktikan identitasmu lewat salah satu dari dua protokol: HTTPS (username +
+token/kata sandi khusus) atau SSH (sepasang kunci kripto — kunci privat di komputermu, kunci publik
+didaftarkan di akun hosting). Kamu cukup pilih SATU; keduanya sama-sama sah, cuma cara buktikan identitasnya beda.
+
+## Command
+
+Bab ini murni konsep persiapan — belum ada perintah Git baru yang dijalankan. Langkah teknis
+pembuatan kunci SSH sengaja didetailkan lewat panduan terpisah di luar buku (repo resmi Learning
+Git), karena caranya beda-beda tergantung sistem operasi. Yang perlu kamu bawa dari bab ini:
+
+- Pilih SATU layanan hosting (GitHub direkomendasikan buku ini karena paling populer)
+- Pilih SATU protokol (HTTPS lebih sederhana untuk pemula; SSH lebih teknis tapi tanpa
+  password berulang)
+- Siapkan kredensialnya SEBELUM bab berikutnya (bikin repo remote & push)
+
+**Kapan ini kepakai:**
+
+- Baru pertama kali mau push ke GitHub/GitLab/Bitbucket → wajib siapkan token/kata sandi
+  aplikasi/kunci SSH dulu di bab ini
+- `git push` gagal minta password terus / ditolak → cek lagi kredensial otentikasi protokol
+  yang kamu pilih
+- Kerja di akun perusahaan vs akun pribadi → buku ini menyarankan akun PRIBADI untuk latihan,
+  supaya gak kejegal setting tambahan dari perusahaan
+
+## Jebakan Umum
+
+- Coba `git push` pakai PASSWORD akun GitHub/Bitbucket — ditolak, karena mereka sudah gak menerima
+  password akun untuk Git; siapkan token akses pribadi (GitHub) / kata sandi aplikasi (Bitbucket) dulu
+- Campur-aduk HTTPS dan SSH lalu bingung kenapa otentikasi gagal — pilih SATU protokol dan konsisten;
+  URL remote HTTPS (`https://...`) dan SSH (`git@...`) berbeda dan butuh kredensial berbeda
+
+## Referensi
+
+Sumber: **Learning Git** (Anna Skoulikari) — Bab 6 (Layanan Hosting dan Otentikasi): memilih
+layanan hosting (GitHub/GitLab/Bitbucket), Tabel 6-1 (kredensial HTTPS per layanan), dan tiga
+langkah persiapan otentikasi SSH.
+
+Selanjutnya: **Kirim ke Awan** — setelah kredensial siap, kamu akan membuat repo remote dan mengunggah
+proyek lokalmu ke sana.

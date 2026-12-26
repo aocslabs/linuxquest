@@ -1,0 +1,125 @@
+## Konteks Masalah
+
+Kamu install sebuah program, tapi tiap dipanggil malah `command not found` — padahal filenya ada. Atau
+kamu set sebuah alias/variabel, tapi begitu buka terminal baru semuanya hilang. Atau git terus buka
+editor yang salah. Semua ini soal LINGKUNGAN: kumpulan setelan yang shell baca saat login. Kalau gak
+paham cara membaca dan mengubahnya, kamu bakal terus menambal masalah yang sama berulang-ulang.
+
+## Cerita
+
+Setiap kali kamu membuka portal (login) ke sebuah server, dunia di sekelilingmu sudah diracik
+sebelumnya — bahasa apa yang dipakai, di mana rumahmu, jurus mana yang bisa dipanggil tanpa
+alamat lengkap. Racikan ini disebut **lingkungan** (*environment*), dan kamu bisa membaca —
+bahkan meraciknya sendiri.
+
+## Konsep
+
+**Variabel lingkungan** adalah nilai yang tersimpan dengan nama, bisa dibaca oleh shell dan
+program apa pun yang kamu jalankan. Beberapa yang penting:
+
+- `HOME` — alamat folder home-mu
+- `PATH` — daftar folder yang dicari shell saat kamu mengetik nama perintah
+- `USER` — nama user yang sedang login
+
+Saat kamu login, bash membaca **file startup** secara berurutan untuk meracik lingkunganmu:
+`.bash_profile` (sekali saat login) dan `.bashrc` (tiap kali buka terminal baru) — tempat biasa
+menaruh `alias`, `export`, dan penyesuaian pribadi lainnya.
+
+## Mekanisme
+
+Saat login, bash membaca file startup (`.bash_profile`/`.bashrc`) baris demi baris dan menjalankan
+`export`/`alias` di dalamnya — itulah kenapa lingkunganmu "sudah jadi" sebelum kamu ketik apa pun.
+Variabel biasa cuma hidup di shell saat ini; `export` menandainya supaya ikut diwariskan ke setiap
+program anak yang kamu jalankan. Kalau kamu ketik `export` langsung di terminal, efeknya cuma sampai
+shell ditutup — makanya perubahan permanen harus ditulis di file startup.
+
+## Command
+
+Lihat isi sebuah variabel:
+
+```bash
+echo $PATH
+```
+
+- `$PATH` berisi daftar folder (dipisah `:`) tempat shell mencari program
+- Analoginya: daftar gudang senjata yang otomatis dicek tiap kali kamu memanggil jurus
+
+Lihat SEMUA variabel lingkungan sekaligus:
+
+```bash
+printenv
+```
+
+- Menampilkan seluruh variabel + isinya; `printenv HOME` buat satu variabel saja
+- Analoginya: buka seluruh buku racikan sekaligus
+
+Buat variabel baru dan **ekspor** supaya program lain juga bisa membacanya:
+
+```bash
+export EDITOR=vim
+```
+
+- Tanpa `export`, variabel cuma dikenal oleh shell saat ini, gak diwariskan ke program lain
+- Analoginya: umumkan racikan ke seluruh kerajaan, bukan cuma dicatat pribadi
+
+Lihat semua variabel (termasuk yang belum di-export):
+
+```bash
+set | less
+```
+
+- `set` menampilkan variabel shell + fungsi; jauh lebih panjang dari `printenv`
+- Analoginya: buku catatan pribadi lengkap, termasuk draft yang belum diumumkan
+
+Tambahkan folder baru ke `PATH` supaya program kustom bisa dipanggil dari mana saja:
+
+```bash
+export PATH="$PATH:$HOME/scripts"
+```
+
+- Menambahkan `$HOME/scripts` ke daftar pencarian tanpa menghapus isi PATH lama
+- Analoginya: tambah satu gudang baru ke daftar gudang yang otomatis dicek
+
+Edit file startup biar perubahan permanen (dibuka pakai editor, bukan dijalankan):
+
+```bash
+nano ~/.bashrc
+```
+
+- Taruh `export`/`alias` di sini biar otomatis aktif tiap buka terminal baru
+- Setelah edit, muat ulang tanpa logout: `source ~/.bashrc`
+- Analoginya: tulis resep racikan permanen di buku besar kerajaan
+
+**Kapan ini kepakai:**
+
+- Program `node`/`python` custom gak ketemu → cek & tambah ke `PATH`
+- Set default editor buat git/crontab → `export EDITOR=vim`
+- Alias & racikan pribadi hilang tiap logout → pastikan ditaruh di `.bashrc`, bukan diketik manual
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "echo $PATH", output: "/usr/local/bin:/usr/bin:/bin" },
+    { cmd: "export PATH=\"$PATH:$HOME/scripts\"" },
+    { cmd: "echo $PATH", output: "/usr/local/bin:/usr/bin:/bin:/home/student/scripts" },
+    { cmd: "source ~/.bashrc" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Menimpa `PATH` bukan menambahnya (`export PATH="$HOME/scripts"` tanpa `$PATH:` di depan) — semua
+  perintah dasar (`ls`/`cd`) langsung "hilang" karena foldernya tak lagi dicari; selalu sertakan
+  `$PATH` lama: `export PATH="$PATH:folder-baru"`
+- Set variabel/alias langsung di terminal lalu heran hilang setelah logout — itu cuma sementara;
+  taruh di `~/.bashrc` biar permanen, lalu `source ~/.bashrc` supaya aktif tanpa logout
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 11 (Lingkungan): variabel
+lingkungan (`HOME`/`PATH`/`USER`), `printenv`, `set`, `export`, dan file startup
+`.bash_profile`/`.bashrc`.
+
+Selanjutnya: **Pena Petualang** — setelah bisa mengedit `.bashrc`, kamu butuh editor teks andalan di
+terminal: dasar-dasar `vi`/`vim`.

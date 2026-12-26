@@ -1,0 +1,129 @@
+## Konteks Masalah
+
+`ls` biasa cuma nampilin nama-nama file — tapi kamu sering butuh lebih: siapa pemilik file config
+ini, kok ada file "hilang" yang gak muncul, ini file beneran atau folder, dan file log 2 MB ini
+gimana bacanya tanpa bikin terminal banjir ribuan baris? Nama doang gak cukup buat kerja beneran.
+
+## Cerita
+
+Sekarang kamu bisa berjalan. Saatnya menjelajah lebih dalam — buka mata lebar-lebar dan pelajari
+peta lengkap negeri ini: ruangan mana isinya apa, dan bagaimana caranya mengintip isi sebuah
+dokumen tanpa harus membongkarnya seutuhnya.
+
+## Konsep
+
+Beberapa ruangan (folder) penting di gedung Linux yang bakal sering kamu datangi:
+
+- `/etc` — ruang arsip konfigurasi (pengaturan sistem & aplikasi)
+- `/var` — gudang yang isinya berubah-ubah (log di `/var/log`, data web di `/var/www`)
+- `/home` — kamar pribadi tiap penghuni (user)
+- `/bin` & `/usr/bin` — kotak perkakas (program/perintah yang kamu jalankan)
+- `/tmp` — laci sementara (isinya bisa hilang kapan saja)
+
+Membaca baris `ls -l` itu keahlian wajib:
+
+```text
+-rw-r--r-- 1 adam staff 1024 Jan 1 10:00 nginx.conf
+```
+
+Karakter pertama = **jenis**: `-` file biasa, `d` direktori, `l` symlink. Sisanya: pemilik, grup,
+ukuran (byte), tanggal, nama.
+
+## Mekanisme
+
+Tiap file di Linux nyimpen metadata sendiri: pemilik, grup, izin, ukuran, tanggal — terpisah dari
+isinya. `ls -l` cuma membaca dan menata metadata itu jadi satu baris rapi. File "tersembunyi"
+sebenarnya file biasa yang namanya diawali titik; `ls` cuma menyembunyikannya secara default sampai
+kamu minta `-a`. Dan `file` menebak jenis isi dengan mengintip beberapa byte pertama, bukan
+menebak dari ekstensi nama.
+
+## Command
+
+Lihat detail file (pemilik, ukuran, tanggal):
+
+```bash
+ls -l
+```
+
+- `-l` = *long format*, satu file per baris lengkap dengan detail
+- Analoginya: bukan cuma lihat peti, tapi baca label di tiap peti
+
+Tampilkan juga file tersembunyi (diawali titik):
+
+```bash
+ls -la
+```
+
+- `-a` = *all*; gabungan `-l` + `-a` = `-la`
+- Analoginya: pakai kacamata infra-merah — yang biasanya gak keliatan jadi muncul
+
+Ukuran susah dibaca? Bikin human-readable:
+
+```bash
+ls -lh
+```
+
+- `-h` = *human-readable*, ukuran ditampilkan KB/MB/GB
+- Analoginya: label harga dalam rupiah, bukan digit mentah
+
+Gak yakin sebuah file isinya apa (Linux gak mengandalkan ekstensi)?
+
+```bash
+file gambar.png
+```
+
+- `file` menebak jenis isi file dengan memeriksa isinya, bukan cuma namanya
+- Analoginya: guncang peti buat nebak isinya sebelum dibuka
+
+Baca file panjang per-halaman, bukan sekali tumpah:
+
+```bash
+less /var/log/syslog
+```
+
+- Panah/`Space` buat gulir, `/kata` buat cari teks, `q` buat keluar
+- Analoginya: baca buku tebal halaman per halaman
+
+Intip isi file pendek langsung sekaligus:
+
+```bash
+cat readme.txt
+```
+
+- `cat` menampilkan seluruh isi file sekaligus — pas buat file pendek
+- Analoginya: buka amplop, baca suratnya langsung
+
+**Kapan ini kepakai:**
+
+- Cek siapa pemilik sebuah file config → `ls -l`
+- Baca log server yang panjang tanpa bikin terminal banjir → `less`
+- File aneh gak ada ekstensinya → `file namafile`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "ls -lh /var/log", output: [
+      "total 2.1M",
+      "-rw-r----- 1 root adm  1.4M Jan  1 10:00 syslog",
+      "-rw-r--r-- 1 root root 220K Jan  1 09:30 dpkg.log",
+    ] },
+    { cmd: "file logo.png", output: "logo.png: PNG image data, 512 x 512, 8-bit/color RGBA" },
+    { cmd: "cat readme.txt", output: "Selamat datang di project ini." },
+  ]}
+/>
+
+## Jebakan Umum
+
+- `cat` file yang panjang (mis. log berukuran MB) — seluruh isinya tumpah sekaligus ke terminal dan
+  bikin banjir; pakai `less` buat file panjang, `cat` cuma buat file pendek
+- Nebak jenis file dari ekstensinya di Linux — bisa menyesatkan karena Linux gak mengandalkan
+  ekstensi; kalau ragu pakai `file namafile` biar tahu isinya yang sebenarnya
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 3 (Menjelajahi Sistem): `ls -l`/`-a`/`-h`,
+`file`, `less`, `cat`, dan tata letak sistem berkas (`/etc`, `/var`, `/home`, `/bin`).
+
+Selanjutnya: **Buka Peti** — setelah bisa MELIHAT isi ruangan, kamu akan belajar MENGUBAHnya:
+membuat, menyalin, memindah, dan menghapus file & folder.

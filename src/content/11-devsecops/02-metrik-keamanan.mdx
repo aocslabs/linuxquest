@@ -1,0 +1,72 @@
+## Konteks Masalah
+
+"Sistem kita sudah aman" adalah kalimat berbahaya kalau tak ada angkanya — manajemen tak bisa menilai
+apakah investasi keamanan berhasil, dan tim tak tahu apakah mereka membaik atau memburuk. Tanpa metrik,
+keamanan jadi soal perasaan, dan celah baru ketahuan setelah insiden. Lebih rumit lagi, tiap peran
+(development, QA, operasional) berkontribusi berbeda, jadi satu metrik generik tak cukup. Bab ini soal
+mengukur keamanan dengan angka konkret yang relevan per peran, supaya bisa dibuktikan dan diperbaiki.
+
+## Cerita
+
+Prajurit tanpa papan skor gak tahu apa dia menang atau kalah. Bab ini ngajarin cara "ngukur"
+keamanan — dari level organisasi sampai level tim development, QA, dan operasional — biar
+gak cuma "rasanya udah aman", tapi ada angka konkretnya.
+
+## Konsep
+
+- **Tujuan/metrik berbeda per peran**: tim pengembangan, QA, dan operasional punya tujuan
+  keamanan yang beda tapi saling melengkapi — semua bagian dari satu strategi besar.
+- **Tujuan/metrik pengembangan** — mencakup penilaian ancaman (termasuk khusus GDPR),
+  persyaratan keamanan yang jelas, dan hasil self-assessment tim development.
+- **Tujuan/metrik QA** — tinjauan desain, tinjauan implementasi (termasuk komponen pihak
+  ketiga), tinjauan kode (plugin IDE, statis, target), dan pengujian keamanan aktual.
+- **Tujuan/metrik operasional** — manajemen masalah & pengerasan lingkungan (hardening),
+  pedoman konfigurasi aman, pemantauan berkelanjutan, penandatanganan kode (code signing),
+  dan matriks port komunikasi aplikasi.
+- **Strategi dan kebijakan** jadi payung besar yang menurunkan semua metrik ini — tanpa
+  strategi jelas, metrik jadi angka tanpa arah.
+
+## Mekanisme
+
+Kerangka metrik ini bekerja secara berjenjang: strategi & kebijakan di puncak menetapkan ARAH ("apa
+yang penting bagi organisasi"), lalu diturunkan jadi metrik konkret per peran yang bisa diukur. Development
+diukur dari hal yang mereka kendalikan (penilaian ancaman, self-assessment, persyaratan keamanan yang
+terpenuhi); QA dari kualitas tinjauan (desain, kode, komponen pihak ketiga, pengujian); operasional dari
+kebersihan lingkungan (hardening, konfigurasi aman, pemantauan, code signing). Karena tiap peran diukur
+pada yang relevan dengan pekerjaannya, angka-angka itu benar-benar menggerakkan perilaku — bukan sekadar
+laporan. Tanpa strategi payung, metrik jadi angka tanpa arah; dengan strategi, tiap angka menunjuk ke tujuan yang sama.
+
+## Command
+
+Bab ini fokus ke KERANGKA KERJA metrik & tujuan, bukan tool teknis spesifik. Yang perlu
+kamu bawa:
+
+- Tiap peran (dev/QA/ops) butuh metrik keamanan SENDIRI yang relevan sama pekerjaannya —
+  jangan pakai satu metrik generik buat semua orang
+- Penandatanganan kode (code signing) dan matriks port komunikasi adalah bagian dari
+  "kebersihan operasional" yang sering diabaikan padahal krusial
+- Pendidikan & panduan keamanan (security education) adalah metrik yang sering dilupakan —
+  tim yang gak paham kebijakan gak akan bisa memenuhi metriknya
+
+**Kapan ini kepakai:**
+
+- Mau bikin dashboard keamanan tapi bingung metrik apa yang relevan → mulai dari 3 kategori
+  ini (dev/QA/ops)
+- Tim development gak tahu standar keamanan yang harus dipenuhi → itu gap di "persyaratan
+  keamanan" yang dibahas bab ini
+
+## Jebakan Umum
+
+- Memakai satu metrik generik untuk semua peran — dev, QA, dan ops mengontrol hal berbeda, jadi metrik
+  yang sama malah tak menggerakkan siapa pun; beri tiap peran metrik yang relevan dengan pekerjaannya
+- Mengukur banyak angka tanpa strategi payung — metrik jadi "vanity number" tanpa arah; turunkan tiap
+  metrik dari kebijakan/tujuan organisasi supaya jelas untuk apa
+
+## Referensi
+
+Sumber: **Hands-On Security in DevOps** (Tony Hsu) — Bab 2 (Tujuan dan Metrik Keamanan):
+tujuan organisasi, strategi & kebijakan, metrik pengembangan/QA/operasional, dan pendidikan
+keamanan.
+
+Selanjutnya: **Struktur Markas** — kamu akan menyusun program & organisasi jaminan keamanan:
+siapa bertanggung jawab atas apa.

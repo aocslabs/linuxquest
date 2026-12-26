@@ -1,0 +1,121 @@
+## Konteks Masalah
+
+Kamu perlu menyimpan daftar 10 server buat di-deploy, atau mengumpulkan daftar file yang gagal
+diproses buat dilaporkan di akhir. Bikin 10 variabel terpisah (`SERVER1`, `SERVER2`, ...) itu
+berantakan dan gak bisa di-loop dengan rapi. Kamu butuh SATU variabel yang bisa menampung banyak
+nilai sekaligus dan diproses bersama — struktur data bernama array.
+
+## Cerita
+
+Satu variabel cuma bisa menyimpan satu nilai. Tapi kadang kamu butuh menyimpan SEGUDANG nilai
+sekaligus — daftar nama server, daftar file, daftar port. Untuk itu kamu butuh **rak gudang**:
+struktur data bernama **array**.
+
+## Konsep
+
+**Array** menyimpan banyak nilai dalam satu variabel, diakses lewat **indeks** (posisi angka,
+dimulai dari 0). Bash mendukung array sederhana yang cukup buat kebanyakan kebutuhan script
+DevOps sehari-hari.
+
+## Mekanisme
+
+Array menyimpan banyak nilai dalam satu variabel, tiap nilai diberi nomor slot (indeks) mulai dari
+0. Bash mengingat isi tiap slot; `${SERVERS[0]}` mengambil slot pertama, `${SERVERS[@]}` menumpahkan
+semua slot sebagai item terpisah, `${#SERVERS[@]}` menghitung jumlah slot. Karena `${arr[@]}`
+menghasilkan daftar, dia pasangan alami buat `for` — itulah pola paling umum: simpan daftar di array,
+lalu proses tiap anggotanya dengan loop.
+
+## Command
+
+Buat sebuah array:
+
+```bash
+SERVERS=("server1" "server2" "server3")
+```
+
+- Nilai dipisah spasi, dibungkus tanda kurung
+- Analoginya: susun barang di rak, satu slot satu barang
+
+Akses satu elemen berdasarkan indeks (mulai dari 0):
+
+```bash
+echo "${SERVERS[0]}"
+```
+
+- Indeks dimulai dari `0`, bukan `1` — elemen pertama adalah indeks `0`
+- Analoginya: ambil barang dari slot rak nomor 1 (yang diberi label 0)
+
+Tampilkan SEMUA elemen array:
+
+```bash
+echo "${SERVERS[@]}"
+```
+
+- `[@]` memperlakukan tiap elemen sebagai item terpisah
+- Analoginya: tumpahkan seluruh isi rak sekaligus
+
+Hitung jumlah elemen dalam array:
+
+```bash
+echo "${#SERVERS[@]}"
+```
+
+- `${#array[@]}` = jumlah total elemen
+- Analoginya: hitung berapa banyak slot terisi di rak
+
+Tambahkan elemen baru ke array:
+
+```bash
+SERVERS+=("server4")
+```
+
+- `+=` menambahkan elemen baru di akhir array, tanpa menghapus isi lama
+- Analoginya: tambah barang baru ke rak, gak perlu bongkar yang sudah ada
+
+Loop lewat semua elemen array:
+
+```bash
+for SERVER in "${SERVERS[@]}"; do
+  echo "Deploy ke $SERVER"
+done
+```
+
+- Menggabungkan array dengan `for` (dari misi sebelumnya) — kombinasi yang sangat umum
+- Analoginya: barisan prajurit mengambil satu barang dari rak, satu per satu
+
+**Kapan ini kepakai:**
+
+- Deploy ke banyak server sekaligus → simpan daftar server dalam array, loop dengan `for`
+- Kumpulkan daftar file yang gagal diproses, laporkan di akhir script
+- Simpan daftar port yang perlu dibuka di firewall, proses satu-satu
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "SERVERS=(\"server1\" \"server2\" \"server3\")" },
+    { cmd: "echo \"${SERVERS[0]}\"", output: "server1" },
+    { cmd: "echo \"${#SERVERS[@]}\"", output: "3" },
+    { cmd: "for S in \"${SERVERS[@]}\"; do echo \"Deploy ke $S\"; done", output: [
+      "Deploy ke server1",
+      "Deploy ke server2",
+      "Deploy ke server3",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Kira indeks mulai dari 1 — elemen PERTAMA array bash ada di indeks `0`, jadi `${arr[1]}` sebenarnya
+  elemen kedua; salah hitung ini sumber bug klasik
+- Lupa kutip `"${arr[@]}"` saat loop — tanpa kutip, elemen yang mengandung spasi pecah jadi beberapa
+  item; selalu `for x in "${arr[@]}"` dengan kutip ganda
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 35 (Array): membuat array, akses
+elemen (`${arr[i]}`), semua elemen (`${arr[@]}`), jumlah elemen (`${#arr[@]}`), dan menambah
+elemen (`+=`).
+
+Selanjutnya: **Jurus Rahasia** — misi terakhir Tanah Terminal: trik-trik bash unik seperti `trap`,
+`exec`, dan `mktemp` sebelum kamu hadapi Boss.

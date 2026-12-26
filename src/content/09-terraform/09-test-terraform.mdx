@@ -1,0 +1,117 @@
+## Konteks Masalah
+
+Infrastruktur sebagai kode punya taruhan tinggi: satu perubahan module bisa diam-diam merusak jaringan,
+menghapus database, atau membuka celah keamanan — dan kamu baru tahu saat produksi bermasalah. Rasa
+takut itu membuat tim men-deploy makin jarang, yang justru membuat tiap deploy menumpuk lebih besar dan
+lebih rawan. Menguji infrastruktur juga tak semudah menguji fungsi biasa karena ia benar-benar membuat
+resource di cloud. Kamu butuh cara menguji kode Terraform otomatis agar bisa berubah dengan percaya diri, bukan takut.
+
+## Cerita
+
+Dunia DevOps penuh rasa takut: takut downtime, takut kehilangan data, takut kebobolan. Tiap
+kali mau ubah sesuatu, kamu selalu mikir "ini bakal ngefek ke apa aja?" Solusinya bukan
+"deploy lebih jarang" (malah bikin tiap deploy makin besar & makin rawan) — solusinya: **tes**.
+
+## Konsep
+
+- Tujuan testing BUKAN jaminan bebas bug 100% — tapi kasih KEPERCAYAAN DIRI (confidence)
+  buat berubah. Kalau kode teruji jalan di lingkungan pre-produksi, kemungkinan besar juga
+  jalan di produksi.
+- **Manual testing** = jalankan `apply`, cek hasilnya manual (curl, browser), lalu `destroy`
+  buat bersih-bersih — mirip cara kamu tes web server biasa di localhost.
+- **3 level automated testing**: **unit test** (uji satu module kecil sendiri), **integration
+  test** (uji beberapa module bekerja sama), **end-to-end test** (uji seluruh arsitektur, mirip
+  kondisi produksi).
+- **Terratest** = library Go dari Gruntwork buat nulis automated test Terraform — deploy
+  beneran ke cloud sungguhan, verifikasi, lalu otomatis `destroy` di akhir.
+
+## Mekanisme
+
+Berbeda dari unit test kode biasa, tidak ada "mock" yang benar-benar bisa membuktikan Terraform-mu
+membuat infrastruktur yang benar — jadi Terratest melakukannya sungguhan: ia menjalankan `init` +
+`apply` ke cloud NYATA (biasanya akun/lingkungan uji terpisah), memverifikasi hasilnya (mis. meng-curl
+server yang baru dibuat), lalu WAJIB `destroy` untuk membersihkan. Kunci keandalannya ada di `defer
+terraform.Destroy`: apa pun yang terjadi — test lolos, gagal, atau error di tengah — pembersihan tetap
+dijalankan di akhir, sehingga tak ada resource uji yang tertinggal menagih biaya. Karena tiap test
+menyediakan & membongkar infrastruktur nyata, ia lambat, itulah kenapa timeout dibuat panjang dan test sering dijalankan paralel.
+
+## Command
+
+Struktur dasar test Terratest (Go):
+
+```go
+import (
+    "github.com/gruntwork-io/terratest/modules/terraform"
+    "testing"
+)
+
+func TestTerraformHelloWorldExample(t *testing.T) {
+    terraformOptions := &terraform.Options{
+        TerraformDir: "../examples/terraform-hello-world-example",
+    }
+
+    defer terraform.Destroy(t, terraformOptions)
+    terraform.InitAndApply(t, terraformOptions)
+}
+```
+
+- `defer terraform.Destroy` MEMASTIKAN infrastruktur uji coba dibersihkan, apa pun hasil testnya
+- `InitAndApply` menjalankan `init` + `apply` sungguhan ke cloud
+- Analoginya: bangun prototipe kota sungguhan, uji, lalu SELALU dibongkar lagi—apa pun hasilnya
+
+Jalankan test dengan Go:
+
+```bash
+go test -v
+```
+
+- `-v` = verbose, tampilkan detail tiap langkah test
+- Analoginya: nyalakan mode "jelaskan tiap langkah" saat inspeksi
+
+Jalankan HANYA satu test tertentu (bukan semua test di folder):
+
+```bash
+go test -v -timeout 30m -run TestHelloWorldAppExample
+```
+
+- `-run <nama>` memfilter test spesifik; `-timeout 30m` beri waktu lebih (infra beneran butuh
+  waktu deploy)
+- Analoginya: inspeksi satu bangunan spesifik, bukan seluruh kota
+
+**Kapan ini kepakai:**
+
+- Ubah module Terraform yang dipakai banyak proyek → WAJIB ada test biar perubahan gak
+  bikin kejutan
+- Test infra makan waktu lama tiap dijalankan satu-satu → jalankan paralel (`t.Parallel()`) biar
+  lebih cepat
+- Manual test dulu buat verifikasi cepat → `apply` → curl/cek manual → `destroy`, baru lanjut
+  bikin automated test-nya
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "go test -v -timeout 30m", output: [
+      "=== RUN   TestTerraformHelloWorldExample",
+      "Terraform Init and Apply...",
+      "PASS",
+      "ok      terraform-test   183.421s",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Menjalankan test Terratest di akun/lingkungan produksi — test membuat & menghancurkan resource
+  sungguhan; jalankan di akun uji terpisah agar tak menyentuh infrastruktur nyata
+- Lupa `defer terraform.Destroy` (atau menaruhnya setelah kemungkinan error) — resource uji tertinggal
+  hidup dan menagih biaya diam-diam; pasang `defer` Destroy tepat sebelum apply agar pembersihan selalu jalan
+
+## Referensi
+
+Sumber: **Terraform: Up and Running** (Yevgeniy Brikman) — Chapter 9 (How to Test Terraform
+Code): manual testing (apply/verify/destroy), tiga level automated testing (unit/integration/
+end-to-end), dan Terratest (`terraform.InitAndApply`, `terraform.Destroy`, `go test`).
+
+Selanjutnya: **Dewan Arsitek** — misi penutup Arsitek Dunia: bekerja dengan Terraform dalam tim
+besar dengan proses & tata kelola yang matang.

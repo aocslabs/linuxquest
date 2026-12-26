@@ -1,0 +1,77 @@
+## Konteks Masalah
+
+Membuat server untuk coba-coba itu hitungan menit — tapi banyak tim menganggap infrastruktur produksi
+juga secepat itu, lalu terkejut saat proyek meleset berbulan-bulan. Kode yang "jalan di demo" sering
+roboh saat trafik naik, kehilangan data saat outage, atau jadi celah keamanan. Ditambah, module yang
+ditulis sembarangan (besar, tak berversi, tak teruji) malah menyebarkan masalah ke semua yang memakainya.
+Bab ini menetapkan standar kode Terraform level produksi dan ekspektasi waktu yang realistis.
+
+## Cerita
+
+Bikin server buat coba-coba itu gampang, hitungan menit. Tapi bikin infrastruktur SIAP
+PRODUKSI — yang gak roboh pas trafik naik, gak kehilangan data pas outage, gak bisa dibobol
+hacker — itu kerjaan berbulan-bulan. Bab ini standar "Kerajaan": kode Terraform level produksi.
+
+## Konsep
+
+- **Hofstadter's Law**: "Selalu makan waktu lebih lama dari perkiraan, bahkan setelah kamu
+  perhitungkan Hofstadter's Law." — proyek infrastruktur TERKENAL suka meleset jauh dari
+  estimasi awal.
+- **Yak shaving** = rangkaian tugas kecil yang gak nyambung tapi HARUS diselesaikan dulu
+  sebelum bisa kerjain tugas aslinya (fix typo kecil → ternyata trigger bug config → ternyata
+  masalah TLS → ternyata OS-nya outdated...).
+- Estimasi waktu bangun infrastruktur produksi (dari buku, berdasar pengalaman ratusan
+  perusahaan): layanan managed (RDS) = 1-2 minggu; app stateless self-managed = 2-4 minggu;
+  app stateful self-managed (Elasticsearch) = 2-4 bulan; SELURUH arsitektur = 6-36 bulan.
+- **Ciri module production-grade**: **kecil** (small, fokus satu tanggung jawab), **composable**
+  (bisa digabung dengan module lain), **testable** (bisa diuji otomatis), **versioned** (punya
+  versi jelas, gak "bergerak" tiba-tiba).
+
+## Mekanisme
+
+Kunci "versioned" bekerja lewat referensi Git. Saat `source` module menunjuk ke branch (mis. `main`),
+`terraform init` menarik apa pun kondisi terkini branch itu — jadi perubahan di repo module bisa
+diam-diam masuk ke infrastruktur produksimu tanpa kamu sadari. Menambahkan `?ref=v0.2.0` mengunci ke
+tag/commit spesifik: Terraform selalu mengambil kode yang sama persis sampai kamu sengaja menaikkan
+versinya. Inilah yang membuat module "tidak bergerak tiba-tiba" — pemakai memilih kapan naik versi,
+setelah menguji, alih-alih diseret oleh setiap commit baru pembuat module.
+
+## Command
+
+Kunci module ke VERSI SPESIFIK pakai referensi Git tag (bukan branch yang bisa berubah):
+
+```hcl
+module "webserver_cluster" {
+  source = "git@github.com:<owner>/<repo>.git//services/webserver-cluster?ref=v0.2.0"
+}
+```
+
+- `?ref=v0.2.0` mengunci module ke tag/commit spesifik — perubahan di repo module TIDAK akan
+  otomatis kebawa masuk sampai kamu ganti versi manual
+- Analoginya: pesan cetakan blueprint versi yang sudah teruji, bukan "versi terbaru" yang bisa
+  berubah kapan saja
+
+**Kapan ini kepakai:**
+
+- Module dipakai banyak tim/proyek → WAJIB versioned, biar update gak "tiba-tiba" merusak
+  yang lain
+- Infrastruktur baru mau dibangun → set ekspektasi waktu yang realistis (bukan "beres dalam
+  beberapa hari") berdasarkan tabel estimasi di atas
+- Debug masalah kecil yang tiba-tiba melebar ke banyak sistem → itu wajar di DevOps, disebut
+  yak shaving, bukan tanda kamu salah kerja
+
+## Jebakan Umum
+
+- Merujuk module lewat branch (`main`) di produksi — commit baru pembuat module bisa masuk diam-diam
+  saat `init` dan merusak infrastrukturmu; kunci ke tag versi dengan `?ref=v0.2.0`
+- Meremehkan waktu bangun infrastruktur produksi ("beres beberapa hari") — realitanya minggu sampai
+  bulan (lihat tabel estimasi); set ekspektasi realistis agar tak terjebak yak shaving tanpa rencana
+
+## Referensi
+
+Sumber: **Terraform: Up and Running** (Yevgeniy Brikman) — Chapter 8 (Production-Grade
+Terraform Code): Hofstadter's Law, yak shaving, tabel estimasi waktu infrastruktur produksi, dan
+ciri module production-grade (small/composable/testable/versioned) dengan referensi `?ref=`.
+
+Selanjutnya: **Uji Coba Dunia** — kamu akan menguji kode Terraform otomatis supaya perubahan tak
+diam-diam merusak infrastruktur.

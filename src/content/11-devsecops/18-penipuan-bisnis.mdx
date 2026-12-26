@@ -1,0 +1,66 @@
+## Konteks Masalah
+
+Kamu bisa saja mengamankan sempurna dari SQL injection & XSS, tapi tetap rugi besar karena penyerang
+menyalahgunakan LOGIKA BISNIS-mu: menumpuk kode promo berkali-kali, membuat ribuan akun palsu, atau
+memanipulasi alur transaksi. Serangan ini "sah" secara teknis — tak ada celah kode yang dibobol — jadi
+firewall & scanner kerentanan tak menangkapnya. Tim keamanan yang cuma fokus ke serangan teknis buta pada
+kelas ancaman ini sampai kerugian finansial muncul. Bab ini soal penipuan bisnis & penyalahgunaan layanan yang menyerang model bisnis, bukan kode.
+
+## Cerita
+
+Gak semua penyerang datang lewat gerbang depan dengan pedang terhunus. Ada yang menyamar
+jadi pedagang biasa di pasar, menipu transaksi diam-diam. Bab ini bahas ancaman yang beda
+dari hacking teknis biasa: penipuan bisnis dan penyalahgunaan layanan.
+
+## Konsep
+
+- **Penipuan dan penyalahgunaan bisnis** — jenis risiko yang muncul KHUSUS dari layanan
+  cloud/online: penipuan transaksi, penyalahgunaan akun, penyalahgunaan kode promosi.
+- Dampaknya bisa jadi KERUGIAN atau malah KEUNTUNGAN finansial bagi pelaku — tergantung dari
+  sisi mana kamu melihatnya (korban vs pelaku).
+- **Kerangka kerja deteksi risiko bisnis** — pendekatan teknis buat mendeteksi pola transaksi/
+  aktivitas yang mencurigakan secara sistematis, bukan cuma mengandalkan laporan manual.
+- **Kepatuhan PCI DSS** — standar keamanan industri buat sistem yang menangani data kartu
+  pembayaran; relevan banget kalau bisnis melibatkan transaksi finansial online.
+
+## Mekanisme
+
+Penipuan bisnis sulit ditangkap alat keamanan biasa karena tiap aksi individualnya TAMPAK sah — satu
+penggunaan kode promo, satu pembuatan akun, satu transaksi — dan tak melanggar aturan teknis apa pun.
+Yang mencurigakan adalah POLA-nya: satu akun menebus promo 500 kali, atau ribuan akun baru dari satu
+sumber. Karena itu deteksinya berbasis analisis pola transaksi/aktivitas (kerangka deteksi risiko bisnis)
+yang menandai perilaku menyimpang secara sistematis, bukan mencari signature serangan. Pencegahan terbaik
+justru di DESAIN: memikirkan skenario penyalahgunaan sejak fitur dirancang. Dan untuk sistem yang menyentuh
+data kartu, PCI DSS menetapkan kontrol wajib karena taruhannya (data pembayaran) sangat tinggi.
+
+## Command
+
+Bab ini soal jenis ANCAMAN dan kerangka kerja deteksi, bukan tool dengan sintaks CLI
+spesifik. Yang perlu kamu bawa:
+
+- Penipuan bisnis BEDA dari serangan teknis (SQL injection, dll) — targetnya adalah LOGIKA
+  BISNIS (harga, promo, alur transaksi), bukan celah kode
+- Kalau sistemmu memproses data kartu pembayaran, kepatuhan PCI DSS bukan opsional —
+  itu syarat wajib industri
+
+**Kapan ini kepakai:**
+
+- Ada fitur kode promo/diskon di aplikasi → pikirkan skenario penyalahgunaannya sejak desain,
+  bukan setelah ada laporan kerugian
+- Sistem menangani transaksi kartu pembayaran → pastikan sudah sesuai PCI DSS
+
+## Jebakan Umum
+
+- Mengira keamanan teknis (anti SQL injection/XSS) sudah cukup — penipuan bisnis menyerang logika
+  bisnis yang sah secara teknis; butuh deteksi pola transaksi/aktivitas, bukan cuma scanner kerentanan
+- Merancang fitur promo/akun tanpa memikirkan skenario penyalahgunaan — celahnya baru ketahuan setelah
+  rugi; pikirkan abuse case sejak desain (mis. batasi penebusan promo per akun)
+
+## Referensi
+
+Sumber: **Hands-On Security in DevOps** (Tony Hsu) — Bab 18 (Penipuan Bisnis dan
+Penyalahgunaan Layanan): penipuan & penyalahgunaan bisnis, kerangka kerja deteksi risiko
+bisnis, dan kepatuhan PCI DSS.
+
+Selanjutnya: **Sidang Kepatuhan** — kamu akan melihat studi kasus penerapan kepatuhan privasi GDPR
+secara praktis.

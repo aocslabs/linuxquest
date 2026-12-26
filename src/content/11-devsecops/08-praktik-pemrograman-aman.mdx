@@ -1,0 +1,75 @@
+## Konteks Masalah
+
+Kebanyakan kerentanan bukan lahir dari serangan canggih, melainkan dari kode sehari-hari yang ditulis
+tanpa standar keamanan — satu query yang menggabung string, satu modul autentikasi yang direview asal.
+Saat deadline mepet, "amankan nanti" jadi kebiasaan dan celah menumpuk. Alat pemindai pun sering malah
+kontraproduktif: kalau terlalu berisik (banyak false positive), developer mengabaikan SEMUA hasilnya.
+Bab ini soal menjadikan pemrograman aman sebagai baseline wajib — bukan saran opsional — beserta alat yang benar-benar membantu.
+
+## Cerita
+
+Prajurit yang baik punya kode etik — aturan yang dipegang teguh apa pun situasinya. Bab ini
+bahas "kode etik" versi programmer: standar dasar pemrograman aman yang harus dipegang tim
+development, dari pelatihan sampai alat bantu pemindaian.
+
+## Konsep
+
+- **Standar dasar pemrograman aman** — aturan baku (baseline) yang berlaku buat SEMUA kode
+  yang ditulis tim, bukan cuma "saran" opsional.
+- **Pelatihan kesadaran pemrograman aman** — developer perlu dilatih rutin, karena ancaman
+  keamanan terus berkembang, standar lama bisa jadi usang.
+- **Evaluasi & optimasi alat** — alat pemindaian keamanan kode (SAST) perlu dievaluasi
+  efektivitasnya dan dioptimasi biar gak terlalu banyak false positive yang bikin developer
+  capek.
+- **Tinjauan modul berisiko tinggi** — gak semua kode butuh level review sama; modul yang
+  handle autentikasi/data sensitif butuh review LEBIH KETAT.
+- **Alat tinjauan kode manual vs alat pemindaian otomatis** — dua pendekatan saling melengkapi:
+  otomatis nangkep pola umum cepat, manual nangkep logika bisnis yang rumit.
+- **Kompilasi yang aman (secure compilation)** — konfigurasi compiler juga bagian dari
+  keamanan (misal flag yang mencegah buffer overflow).
+- **Masalah umum dalam praktik** — bab ini juga bahas kendala nyata: developer resistan
+  pakai tool baru, alat yang terlalu berisik (noisy), dsb.
+
+## Mekanisme
+
+Pemrograman aman ditegakkan lewat kombinasi baseline + alat + review berlapis. Standar dasar berlaku
+untuk SEMUA kode sebagai aturan wajib, bukan opsional, jadi keamanan tak bergantung pada niat individu.
+Alat SAST (pemindai kode statis) menangkap pola kerentanan umum secara otomatis & cepat — tapi hanya
+berguna kalau di-tune: alat berisik yang menghasilkan ratusan false positive justru dilatih diabaikan tim,
+sehingga optimasi alat sama pentingnya dengan memasangnya. Tinjauan manual melengkapi otomasi dengan
+menangkap kelemahan logika bisnis yang tak terpola. Dan karena tak semua kode setara risikonya, modul
+sensitif (autentikasi, pembayaran, data pribadi) mendapat review lebih ketat — usaha keamanan diarahkan ke tempat taruhannya paling tinggi.
+
+## Command
+
+Bab ini soal PRAKTIK & KEBIJAKAN pemrograman aman, bukan tool dengan sintaks CLI spesifik
+(tool pemindaian kode dibahas lebih detail di Bab 12). Yang perlu kamu bawa:
+
+- Standar pemrograman aman harus jadi BASELINE wajib, bukan checklist opsional yang dilewat
+  kalau buru-buru rilis
+- Modul berisiko tinggi (autentikasi, pembayaran, data pribadi) butuh review lebih ketat
+  daripada modul biasa
+- Alat pemindaian yang terlalu banyak false positive justru bikin tim ABAIKAN semua hasil
+  scan — optimasi alat itu penting, bukan cuma pasang lalu lupa
+
+**Kapan ini kepakai:**
+
+- Tim development sering skip review kode demi kejar deadline → itu tanda standar pemrograman
+  aman belum jadi baseline wajib
+- Tool SAST menghasilkan ratusan warning yang diabaikan semua → saatnya optimasi/tuning alat itu
+
+## Jebakan Umum
+
+- Membiarkan alat SAST menghasilkan ratusan false positive tanpa tuning — tim melatih diri mengabaikan
+  SEMUA warning, termasuk yang nyata; optimasi/atur alat agar sinyalnya bisa dipercaya
+- Memberi semua kode level review yang sama — modul autentikasi/pembayaran yang berisiko tinggi
+  terlewat; arahkan review lebih ketat ke modul sensitif, jangan ratakan usaha
+
+## Referensi
+
+Sumber: **Hands-On Security in DevOps** (Tony Hsu) — Bab 8 (Praktik Terbaik Pemrograman
+Aman): standar dasar pemrograman aman, pelatihan kesadaran, evaluasi & optimasi alat, tinjauan
+modul berisiko tinggi, tinjauan kode manual vs otomatis, dan kompilasi yang aman.
+
+Selanjutnya: **Kisah Menara Awal** — kamu akan melihat studi kasus penerapan privasi & keamanan
+sejak tahap paling awal pengembangan.

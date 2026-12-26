@@ -1,0 +1,169 @@
+## Konteks Masalah
+
+Kluster-mu berjalan, tapi bagaimana kamu berbicara dengannya? Tanpa perintah dasar, kamu buta: tak
+bisa melihat pod mana yang error, membaca log-nya, atau menerapkan perubahan. Dan begitu objek makin
+banyak, mengetik namespace panjang berulang-ulang atau salah menghapus objek di kluster produksi jadi
+risiko nyata. `kubectl` adalah satu-satunya pintu masukmu ke seluruh armada — menguasai perintah
+umumnya adalah syarat sebelum melakukan apa pun yang lebih rumit.
+
+## Cerita
+
+`kubectl` adalah **bahasa isyarat lautmu** — cara kamu ngomong ke seluruh armada. Bab ini
+ngajarin perintah-perintah dasar yang berlaku buat SEMUA objek Kubernetes: lihat, buat, ubah,
+hapus, dan debug.
+
+## Konsep
+
+- **Namespace** = "folder" buat organisir objek dalam kluster. Default `kubectl` pakai namespace
+  `default`, ganti dengan `--namespace`/`-n`, atau lihat SEMUA namespace dengan `--all-namespaces`.
+- **Context** = kombinasi kluster + namespace + user yang tersimpan di `$HOME/.kube/config` —
+  ganti default namespace secara PERMANEN lewat context, bukan ketik `-n` tiap kali.
+- Semua objek Kubernetes = sumber daya RESTful, direpresentasikan sebagai **JSON/YAML**.
+- **`kubectl apply`** = idempotent — kalau objek udah SAMA persis, gak ada perubahan yang
+  terjadi. Bisa dipanggil BERULANG KALI buat sinkronkan status kluster ke file.
+
+## Mekanisme
+
+Tiap perintah `kubectl` sebenarnya panggilan HTTP ke API server: `get`/`describe` membaca objek,
+`apply`/`delete` menulisnya. Karena semua objek adalah sumber daya RESTful yang tersimpan sebagai
+JSON di etcd, `kubectl apply` bisa idempotent — ia membandingkan file-mu dengan objek yang ada dan
+hanya menerapkan selisihnya, jadi menjalankannya berkali-kali aman. Namespace & context cuma
+"pengaturan alamat": namespace mengelompokkan objek, dan context (tersimpan di `~/.kube/config`)
+mengingat kombinasi kluster+namespace+user aktif, sehingga kamu tak perlu mengetik `-n` tiap kali.
+
+## Command
+
+Lihat objek di namespace tertentu, atau semua namespace:
+
+```bash
+kubectl get pods -n mystuff
+kubectl get pods --all-namespaces
+```
+
+- `-n` = namespace spesifik; `--all-namespaces` = lintas semua namespace sekaligus
+- Analoginya: cek satu geladak kapal, atau seluruh armada sekaligus
+
+Bikin & pakai context baru dengan default namespace lain:
+
+```bash
+kubectl config set-context my-context --namespace=mystuff
+kubectl config use-context my-context
+```
+
+- `set-context` cuma BIKIN, belum langsung dipakai — `use-context` yang MENGAKTIFKAN
+- Analoginya: siapkan peta baru dulu, baru resmi dipakai buat navigasi
+
+Lihat detail objek dalam format lengkap:
+
+```bash
+kubectl get pods -o wide
+kubectl get pods my-pod -o yaml
+```
+
+- `-o wide` = detail tambahan tapi tetap ringkas; `-o yaml`/`-o json` = objek LENGKAP mentah
+- Analoginya: lihat sekilas dari jauh, atau baca dokumen lengkap kapal
+
+Ambil satu field spesifik pakai JSONPath:
+
+```bash
+kubectl get pods my-pod -o jsonpath --template={.status.podIP}
+```
+
+- Berguna buat scripting — ambil satu nilai tanpa parsing manual
+- Analoginya: tanya koordinat GPS satu kapal spesifik, bukan seluruh laporan
+
+Lihat deskripsi LENGKAP + event terkait sebuah objek:
+
+```bash
+kubectl describe pods my-pod
+```
+
+- Nampilin info kaya multiline, termasuk event terbaru — kunci utama buat debug
+- Analoginya: buka log kapten kapal, bukan cuma status singkat
+
+Terapkan/perbarui objek dari file YAML (idempotent):
+
+```bash
+kubectl apply -f obj.yaml
+```
+
+- Jalankan berkali-kali dengan aman — cuma ubah kalau ADA yang beda
+- Analoginya: kirim perintah baru ke kapal, kapal cuma bergerak kalau memang ada yang berubah
+
+Hapus objek:
+
+```bash
+kubectl delete -f obj.yaml
+```
+
+- TIDAK ada konfirmasi — sekali jalan, langsung terhapus
+- Analoginya: perintah tenggelamkan kapal, gak ada tombol batal
+
+Beri/hapus label pada objek:
+
+```bash
+kubectl label pods bar color=red
+kubectl label pods bar color-
+```
+
+- `color=red` menambah label; `color-` (tanda minus) menghapusnya
+- Analoginya: tempel/copot bendera identitas di lambung kapal
+
+Lihat log kontainer, ikuti secara live:
+
+```bash
+kubectl logs my-pod -f
+```
+
+- `-f` (follow) = terus alirkan log baru, gak berhenti setelah log saat ini
+- Analoginya: pantau siaran radio kapal secara live
+
+Masuk ke shell interaktif di dalam kontainer:
+
+```bash
+kubectl exec -it my-pod -- bash
+```
+
+- Buka shell buat debug langsung di dalam kontainer yang berjalan
+- Analoginya: naik langsung ke geladak kapal buat cek kondisi dari dalam
+
+Teruskan port lokal ke Pod (akses tanpa expose publik):
+
+```bash
+kubectl port-forward my-pod 8080:80
+```
+
+- Trafik ke port 8080 lokal diteruskan ke port 80 di Pod
+- Analoginya: buka jalur komunikasi rahasia langsung ke kapal tertentu
+
+**Kapan ini kepakai:**
+
+- Debug Pod yang error → `describe` dulu buat lihat event, baru `logs`/`exec` kalau perlu masuk
+- Sinkronkan kluster ke definisi YAML terbaru → `kubectl apply -f` berulang kali, aman
+- Akses layanan internal buat testing tanpa expose ke publik → `port-forward`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "kubectl get pods -n mystuff", output: "NAME      READY   STATUS    RESTARTS\nweb-app   1/1     Running   0" },
+    { cmd: "kubectl describe pods web-app", output: "Name: web-app\nStatus: Running\nEvents:\n  Normal Scheduled  2m" },
+    { cmd: "kubectl logs web-app -f", output: "Server listening on port 3000..." },
+  ]}
+/>
+
+## Jebakan Umum
+
+- `kubectl delete` tanpa memeriksa context/namespace aktif — perintah ini tak minta konfirmasi dan
+  bisa menghapus objek di kluster PRODUKSI yang salah; selalu pastikan context-mu benar dulu
+- Mengedit objek langsung dengan `kubectl edit` alih-alih mengubah file YAML di Git — perubahan itu
+  tak tercatat dan hilang saat `apply` berikutnya menimpanya; jadikan file YAML sumber kebenaran
+
+## Referensi
+
+Sumber: **Kubernetes: Up & Running** (Burns, Beda, Hightower, Evenson) — Bab 4 (Perintah
+kubectl Umum): namespace & context, `get`/`describe`/`explain`/`--watch`, `apply`/`edit`/`delete`,
+`label`/`annotate`, dan perintah debugging (`logs`/`exec`/`attach`/`cp`/`port-forward`).
+
+Selanjutnya: **Kapal Tunggal** — dengan kubectl di tangan, kamu akan membuat & mengelola Pod, unit
+terkecil yang dijalankan Kubernetes.

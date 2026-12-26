@@ -1,0 +1,113 @@
+## Konteks Masalah
+
+Setiap kali tanganmu pindah dari keyboard ke mouse buat buka browser, cari bookmark, dan ketik URL,
+ada beberapa detik terbuang — dan itu menumpuk kalau kamu melakukannya puluhan kali sehari. Lebih
+repot lagi kalau URL-nya harus dibangun dari data (mis. nomor resi paket). Tugas yang keliatannya
+"wajib pakai mouse" ini sebenarnya bisa dipercepat dari keyboard — asal kamu tahu caranya.
+
+## Cerita
+
+Browser identik sama klik-klik mouse. Tapi ternyata kamu bisa kendaliin browser langsung dari
+baris perintah — buka jendela baru, langsung ke URL tertentu, bahkan bangun URL dari data yang
+kamu punya di berkas teks. Setiap kali tanganmu pindah dari keyboard ke mouse, ada waktu yang
+kebuang. Bab ini ngajarin cara kurangin peralihan itu buat tugas yang keliatannya "wajib pakai
+mouse".
+
+## Konsep
+
+- **`&`** = jalankan perintah di latar belakang, biar shell langsung balik ke prompt tanpa nunggu.
+- Argumen URL ke perintah browser = suruh browser buka alamat itu, bukan cuma buka aplikasinya.
+- Kombinasikan `grep`/`cut`/substitusi perintah buat **bangun URL otomatis** dari data di berkas.
+
+## Mekanisme
+
+Program browser (`firefox`, `google-chrome`) menerima URL sebagai ARGUMEN — kasih alamat, dia langsung
+navigasi ke sana begitu terbuka. `&` di akhir melepas browser ke latar belakang jadi prompt-mu langsung
+balik tanpa menunggu. Dan karena URL cuma teks, kamu bisa membangunnya otomatis dari data pakai
+`grep`/`cut`/`$(...)` — lalu menyisipkannya ke argumen browser. Gabungan ini mengubah "buka browser
+lalu ketik alamat" jadi satu perintah keyboard.
+
+## Command
+
+Buka browser di latar belakang, biar prompt shell langsung balik:
+
+```bash
+firefox &
+```
+
+- Tanpa `&`, shell nunggu sampai browser ditutup baru kasih prompt lagi
+- Kalau browser udah jalan, gak perlu `&` — perintah cuma minta instance yang ada buka tab baru
+- Analoginya: suruh asisten buka pintu, kamu lanjut kerja lain tanpa nunggu dia selesai
+
+Buka browser LANGSUNG ke sebuah URL:
+
+```bash
+firefox https://example.com
+```
+
+- URL jadi argumen — browser otomatis navigasi ke sana begitu kebuka
+- `--new-window` maksa buka jendela baru (bukan tab di jendela yang ada)
+- `--private-window` (Firefox) / `--incognito` (Chrome) buat mode penyamaran
+- Analoginya: kasih alamat lengkap ke sopir taksi, langsung meluncur ke tujuan
+
+Bikin jalan pintas buat situs yang sering dikunjungi:
+
+```bash
+alias contoh="firefox --new-window https://example.com"
+```
+
+- Sekali ketik `contoh`, langsung kebuka jendela baru ke situsnya
+- Analoginya: nomor cepat di ponsel buat kontak yang sering dihubungi
+
+Bangun URL otomatis dari data di berkas teks:
+
+```bash
+google-chrome https://$(grep music urls.txt | cut -f1)
+```
+
+- `grep`+`cut` ambil bagian URL yang relevan dari berkas berkolom, substitusi perintah `$()`
+  nyisipin hasilnya langsung ke argumen browser
+- Kombo ini bisa dibungkus jadi skrip (kayak `track-it` buat buka halaman pelacakan paket
+  otomatis berdasarkan nomor resi dan jasa kirimnya)
+- Analoginya: asisten baca daftar alamat, langsung antar kamu ke tujuan yang kamu maksud
+
+Alihkan pesan diagnostik browser biar gak ganggu terminal:
+
+```bash
+firefox &> /dev/null &
+```
+
+- `&> /dev/null` buang semua stdout+stderr; `&` di akhir tetap jalanin di latar belakang
+- Analoginya: suruh asisten kerja diam-diam, jangan lapor hal remeh terus-terusan
+
+**Kapan ini kepakai:**
+
+- Buka dokumentasi/dashboard yang sering dicek tanpa lepas tangan dari keyboard: alias per situs
+- Skrip otomatis buka halaman tracking paket/tiket dari data nomor resi yang kamu simpan di berkas
+- Cepat cek satu link dari terminal tanpa alih fokus ke aplikasi browser yang udah penuh tab
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "alias contoh=\"firefox --new-window https://example.com\"", output: "" },
+    { cmd: "cat urls.txt", output: ["duckduckgo.com\tMesin pencari", "spotify.com\tMusik"] },
+    { cmd: "grep Musik urls.txt | cut -f1", output: "spotify.com" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Jalankan `firefox` tanpa `&` — shell nyangkut menunggu sampai browser ditutup dan gak bisa dipakai;
+  tambah `&` biar jalan di latar belakang
+- Pesan diagnostik browser membanjiri terminal — buang dengan `&> /dev/null` biar output-nya gak
+  mengganggu sesi kerjamu
+
+## Referensi
+
+Sumber: **Efficient Linux at the Command Line** (Daniel Barrett) — Bab 10 (Efisiensi dalam
+Mengetik), bagian "Akses Web dari Baris Perintah": menjalankan browser dari CLI, opsi
+`--new-window`/`--incognito`, alias situs, dan membangun URL dari data lewat substitusi perintah.
+
+Selanjutnya: **Hasil Instan** — misi terakhir Kuil Kecepatan: tips penghemat waktu pamungkas sebelum
+kamu hadapi Boss.

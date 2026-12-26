@@ -1,0 +1,129 @@
+## Konteks Masalah
+
+Kubernetes mengorkestrasi kontainer — tapi kalau kamu belum paham kontainer itu sendiri, kamu akan
+tersesat. Sebelum kontainer, mengirim aplikasi berarti berharap server tujuan punya versi runtime,
+library, dan setelan yang persis sama; sering tidak, dan aplikasi crash. Selain itu, satu kontainer
+"rakus" bisa menghabiskan RAM/CPU host dan menjatuhkan tetangganya. Bab ini membangun fondasinya:
+mengemas aplikasi jadi image immutable dan membatasi jatah sumber dayanya, bahan baku yang nanti dikelola Kubernetes.
+
+## Cerita
+
+Sebelum masuk ke armada besar, kamu perlu bangun satu KAPAL dulu. Kapal itu adalah
+**kontainer** — kemasan yang membungkus program beserta SEMUA dependensinya jadi satu
+artefak immutable. Gak ada lagi "jalan di laptop tapi error di produksi".
+
+## Konsep
+
+- **Gambar kontainer (container image)** = paket biner berisi SEMUA file yang dibutuhkan buat
+  jalankan program di dalam kontainer OS — dibangun dari LAPISAN sistem berkas (tiap lapisan
+  mewarisi & modifikasi lapisan sebelumnya).
+- Format gambar paling populer: **format Docker**, distandarkan lewat **OCI** (Open Container
+  Initiative).
+- **2 kategori kontainer**: **sistem** (meniru VM penuh, jalankan banyak service — udah dianggap
+  praktik kurang baik) vs **aplikasi** (jalankan SATU program saja — filosofi yang dipakai Pod di
+  Kubernetes nanti).
+- **Dockerfile** = resep buat bangun image: `FROM` (base image), `WORKDIR`, `COPY`, `RUN`
+  (install dependency), `CMD` (perintah default saat kontainer start).
+
+## Mekanisme
+
+Image kontainer dibangun sebagai tumpukan **lapisan** filesystem: tiap instruksi Dockerfile menambah
+satu lapisan yang mewarisi lapisan di bawahnya, dan lapisan itu di-cache serta bisa dibagi antar image.
+Saat dijalankan, kontainer memakai fitur kernel (namespace untuk isolasi, cgroups untuk jatah sumber
+daya) — jadi `--memory` dan `--cpu-shares` sebenarnya menyetel batas cgroup yang dipaksakan kernel.
+Filosofi "satu kontainer, satu program" penting di sini karena itulah model yang dipakai Pod Kubernetes
+nanti: unit terkecil yang dijalankan & digantikan adalah proses tunggal terkemas, bukan mesin serba bisa.
+
+## Command
+
+Isi Dockerfile untuk aplikasi Node.js sederhana:
+
+```dockerfile
+FROM node:16
+WORKDIR /usr/src/app
+COPY package*.json ./
+RUN npm install
+COPY . .
+CMD [ "npm", "start" ]
+```
+
+- `FROM` = base image (Node.js 16 sudah terkonfigurasi); `WORKDIR` = direktori kerja di dalam
+  image; `COPY`+`RUN npm install` = pasang dependency; `CMD` = perintah default saat start
+- Analoginya: resep lengkap perakitan kapal, langkah demi langkah
+
+Bangun image dari Dockerfile:
+
+```bash
+docker build -t simple-node .
+```
+
+- `-t` = beri nama (tag) image hasil build
+- Analoginya: rakit kapal sesuai resep, kasih nama di lambungnya
+
+Jalankan kontainer dari image, dengan port diteruskan ke host:
+
+```bash
+docker run --rm -p 3000:3000 simple-node
+```
+
+- `-p 3000:3000` = teruskan port 3000 host ke port 3000 kontainer; `--rm` = hapus kontainer
+  otomatis setelah berhenti
+- Analoginya: turunkan kapal ke laut, buka jalur akses ke dermaga
+
+Batasi memori & swap kontainer:
+
+```bash
+docker run -d --name kuard --memory 200m --memory-swap 1G kuard
+```
+
+- `--memory 200m` = batas RAM 200MB; `--memory-swap 1G` = batas total memori+swap 1GB
+- Analoginya: jatah bahan bakar maksimum buat satu kapal, gak boleh serakah sumber daya
+
+Batasi jatah CPU kontainer:
+
+```bash
+docker run -d --name kuard --cpu-shares 1024 kuard
+```
+
+- `--cpu-shares` menentukan proporsi relatif CPU dibanding kontainer lain
+- Analoginya: jatah tenaga mesin kapal dibanding kapal lain di pelabuhan yang sama
+
+Hapus image yang gak dipakai lagi:
+
+```bash
+docker rmi simple-node
+```
+
+- Analoginya: bongkar kapal yang gak dipakai lagi dari galangan
+
+**Kapan ini kepakai:**
+
+- Aplikasi harus jalan identik di semua environment → bungkus jadi image Docker
+- Kontainer butuh dijaga gak "makan" sumber daya server sampai habis → `--memory`/`--cpu-shares`
+- Bersihkan image lama yang numpuk di galangan → `docker rmi`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "docker build -t simple-node .", output: "Successfully tagged simple-node:latest" },
+    { cmd: "docker run --rm -p 3000:3000 simple-node", output: "Mendengarkan di port 3000!\nhttp://localhost:3000" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Membuat kontainer "sistem" yang menjalankan banyak service sekaligus (SSH + app + cron) — ini
+  dianggap praktik buruk dan menyulitkan Kubernetes mengelola siklus hidupnya; satu kontainer, satu program
+- Menjalankan kontainer tanpa batas memori/CPU di server bersama — satu kontainer bocor bisa
+  melumpuhkan seluruh host; set `--memory`/`--cpu-shares` yang wajar
+
+## Referensi
+
+Sumber: **Kubernetes: Up & Running** (Burns, Beda, Hightower, Evenson) — Bab 2 (Membuat dan
+Menjalankan Kontainer): format gambar Docker/OCI, lapisan kontainer, kontainer sistem vs
+aplikasi, Dockerfile, `docker build`/`run`/`rmi`, dan pembatasan sumber daya (`--memory`,
+`--cpu-shares`).
+
+Selanjutnya: **Bangun Armada** — dengan kontainer siap, kamu akan menggelar (deploy) kluster
+Kubernetes tempat armada berlayar.

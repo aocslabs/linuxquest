@@ -1,0 +1,75 @@
+## Konteks Masalah
+
+Alur deploy tradisional itu menyakitkan: developer minta resource, ops menyediakan, developer menulis
+skrip deploy yang diperbaiki berulang tiap ada dependensi baru ketemu — dan untuk sistem kompleks bisa
+makan waktu SEMINGGU, dengan masalah dependensi sering baru meledak di produksi. Sebelum tanganmu kotor
+memasang Docker, kamu perlu peta besarnya: bagaimana komponennya bekerja dan kenapa alur ini bisa
+memangkas deploy dari hitungan minggu jadi menit.
+
+## Cerita
+
+Sebelum pasang layar dan nyalain mesin, kamu perlu paham dulu peta besar Pelabuhan Container
+ini — gimana cara kerjanya di balik layar, dan kenapa hampir semua penyedia cloud besar (AWS,
+Google, Azure) ramai-ramai dukung Docker. Bab ini kasih kamu gambaran arsitektur sebelum
+tangan kamu kotor pasang container beneran.
+
+## Konsep
+
+- **Alur deploy tradisional** (tanpa Docker): dev minta resource → ops sediakan → dev bikin skrip
+  deploy → berulang kali diperbaiki tiap ada dependensi baru ketemu → bisa makan waktu SEMINGGU
+  buat sistem baru yang kompleks.
+- **Alur deploy Docker**: dev bikin image + kirim ke registry → ops kasih config & sediakan
+  resource → dev pemicu deploy. Masalah dependensi udah ketemu & selesai di tahap dev/test,
+  bukan pas produksi.
+- **Model klien/server**: kamu pakai **klien** (`docker` command) buat kasih perintah; **server**
+  (`dockerd`) yang benar-benar bangun & jalanin kontainer. Opsional komponen ketiga: **registry**
+  (gudang image).
+- **Runtime OCI**: `containerd` (runtime level tinggi default Docker & Kubernetes) memanfaatkan
+  `runc` (runtime level rendah) buat benar-benar membuat kontainernya.
+
+## Mekanisme
+
+Docker sengaja dipisah jadi lapisan. Perintah `docker` yang kamu ketik hanyalah klien tipis; ia
+mengirim permintaan ke daemon `dockerd` lewat soket Unix `/var/run/docker.sock`. Daemon itu tidak
+membuat kontainer sendirian — ia mendelegasikan ke `containerd` (runtime level tinggi), yang lalu
+memanggil `runc` (runtime level rendah) untuk benar-benar meminta kernel membuat namespace & cgroup
+kontainernya. Pemisahan berlapis ini yang membuat Docker & Kubernetes bisa berbagi runtime yang sama,
+dan kenapa "deploy Docker" sebenarnya cuma mengirim image ke registry lalu memicu daemon menariknya.
+
+## Command
+
+Bab ini juga masih konsep arsitektur — belum ada perintah `docker` yang dijalankan (baru mulai
+Bab 4). Yang perlu kamu bawa dari bab ini:
+
+- Klien (`docker`) dan server (`dockerd`) ngobrol lewat **soket Unix** secara default, biasanya di
+  `/var/run/docker.sock` — ini pengaturan paling AMAN karena gak butuh port jaringan sama sekali
+- Docker JUGA bisa dikonfigurasi lewat port jaringan (2375 tanpa enkripsi, 2376 SSL, 2377 buat
+  Docker Swarm) yang didaftarkan resmi ke IANA — tapi buku ini SANGAT menyarankan tetap pakai
+  soket Unix, karena port jaringan gak punya otentikasi/kontrol akses bawaan di daemon Docker
+- Runtime OCI: `containerd` (default level tinggi di Docker & Kubernetes) memakai `runc` (level
+  rendah) buat benar-benar membuat kontainernya
+
+**Kapan ini kepakai:**
+
+- Debug "Cannot connect to Docker daemon" → cek dulu apakah `dockerd` jalan & soketnya ada di
+  `/var/run/docker.sock`
+- Setup remote Docker access → paham risiko keamanan kalau nyalain port jaringan tanpa TLS
+- Jelasin ke tim kenapa deploy jadi jauh lebih cepat setelah pindah ke Docker (dari hitungan minggu
+  ke hitungan menit) — masalah dependensi udah kelar di fase development
+
+## Jebakan Umum
+
+- Membuka daemon Docker lewat port jaringan (2375) tanpa TLS demi "akses remote" — daemon tidak punya
+  otentikasi bawaan, jadi siapa pun yang menjangkau port itu praktis menguasai host; tetap pakai soket
+  Unix, atau minimal port 2376 dengan SSL
+- Panik saat "Cannot connect to Docker daemon" dan mengira Docker rusak — biasanya cuma `dockerd`
+  belum jalan atau soket `/var/run/docker.sock` tak terjangkau; cek daemonnya dulu
+
+## Referensi
+
+Sumber: **Docker: Up & Running** (Kane & Matthias) — Bab 2 (Lanskap Docker): alur kerja deploy
+tradisional vs Docker, model klien/server, soket Unix & port jaringan, runtime OCI
+(`containerd`/`runc`).
+
+Selanjutnya: **Bangun Dermaga** — dengan peta di tangan, kamu akan memasang Docker di mesinmu
+supaya siap menjalankan kontainer pertama.

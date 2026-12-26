@@ -1,0 +1,111 @@
+## Konteks Masalah
+
+Server-mu punya ribuan file di ratusan folder, dan kamu perlu menemukan satu file config yang lupa
+lokasinya, atau memburu file raksasa yang menghabiskan disk. Membuka folder satu-satu pakai `cd` +
+`ls` bisa makan waktu seharian dan tetap kelewat. Kamu butuh "anjing pelacak" yang mengendus seluruh
+sistem berkas dengan kriteria tertentu — nama, jenis, atau ukuran — dalam sekali perintah.
+
+## Cerita
+
+Gedungmu makin besar, ribuan peti tersebar di ratusan ruangan. Gimana caranya nemuin satu peti
+spesifik tanpa membongkar semua ruangan satu-satu? Kamu butuh **anjing pelacak** yang bisa
+mengendus lewat seluruh gedung dalam sekejap.
+
+## Konsep
+
+Ada dua strategi mencari file: **cari langsung saat itu juga** (lebih lambat tapi selalu akurat)
+atau **cari dari katalog yang sudah diindeks sebelumnya** (super cepat tapi bisa sedikit
+ketinggalan kalau file baru saja dibuat).
+
+## Mekanisme
+
+`find` menelusuri folder secara LANGSUNG saat itu juga — dia benar-benar membuka tiap subfolder dan
+mengecek kriteriamu, jadi selalu akurat tapi lambat kalau areanya luas. `locate` beda: dia membaca
+dari database katalog yang dibangun sebelumnya (biasanya sekali sehari lewat `updatedb`), jadi kilat
+tapi bisa ketinggalan file yang baru dibuat. `xargs` menjembatani: dia mengubah tiap baris hasil
+pencarian jadi argumen buat perintah berikutnya.
+
+## Command
+
+Cari file secara real-time berdasarkan nama:
+
+```bash
+find /home -name "*.log"
+```
+
+- `find <folder-awal> -name "pola"` mencari langsung ke seluruh isi folder itu
+- Analoginya: anjing pelacak mengendus tiap ruangan satu per satu, lambat tapi teliti
+
+Cari berdasarkan jenis (file vs folder):
+
+```bash
+find /var -type d -name "log"
+```
+
+- `-type d` = folder saja, `-type f` = file saja
+- Analoginya: suruh anjing pelacak fokus cari "ruangan", bukan "peti"
+
+Cari file yang lebih besar dari ukuran tertentu:
+
+```bash
+find / -size +100M
+```
+
+- `-size +100M` = lebih besar dari 100 megabyte
+- Analoginya: cari peti-peti yang beratnya melebihi batas tertentu
+
+Cari lewat katalog terindeks — jauh lebih cepat:
+
+```bash
+locate nginx.conf
+```
+
+- Mencari dari database yang sudah dibangun sebelumnya (bukan real-time)
+- Kalau file baru dibuat belum masuk katalog: perbarui dulu dengan `sudo updatedb`
+- Analoginya: buka buku katalog perpustakaan, langsung tahu di rak mana
+
+Jalankan sebuah perintah untuk SETIAP hasil pencarian:
+
+```bash
+find . -name "*.tmp" -print0 | xargs -0 rm
+```
+
+- `xargs` mengambil tiap baris dari input dan menjadikannya argumen perintah berikutnya
+- Analoginya: kasih daftar temuan ke prajurit, suruh dia proses satu-satu
+
+**Kapan ini kepakai:**
+
+- Cari file config yang lupa lokasinya → `find / -name "nginx.conf"` atau `locate nginx.conf`
+- Bersihkan file sampah sekaligus → `find . -name "*.tmp" -print0 | xargs -0 rm`
+- Server kehabisan disk, cari file besar → `find / -size +500M`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "find /etc -name \"nginx.conf\"", output: "/etc/nginx/nginx.conf" },
+    { cmd: "locate nginx.conf", output: [
+      "/etc/nginx/nginx.conf",
+      "/usr/share/doc/nginx/nginx.conf.example",
+    ] },
+    { cmd: "find /tmp -name \"*.tmp\" -print0 | xargs -0 rm" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Menghapus lewat `xargs rm` tanpa melihat daftarnya dulu: jalankan bagian `find`-nya saja, baca hasilnya,
+  baru tambahkan `rm`. Tanpa `-print0` dan `-0`, nama file yang memakai spasi terpotong, dan file lain bisa
+  ikut terhapus selamanya
+- `find / ...` dari root di server besar — bisa makan waktu lama dan membebani disk; mulai dari folder
+  sespesifik mungkin (`find /etc ...`), bukan seluruh sistem, kalau tahu kira-kira lokasinya
+- `locate` gak menemukan file yang baru dibuat lalu kamu kira filenya gak ada — katalognya belum
+  diperbarui; jalankan `sudo updatedb` dulu, atau pakai `find` yang real-time
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 17 (Mencari Berkas): `find`
+(`-name`/`-type`/`-size`), `locate`/`updatedb`, dan `xargs`.
+
+Selanjutnya: **Peti Ajaib** — setelah bisa menemukan file, kamu akan membungkusnya jadi arsip dan
+mencadangkannya (`tar`/`gzip`/`rsync`).

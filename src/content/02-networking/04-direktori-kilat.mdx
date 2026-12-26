@@ -1,0 +1,123 @@
+## Konteks Masalah
+
+Saat deploy, kamu bolak-balik antara folder source code, `/var/www/html`, config Apache, dan folder
+sertifikat SSL — dan tiap kali kamu ketik ulang jalur panjang `cd /home/kamu/Work/Projects/...` yang
+melelahkan dan rawan typo. `cd -` cuma ingat SATU direktori sebelumnya. Kalau kamu sering berpindah
+antar banyak folder dalam, mengetik jalur panjang berulang membuang waktu — ada cara jauh lebih cepat.
+
+## Cerita
+
+Ke mana pun kamu pergi di sistem berkas Linux, di situlah kamu berada — dan cepat atau lambat
+kamu bakal pindah ke tempat lain. Makin cepat kamu bisa loncat antar direktori, makin produktif
+kerjamu. Bab ini isinya jurus-jurus arus deras: cara sampai ke direktori jauh dengan ketikan
+minimal, dan cara balik lagi tanpa perlu ngetik ulang jalur panjang.
+
+## Konsep
+
+- **`cd` tanpa argumen** = langsung pulang ke direktori home, dari mana saja.
+- **Tab completion** = tekan Tab buat lengkapi nama direktori/berkas otomatis; tekan dua kali
+  buat lihat semua kemungkinan kalau ambigu.
+- **`CDPATH`** = "PATH"-nya `cd` — daftar direktori induk yang dicek `cd` selain direktori saat ini.
+- **Tumpukan direktori** (*directory stack*) = daftar direktori yang kamu lacak dalam satu shell,
+  dimanipulasi dengan `pushd`/`popd`.
+
+## Mekanisme
+
+Tiap trik di sini memangkas ketikan lewat cara berbeda. Tab completion: shell membaca huruf yang
+sudah kamu ketik lalu menebak sisanya dari nama file/folder yang ada. `CDPATH` bekerja seperti `PATH`
+tapi buat `cd` — shell mengecek daftar folder induk itu saat kamu sebut nama subfolder, jadi gak perlu
+jalur lengkap. `pushd`/`popd` memakai "tumpukan" direktori: kamu menumpuk lokasi yang sedang dikerjakan,
+lalu mundur satu-satu — memungkinkan melacak lebih dari sekadar satu direktori sebelumnya.
+
+## Command
+
+Pulang ke direktori home dari mana saja:
+
+```bash
+cd
+```
+
+- Tanpa argumen, `cd` selalu balik ke `$HOME`
+- `cd ~/Work` atau `cd $HOME/Work` — dua cara setara buat masuk subdirektori home
+- Analoginya: tombol "home" di GPS, langsung balik ke titik awal dari mana pun kamu berada
+
+Percepat ketik nama direktori panjang:
+
+```bash
+cd sha<Tab>
+```
+
+- Tekan Tab sekali → dilengkapi otomatis kalau cocok cuma satu nama
+- Ketikan ambigu (cocok beberapa nama)? Tekan Tab dua kali buat lihat semua opsi, lalu ketik
+  huruf pembeda dan Tab lagi
+- Analoginya: mulai sebut nama teman, orang lain bisa nebak lanjutannya kalau namanya khas
+
+Loncat ke subdirektori jauh cukup sebut namanya, dari mana saja:
+
+```bash
+export CDPATH=$HOME:$HOME/Work:$HOME/Family:..
+```
+
+- `CDPATH` = daftar direktori induk yang ikut dicek `cd`, format sama kayak `PATH` (dipisah `:`)
+- Setelah di-set, `cd Photos` dari direktori manapun otomatis nemu `$HOME/Family/Photos`
+  kalau ada di salah satu direktori dalam `CDPATH`
+- Menyertakan `..` bikin `cd` juga bisa loncat ke direktori "saudara" (sibling) tanpa ketik `../`
+- Analoginya: satpam yang otomatis cek beberapa gudang sekaligus, bukan cuma gudang di depanmu
+
+Balik ke direktori sebelumnya secepat kilat:
+
+```bash
+cd -
+```
+
+- Balik ke direktori terakhir yang kamu tinggalkan, sekaligus nampilin jalurnya
+- Jalankan berulang buat bolak-balik antara dua direktori
+- Keterbatasan: shell cuma inget SATU direktori sebelumnya
+- Analoginya: tombol "back" di browser, tapi buat direktori
+
+Lacak lebih dari dua direktori sekaligus pakai tumpukan:
+
+```bash
+pushd /var/www/html
+```
+
+- `pushd` = tambahkan direktori ke atas tumpukan + `cd` ke sana + tampilkan seluruh tumpukan
+- `popd` = keluarkan direktori teratas dari tumpukan + `cd` balik ke direktori di bawahnya
+- `dirs` = tampilkan isi tumpukan tanpa mengubahnya; `dirs -p` buat tampilan satu-per-baris
+- Analoginya: tumpuk buku yang lagi dibaca, ambil dari atas (`popd`) waktu selesai satu
+
+**Kapan ini kepakai:**
+
+- Kerja bolak-balik antara folder source code dan folder config server → `cd -` atau `pushd`/`popd`
+- Struktur project dalam & sering dipakai (`~/Work/Projects/Web/src/include`) → set `CDPATH` sekali,
+  selamanya cukup ketik nama subdirektori-nya aja
+- Deploy web butuh gonta-ganti 4 direktori (source, `/var/www/html`, config Apache, sertifikat SSL)
+  → `pushd` tiap satu, `popd` buat mundur satu-satu
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "pwd", output: "/home/smith/Work/Projects/Web/src" },
+    { cmd: "pushd /var/www/html", output: "/var/www/html ~/Work/Projects/Web/src" },
+    { cmd: "pushd /etc/apache2", output: "/etc/apache2 /var/www/html ~/Work/Projects/Web/src" },
+    { cmd: "dirs -p", output: ["/etc/apache2", "/var/www/html", "~/Work/Projects/Web/src"] },
+    { cmd: "popd", output: "/var/www/html ~/Work/Projects/Web/src" },
+    { cmd: "cd -", output: "/etc/apache2" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Lupa `cd -` cuma ingat SATU direktori sebelumnya — kalau kamu pindah 3 kali lalu mau balik ke yang
+  awal, `cd -` gak cukup; pakai `pushd`/`popd` buat melacak banyak direktori
+- Set `CDPATH` cuma di terminal saat itu lalu heran hilang setelah logout — sama seperti variabel
+  lain, taruh di `~/.bashrc` biar permanen
+
+## Referensi
+
+Sumber: **Efficient Linux at the Command Line** (Daniel Barrett) — Bab 4 (Menjelajahi Sistem
+Berkas): `cd` tanpa argumen, tab completion, `CDPATH`, `cd -`, serta `pushd`/`popd`/`dirs`.
+
+Selanjutnya: **Ukir Teks** — setelah gesit berpindah folder, kamu akan membuat & mengubah teks dengan
+cepat.

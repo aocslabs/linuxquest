@@ -1,0 +1,146 @@
+## Konteks Masalah
+
+Aplikasi nyata butuh beberapa kontainer sekaligus: web, database, cache — dan mereka harus saling
+menemukan. Menyalakannya satu per satu dengan `docker run` panjang penuh flag, mengingat urutan &
+nama jaringannya, lalu mematikannya lagi manual, itu melelahkan dan gampang salah. Tiap anggota tim
+pun bisa menyusunnya sedikit berbeda. Kamu butuh satu file yang mendeskripsikan seluruh "armada" dan
+satu perintah untuk menyalakan semuanya secara konsisten — itulah Docker Compose.
+
+## Cerita
+
+Aplikasi nyata jarang cuma satu kotak. Ada kotak web, kotak database, kotak cache — dan mereka harus
+jalan bareng, saling kenal. Menyalakan satu per satu pakai `docker run` itu melelahkan.
+
+Masuklah sang pengatur armada: **Docker Compose**. Kamu tulis satu file yang mendeskripsikan seluruh
+armada — kotak apa saja, port-nya, hubungannya — lalu satu perintah menyalakan semuanya sekaligus.
+
+## Konsep
+
+- **Docker Compose** = alat menjalankan banyak container sebagai satu kesatuan.
+- **`docker-compose.yml`** = file yang mendefinisikan semua **service** (container) + konfigurasinya.
+- Compose otomatis membuat jaringan agar antar-service bisa saling memanggil lewat namanya.
+- Satu perintah `up` menyalakan semua; `down` mematikan semua.
+
+## Mekanisme
+
+Saat `docker compose up`, Compose membaca `docker-compose.yml` lalu membuat satu jaringan khusus untuk
+proyek itu dan menaruh semua service di dalamnya. Di jaringan itu Docker menyediakan DNS internal, jadi
+`web` bisa menghubungi `db` cukup dengan nama service-nya — tanpa kamu perlu tahu IP-nya. Compose juga
+melacak apa yang ia buat (kontainer + jaringan + volume), sehingga `down` bisa membersihkannya kembali
+dengan rapi. Intinya Compose bukan runtime baru — ia cuma "menerjemahkan" satu file YAML jadi rangkaian
+perintah Docker yang tepat dan mengurutkannya untukmu.
+
+## Command
+
+Contoh `docker-compose.yml` (web + database):
+
+```yaml
+services:
+  web:
+    build: .
+    ports:
+      - "3000:3000"
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_PASSWORD: rahasia
+```
+
+- Dua service: `web` (dibangun dari Dockerfile) dan `db` (dari image postgres)
+- Analoginya: daftar seluruh armada dalam satu dokumen
+
+Nyalakan seluruh armada:
+
+```bash
+docker compose up -d
+```
+
+- `-d` = jalan di background; Compose membangun & menjalankan semua service
+- Analoginya: satu komando, seluruh armada berlayar
+
+Lihat status service:
+
+```bash
+docker compose ps
+```
+
+- Menampilkan container yang dikelola oleh Compose
+- Analoginya: absen seluruh armada
+
+Matikan & bersihkan armada:
+
+```bash
+docker compose down
+```
+
+- Menghentikan dan menghapus container + jaringan yang dibuat
+- Analoginya: sandarkan seluruh armada, rapikan dermaga
+
+Lihat konfigurasi Compose yang sudah dirender:
+
+```bash
+docker compose config
+```
+
+- Menampilkan konfigurasi akhir setelah file YAML dibaca
+- Berguna untuk menangkap typo indentasi atau environment yang tidak sesuai
+- Analoginya: minta daftar armada final sebelum kapal dilepas
+
+Lihat log semua service:
+
+```bash
+docker compose logs
+```
+
+- Menampilkan log service yang dikelola Compose
+- Bisa ditambah nama service, misalnya `docker compose logs web`
+- Analoginya: buka catatan perjalanan seluruh armada dalam satu meja
+
+Jalankan command di salah satu service:
+
+```bash
+docker compose exec web sh
+```
+
+- `exec web` masuk ke container service `web`
+- Cocok untuk inspeksi file, environment, atau koneksi antar-service
+- Analoginya: naik ke kapal web yang sedang berlayar untuk cek ruang mesin
+
+**Kapan ini kepakai:**
+
+- Aplikasi multi-service (web + db + cache) di satu perintah
+- Lingkungan development yang konsisten untuk seluruh tim
+- Menjalankan stack lengkap di server kecil
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "docker compose up -d", output: [
+      "[+] Running 3/3",
+      " Network app_default   Created",
+      " Container app-db-1     Started",
+      " Container app-web-1    Started",
+    ] },
+    { cmd: "docker compose ps", output: [
+      "NAME          IMAGE          STATUS         PORTS",
+      "app-web-1     appku          Up 5 seconds   0.0.0.0:3000->3000/tcp",
+      "app-db-1      postgres:15    Up 5 seconds   5432/tcp",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Menaruh password/rahasia langsung di `docker-compose.yml` lalu commit ke repo — nilainya bocor ke
+  semua yang bisa baca repo; pakai file `.env`/secret dan jangan commit rahasianya
+- Menghubungi service lain lewat `localhost` dari dalam kontainer — di jaringan Compose, `localhost`
+  berarti kontainer itu sendiri; panggil service lain lewat NAMA service-nya (mis. `db`), bukan `localhost`
+
+## Referensi
+
+Sumber: **Docker: Up & Running** (Kane & Matthias) — Bab 8 (Menjelajahi Docker Compose): struktur
+`docker-compose.yml`, `up`, `down`, dan jaringan antar-service.
+
+Selanjutnya: **Jalur Pelayaran Utama** — armada lokal siap; kamu akan menyiapkan kontainer untuk
+lingkungan produksi sungguhan.

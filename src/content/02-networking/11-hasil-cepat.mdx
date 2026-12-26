@@ -1,0 +1,128 @@
+## Konteks Masalah
+
+Kamu lagi baca file config di `less` lalu perlu mengeditnya — dan harus keluar, buka editor, cari
+posisi lagi. Atau kamu refactor dan perlu membuka semua file yang menyebut nama fungsi lama. Atau
+kamu butuh ribuan file dummy buat testing. Tiap tugas kecil ini punya cara cepat yang jarang diketahui —
+kumpulan "quick win" yang, kalau dikuasai, memangkas banyak langkah manual dari kerja harianmu.
+
+## Cerita
+
+Penutup bab ini isinya kumpulan trik kecil yang gak cukup besar buat jadi babnya sendiri, tapi
+tiap satu bisa langsung kamu pakai dalam hitungan menit. Ini kumpulan "hasil cepat" (*quick
+wins*) yang bikin kerja sehari-hari di terminal jauh lebih ringkas.
+
+## Konsep
+
+- **`EDITOR`/`VISUAL`** = variabel lingkungan yang nentuin editor default dipanggil banyak
+  program (`less`, `git`, `crontab`, dll).
+- **Opsi rekursif** = banyak perintah punya flag bawaan buat proses seluruh pohon direktori,
+  gak perlu selalu `find -exec`.
+
+## Mekanisme
+
+Tiap trik memanfaatkan fitur yang sudah ada tapi jarang dipakai. Tombol `v` di `less` memanggil editor
+yang ditunjuk variabel `EDITOR`/`VISUAL` tepat di posisi yang sedang dilihat — makanya penting menyetel
+variabel itu. `vim $(grep -l ...)` memakai `grep -l` yang mencetak NAMA file (bukan isinya), lalu
+substitusi perintah menyerahkan daftar itu ke editor. Dan banyak perintah punya rekursi bawaan
+(`grep -r`, `chmod -R`) yang lebih ringkas daripada merangkai `find -exec`.
+
+## Command
+
+Edit berkas langsung dari dalam `less` tanpa keluar:
+
+```bash
+less myfile.txt
+```
+
+- Tekan `v` saat lagi liat berkas di `less` → editor default kebuka tepat di posisi yang lagi
+  kamu lihat. Keluar dari editor, balik lagi ke `less` di lokasi yang sama
+- Set `EDITOR`/`VISUAL` di config shell biar trik ini (dan `git`, `crontab`) pakai editor pilihanmu
+- Analoginya: tandai halaman buku, tulis catatan di pinggirnya, lanjut baca dari situ lagi
+
+Edit semua berkas yang mengandung sebuah string:
+
+```bash
+vim $(grep -l string *)
+```
+
+- `grep -l` cetak NAMA berkas yang cocok (bukan isi barisnya); substitusi perintah nyerahin daftar
+  itu ke editor
+- Tambah `-r` di `grep` buat rekursif ke seluruh subdirektori: `vim $(grep -lr string .)`
+- Analoginya: suruh asisten cari semua dokumen yang nyebut kata kunci, taruh semua di mejamu
+
+Bikin alias buat typo yang sering kamu ketik:
+
+```bash
+alias firfox=firefox
+```
+
+- Cek dulu nama alias yang mau dipakai belum dipakai perintah lain: `type firfox` (harus "tidak
+  ditemukan") sebelum didefinisikan
+- Analoginya: autocorrect pribadi buat kesalahan ketik langgananmu
+
+Bikin berkas kosong secara instan (termasuk banyak sekaligus):
+
+```bash
+touch file{0000..9999}.txt
+```
+
+- `touch` bikin berkas baru kalau belum ada (aslinya buat update timestamp)
+- Gabung sama ekspansi kurung kurawal → bikin 10.000 berkas kosong buat testing dalam satu baris
+- `echo -n > file` juga bisa, TAPI HARUS pakai `-n` — tanpa itu berkas berisi satu baris baru,
+  jadinya gak kosong beneran
+- Analoginya: cetak ribuan kertas kosong buat draft, satu perintah aja
+
+Proses berkas baris demi baris:
+
+```bash
+cat myfile | while read line; do echo "$line" | wc -c; done
+```
+
+- Pola standar buat olah tiap baris satu-satu; ganti `wc -c` dengan perintah apa pun sesuai
+  kebutuhan
+- Analoginya: baca surat satu-satu dari tumpukan, bukan dibaca borongan sekaligus
+
+Manfaatkan opsi rekursif bawaan, gak perlu selalu `find -exec`:
+
+```bash
+grep -r "TODO" .
+```
+
+- Banyak perintah punya rekursi bawaan: `ls -R`, `cp -r`/`cp -a`, `rm -r`, `grep -r`, `chmod -R`,
+  `chown -R`
+- Lebih ringkas dari `find . -exec grep "TODO" {} ";"` buat kasus yang sama
+- Analoginya: eskalator otomatis vs naik tangga manual satu-satu — sama tujuan, jauh lebih cepat
+
+**Kapan ini kepakai:**
+
+- Baca log config sambil sesekali perlu edit → `less` + tombol `v`, gak perlu buka editor terpisah
+- Refactor: ganti semua berkas yang masih pakai nama fungsi lama → `vim $(grep -lr namaLama .)`
+- Setup lingkungan test butuh ribuan file dummy → `touch file{0001..9999}.txt` sekali jalan
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "alias firfox=firefox", output: "" },
+    { cmd: "touch file{01..05}.txt", output: "" },
+    { cmd: "ls", output: "file01.txt file02.txt file03.txt file04.txt file05.txt" },
+    { cmd: "echo -n > kosong.txt", output: "" },
+    { cmd: "wc -c kosong.txt", output: "0 kosong.txt" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Tombol `v` di `less` membuka editor yang salah — itu karena `EDITOR`/`VISUAL` belum diset; set di
+  `~/.bashrc` biar `less`, `git`, dan `crontab` semua pakai editor pilihanmu
+- `echo > file` buat bikin file "kosong" — tanpa `-n`, file malah berisi satu baris baru (gak
+  benar-benar kosong); pakai `touch file` atau `echo -n > file`
+
+## Referensi
+
+Sumber: **Efficient Linux at the Command Line** (Daniel Barrett) — Bab 11 (Tips Hemat Waktu
+Terakhir), bagian "Tips Cepat": toggle `less`/editor, edit berkas hasil `grep -l`, alias typo,
+`touch` massal, `while read`, dan opsi rekursif (`-r`/`-R`).
+
+Selanjutnya: **BOSS FIGHT — Kuil Kecepatan** — uji semua teknik efisiensi Bab 1-11 di boss untuk
+membuka Area 3 (Kastil Server).

@@ -1,0 +1,116 @@
+## Konteks Masalah
+
+Kamu perlu memindahkan seluruh folder project ke server lain, atau bikin backup harian sebelum
+deploy yang berisiko. Menyalin ratusan file satu-satu lewat jaringan itu lambat, dan kalau server
+crash tanpa cadangan, kerjamu berminggu-minggu bisa lenyap. Kamu butuh cara membungkus banyak file
+jadi satu paket padat, dan menyalinnya ke tempat aman secara efisien tanpa mengangkut ulang semuanya tiap kali.
+
+## Cerita
+
+Perjalanan panjang mengajarkanmu satu hal penting: jangan pernah menyimpan harta hanya di satu
+tempat. Kamu butuh **peti ajaib** — yang bisa mengemas banyak barang jadi satu bungkusan padat,
+dan salinan cadangan yang tersimpan aman di tempat lain.
+
+## Konsep
+
+**Pengarsipan** menggabungkan banyak file jadi satu bungkusan (`.tar`). **Kompresi** memampatkan
+ukurannya (`.gz`). Gabungan keduanya (`.tar.gz`) adalah format arsip paling umum di Linux.
+**Pencadangan** (backup) adalah menyalin arsip itu ke tempat lain yang aman.
+
+## Mekanisme
+
+Ada dua langkah terpisah yang sering digabung: `tar` MENGGABUNGKAN banyak file jadi satu bungkusan
+(`.tar`), lalu `gzip` MEMAMPATKAN ukurannya (`.gz`) — makanya format umumnya `.tar.gz`. `rsync` bekerja
+lebih cerdas buat backup rutin: dia membandingkan sumber dan tujuan, lalu cuma mengirim BAGIAN yang
+berubah, bukan mengangkut ulang semuanya. Itu sebabnya backup harian pakai `rsync` jauh lebih hemat
+daripada menyalin ulang seluruh folder.
+
+## Command
+
+Bungkus sebuah folder jadi satu file arsip terkompresi:
+
+```bash
+tar -czvf backup.tar.gz project/
+```
+
+- `-c` = create, `-z` = kompres gzip, `-v` = verbose (tampilkan progres), `-f` = nama file tujuan
+- Analoginya: masukkan semua barang ke peti ajaib, lalu padatkan
+
+Bongkar (ekstrak) arsip `.tar.gz`:
+
+```bash
+tar -xzvf backup.tar.gz
+```
+
+- `-x` = extract, sisanya sama seperti saat membungkus
+- Analoginya: buka peti ajaib, keluarkan semua isinya
+
+Lihat isi arsip TANPA membongkarnya:
+
+```bash
+tar -tzvf backup.tar.gz
+```
+
+- `-t` = list, menampilkan daftar isi tanpa mengekstrak apa pun
+- Analoginya: intip daftar isi peti lewat celah, tanpa membukanya
+
+Kompres satu file saja (bukan folder):
+
+```bash
+gzip laporan.txt
+```
+
+- Menghasilkan `laporan.txt.gz`, file asli otomatis diganti (kecuali pakai `-k` buat menyimpan asli)
+- Analoginya: padatkan satu dokumen jadi gulungan kecil
+
+Sinkronkan/backup folder secara efisien (cuma menyalin yang berubah):
+
+```bash
+rsync -avz project/ user@server:/backup/project/
+```
+
+- `-a` = archive (pertahankan permission/timestamp), `-v` verbose, `-z` kompres saat transfer
+- Jauh lebih hemat dari `cp` biasa buat backup rutin, karena cuma mengirim perubahan
+- Analoginya: kurir yang cuma membawa barang baru, bukan mengangkut ulang semuanya
+
+**Kapan ini kepakai:**
+
+- Backup harian sebuah project → `tar -czvf` lalu simpan di tempat lain
+- Kirim banyak file sekaligus ke server lain → bungkus dulu jadi satu `.tar.gz`
+- Sinkronisasi folder rutin antar server → `rsync`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "tar -czvf backup.tar.gz project/", output: [
+      "project/",
+      "project/app.js",
+      "project/package.json",
+    ] },
+    { cmd: "tar -tzvf backup.tar.gz", output: [
+      "drwxr-xr-x me/me 0 project/",
+      "-rw-r--r-- me/me 842 project/app.js",
+    ] },
+    { cmd: "rsync -avz project/ user@server:/backup/project/", output: [
+      "sending incremental file list",
+      "app.js",
+      "sent 1,024 bytes  received 42 bytes",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Tertukar `-c` (create/bungkus) dan `-x` (extract/bongkar) di `tar` — salah flag bisa gak sengaja
+  menimpa arsip yang mau kamu buka; ingat: `c` = bikin, `x` = keluarkan
+- `gzip file` tanpa sadar file aslinya HILANG (diganti `.gz`) — kalau mau menyimpan aslinya juga,
+  pakai `gzip -k`
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 18 (Pengarsipan & Pencadangan):
+`tar` (`-c`/`-x`/`-t`/`-z`/`-v`/`-f`), `gzip`, dan `rsync`.
+
+Selanjutnya: **Mantra Pola** — setelah bisa mengarsip file, kamu akan belajar bahasa pola untuk
+mencocokkan teks: ekspresi reguler (regex).

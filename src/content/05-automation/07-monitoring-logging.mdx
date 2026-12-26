@@ -1,0 +1,127 @@
+## Konteks Masalah
+
+Studi kasus di buku ini nyata dan menakutkan: sebuah database produksi nyaris tumbang tiap pagi, dan
+tidak ada yang tahu kenapa. Ternyata skrip cron backup diam-diam menjalankan query `SELECT *` yang
+berat tiap jam 5 pagi — masalah yang mustahil dilacak dengan menebak-nebak. Tanpa catatan yang jujur,
+kamu buta saat insiden; dengan log yang tepat, kamu bisa membaca jejak kejadian dan tahu persis apa
+yang salah, jam berapa, dari komponen mana.
+
+## Cerita
+
+Sistem yang andal gak dibangun dari kepercayaan buta ke manusia — dibangun dari **otomasi** dan
+**pencatatan** yang jujur. Kalau ada yang salah, kamu gak nebak-nebak: kamu buka log, baca jejak
+kejadiannya, dan tahu persis apa yang terjadi jam berapa.
+
+## Konsep
+
+- Prinsip DevOps yang gak bisa ditawar: **deployment, testing, dan build software harus 100%
+  otomatis** — manusia yang deploy manual di tengah krisis adalah anti-pola paling berbahaya.
+- **Pencatatan (logging) terpusat** = level kepentingannya cuma sedikit di bawah otomasi
+  sendiri, apalagi di sistem terdistribusi berskala besar.
+- Level log yang tepat penting: pakai `debug` untuk detail yang cuma perlu di non-produksi,
+  jangan bikin log produksi kebanjiran detail yang bikin bingung.
+- Studi kasus buku ini: database produksi nyaris rusak karena skrip cron backup diam-diam
+  menjalankan query `SELECT *` yang berat tiap jam 5 pagi — ditemukan lewat analisis log.
+
+## Mekanisme
+
+Modul `logging` bekerja berlapis: sebuah **logger** menerima pesan, memberinya **level** kepentingan
+(`DEBUG < INFO < WARNING < ERROR < CRITICAL`), lalu meneruskannya ke satu atau beberapa **handler**
+yang memutuskan ke mana pesan pergi (file, konsol, jaringan). Tiap handler punya ambang level sendiri,
+jadi kamu bisa menyimpan detail lengkap ke file sekaligus menampilkan hanya yang penting di konsol.
+Pesan yang levelnya di bawah ambang cukup dibuang di tempat — itulah kenapa `debug` "diam" saat level
+diatur ke `INFO`, dan kenapa mengatur level dengan benar mencegah log produksi kebanjiran detail.
+
+## Command
+
+Bikin logger dasar dan catat pesan level kritikal:
+
+```python
+import logging
+logging.basicConfig()
+logger = logging.getLogger()
+logger.critical("ini tidak mungkin semudah itu")
+```
+
+- `basicConfig()` menyiapkan konfigurasi default; `getLogger()` mengambil logger root
+- Analoginya: pasang alarm kebakaran dasar di bengkel
+
+Atur format & level log secara eksplisit:
+
+```python
+import logging
+FORMAT = '%(asctime)s %(levelname)s: %(message)s'
+logging.basicConfig(format=FORMAT, level=logging.INFO)
+logger = logging.getLogger()
+logger.debug('ini mungkin tidak akan muncul')       # di bawah level INFO
+logger.warning('peringatan berada di atas info, seharusnya muncul')
+```
+
+- Level log berurutan: `DEBUG < INFO < WARNING < ERROR < CRITICAL`
+- Pesan di BAWAH level yang diatur tidak akan tercatat — `debug` diam kalau level-nya `INFO`
+- Analoginya: atur seberapa sensitif alarm — cuma bunyi buat kejadian penting, bukan tiap
+  gerakan kecil
+
+Pisahkan log ke file DAN konsol dengan level berbeda:
+
+```python
+import logging
+
+root_logger = logging.getLogger()
+root_logger.setLevel(logging.DEBUG)
+
+file_logger = logging.FileHandler('app.log')
+file_logger.setLevel(logging.INFO)
+root_logger.addHandler(file_logger)
+
+console_logger = logging.StreamHandler()
+console_logger.setLevel(logging.WARNING)
+root_logger.addHandler(console_logger)
+```
+
+- File menyimpan detail level `INFO` ke atas; konsol cuma tampilkan `WARNING` ke atas biar gak
+  berisik
+- Analoginya: buku catatan lengkap di gudang (file), tapi papan pengumuman cuma pasang hal
+  penting (konsol)
+
+Bikin logger khusus untuk modul/aplikasi tertentu (bukan root):
+
+```python
+app_logger = logging.getLogger('my-app')
+app_logger.warning('pesan info dari my-app')
+```
+
+- Logger bernama memudahkan melacak dari modul mana sebuah pesan berasal
+- Analoginya: tiap tim di bengkel punya buku catatan sendiri, gampang dilacak siapa yang lapor
+
+**Kapan ini kepakai:**
+
+- Debug kode saat development tapi gak mau log itu muncul di produksi → pakai level `debug`
+- Sistem terdistribusi dengan banyak service → logger bernama per service/modul
+- Cari root cause insiden produksi → pastikan level log cukup detail SEBELUM insiden terjadi,
+  bukan sesudahnya
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "python", output: "Python 3.11.4" },
+    { cmd: ">>> import logging\n>>> logging.basicConfig(level=logging.INFO)\n>>> logger = logging.getLogger()\n>>> logger.warning('disk hampir penuh')", output: "WARNING:root:disk hampir penuh" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Mengatur level log produksi ke `DEBUG` — log membanjir detail sepele sampai kejadian penting
+  tenggelam dan disk cepat penuh; pakai `INFO`/`WARNING` di produksi, `DEBUG` cukup di non-produksi
+- Mencatat data sensitif (password, token, data pribadi) ke log — log sering dibaca banyak orang &
+  disimpan lama, jadi rahasia itu bocor; saring/masking dulu sebelum menuliskannya
+
+## Referensi
+
+Sumber: **Python for DevOps** (Noah Gift dkk) — Bab 7 (Pemantauan dan Pencatatan): prinsip
+otomasi & anti-pola deployment manual, pencatatan terpusat, studi kasus database produksi, dan
+modul `logging` Python (`basicConfig`, level log, `FileHandler`, `StreamHandler`, logger bernama).
+
+Selanjutnya: **Meja Uji Coba** — setelah bisa memantau produksi, kamu akan menulis pengujian
+otomatis dengan pytest supaya bug ketahuan sebelum sampai ke sana.

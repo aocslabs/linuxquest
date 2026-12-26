@@ -1,0 +1,102 @@
+## Konteks Masalah
+
+Pemeriksaan keamanan manual tak bisa mengejar tim yang merilis berkali-kali sehari — ia jadi bottleneck
+yang ditunda atau dilewati, dan celah lolos ke produksi. Menjalankan scan hanya sesekali secara manual
+juga berarti kerentanan baru (mis. dependency dengan CVE baru) bisa lama tak terdeteksi. Padahal DevSecOps
+menuntut keamanan berjalan secepat rilis. Solusinya: menanam pemeriksaan keamanan LANGSUNG ke dalam
+pipeline CI, sehingga tiap build otomatis dipindai tanpa campur tangan manual. Bab ini soal itu.
+
+## Cerita
+
+Jalur perakitan (assembly line) markas gak boleh berhenti tiap kali harus dicek keamanannya
+manual. Bab ini ngajarin cara masukin pengecekan keamanan langsung ke dalam PIPA CI — jadi
+tiap build otomatis diperiksa, gak perlu manual satu-satu.
+
+## Konsep
+
+- **Keamanan dalam integrasi berkelanjutan (CI)** — pengecekan keamanan jadi bagian pipeline
+  otomatis, bukan tahap terpisah yang manual.
+- **Plugin IDE untuk tinjauan kode otomatis** — deteksi masalah keamanan SAAT developer masih
+  ngetik, sebelum kode di-commit.
+- **Analisis kode statis (SAST)** — contoh alat: **Find-Sec-Bugs** (Java), **Brakeman**
+  (Ruby on Rails), **SonarQube** (multi-bahasa, plus pengukuran kualitas kode umum).
+- **Konfigurasi compiler yang aman** — flag compiler tertentu bisa cegah kelas bug tertentu
+  (misal buffer overflow) di level kompilasi.
+- **Pemeriksaan ketergantungan (dependency check)** — scan otomatis library pihak ketiga
+  buat cari kerentanan yang sudah dikenal (CVE).
+- **Pengujian web dinamis (DAST) dalam mode proxy** — alat seperti **OWASP ZAP**, **Arachni**,
+  **Wapiti**, **W3af** dijalankan sebagai proxy, lalu "diarahkan" menjelajahi halaman web
+  buat nemuin celah SECARA AKTIF (active scan) maupun pasif.
+- **Otomatisasi keamanan di Jenkins** — build bisa dipicu terjadwal (cron-like) ATAU dipicu
+  dari jarak jauh lewat REST API/webhook.
+
+## Mekanisme
+
+Otomatisasi keamanan bekerja dengan menempatkan alat di berbagai TITIK pipeline sesuai apa yang bisa
+mereka lihat. Plugin IDE menangkap masalah saat developer masih mengetik (paling dini). SAST membaca kode
+statis untuk pola rentan sebelum jalan. Dependency check memindai library pihak ketiga untuk CVE dikenal.
+DAST (mis. OWASP ZAP) berbeda — ia menguji aplikasi yang SEDANG BERJALAN, bertindak sebagai proxy lalu
+"aktif" mencoba teknik serangan (active scan) untuk menemukan celah yang hanya muncul saat runtime. Semua
+ini dirangkai jadi build step di CI seperti Jenkins, yang bisa dipicu terjadwal atau lewat REST API/webhook —
+jadi setiap kali kode berubah, seluruh rangkaian pemeriksaan berjalan sendiri tanpa menunggu manusia.
+
+## Command
+
+Contoh nyata otomatisasi OWASP ZAP di dalam job Jenkins (dari buku):
+
+```bash
+zap-cli active-scan http://targetWeb/
+```
+
+- Menjalankan active scan OWASP ZAP terhadap URL target — ZAP akan aktif mencoba berbagai
+  teknik serangan umum (bukan cuma mengamati pasif) buat nemuin celah
+- Analoginya: bukan cuma ngintip dari jauh, tapi benar-benar coba dorong-dorong pintu buat
+  lihat mana yang bisa jebol
+
+Memicu build Jenkins dari jarak jauh lewat REST API (dari buku):
+
+```text
+https://<JenkinsHost:8080>/job/Security Testing/build?token=ZAP
+```
+
+- URL ini dipanggil (misalnya dari sistem lain) buat memicu job "Security Testing" di Jenkins
+  tanpa perlu login ke dashboard Jenkins secara manual
+- Analoginya: pasang tombol darurat dari luar markas yang bisa langsung nyalain giliran ronda
+  keamanan, gak perlu masuk dulu ke pos jaga
+
+**Kapan ini kepakai:**
+
+- Mau otomasi pemindaian keamanan web tiap ada build baru → jalankan `zap-cli` sebagai
+  Jenkins build step
+- Banyak proyek dengan berbagai jenis pemindaian → pertimbangkan bangun kerangka kerja
+  pengujian terintegrasi sendiri, bukan cuma andalkan plugin Jenkins satu-satu (lihat Bab 12)
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "echo ---- eksekusi OWASP ZAP untuk Active Scan ----", output: [] },
+    { cmd: "zap-cli active-scan http://targetWeb/", output: [
+      "Running active scan...",
+      "Found 3 alerts: 1 High, 2 Medium",
+    ] },
+    { cmd: "echo ---- Akhir pemindaian OWASP ZAP Active Scan ----", output: [] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Menjalankan DAST active scan (mis. `zap-cli active-scan`) terhadap sistem PRODUKSI atau target tanpa
+  izin — active scan benar-benar menyerang & bisa merusak/melanggar hukum; jalankan di lingkungan uji dan hanya atas sistem yang kamu berhak uji
+- Mengaktifkan banyak scan CI tapi mengabaikan hasilnya (tak ada gerbang gagal) — build tetap lolos
+  meski ada temuan High; tetapkan ambang yang menggagalkan build agar temuan serius benar-benar ditangani
+
+## Referensi
+
+Sumber: **Hands-On Security in DevOps** (Tony Hsu) — Bab 13 (Otomatisasi Keamanan dengan
+Pipa CI): plugin IDE, SAST (Find-Sec-Bugs, Brakeman, SonarQube), konfigurasi compiler aman,
+dependency check, DAST mode proxy (OWASP ZAP/Arachni/Wapiti/W3af), dan otomatisasi ZAP di
+Jenkins lewat `zap-cli` serta pemicu build jarak jauh via REST API.
+
+Selanjutnya: **Regu Tanggap Darurat** — kamu akan belajar menanggapi insiden keamanan saat
+pertahanan tetap ditembus.

@@ -1,0 +1,129 @@
+## Konteks Masalah
+
+Config Nginx-mu tumbuh jadi ratusan baris dalam satu file raksasa, dan tiap kali ada masalah kamu
+harus menyisir seluruhnya buat menemukan satu baris yang salah. Config SSL yang sama kamu tulis ulang
+di 10 server block — kalau berubah, harus diedit 10 kali. Dan saat sebuah request berperilaku aneh,
+kamu buta soal apa yang sebenarnya Nginx lakukan di baliknya. Kamu butuh cara merapikan config dan
+melihat proses internal Nginx secara detail.
+
+## Cerita
+
+Kamu hampir sampai di **Pintu Keluar** kastil — bab penutup ini bukan fitur baru, tapi
+wejangan praktis dari komandan veteran: gimana bikin catatan perintah kastil tetap rapi biar
+gak jadi gulungan raksasa yang mustahil dibaca, dan gimana jadi detektif saat sesuatu berjalan
+gak sesuai rencana.
+
+## Konsep
+
+- **Config yang menggelembung** = masalah umum begitu kastil makin besar — ratusan baris aturan
+  dalam satu gulungan bikin siapa pun pusing nyari satu baris yang salah.
+- **`include`** = directive buat MERUJUK ke file config lain (atau sekumpulan file lewat pola),
+  bukan nulis ulang isinya berkali-kali di tempat berbeda.
+- **Debug logging** = level log paling detail — nunjukin PERSIS gimana Nginx memproses tiap
+  request, tapi WAJIB `--with-debug` saat Nginx di-build (kebanyakan paket resmi udah punya ini).
+- **`debug_connection`** = debug HANYA untuk IP/CIDR tertentu — biar gak bikin performa produksi
+  ambruk gara-gara debug SEMUA koneksi.
+
+## Mekanisme
+
+`include` menyuruh Nginx MERUJUK isi file config lain (atau banyak file lewat pola) di titik itu —
+jadi kamu bisa memecah config raksasa jadi potongan-potongan bertema dan menaruh aturan yang dipakai
+berulang di satu file saja. Untuk debugging, `error_log ... debug` menyalakan level log paling detail
+yang menunjukkan PERSIS langkah demi langkah Nginx memproses tiap request; `debug_connection` membatasi
+detail itu ke IP tertentu supaya kamu bisa melacak satu klien di produksi tanpa membanjiri log semua koneksi.
+
+## Command
+
+Rapikan config raksasa jadi potongan-potongan modular:
+
+```nginx
+http {
+    include config.d/compression.conf;
+    include sites-enabled/*.conf;
+}
+```
+
+- `include` bisa merujuk SATU file spesifik, atau POLA yang cocok ke banyak file sekaligus —
+  valid di context mana pun dalam config Nginx
+- Analoginya: daripada nyalin ulang perintah yang sama di tiap ruangan kastil, cukup taruh
+  satu papan pengumuman yang dirujuk semua ruangan
+
+Contoh nyata: config SSL yang dipakai berulang di banyak server block cukup ditulis SEKALI,
+lalu di-`include` di mana pun perlu — kalau perlu ubah, cukup edit SATU file, bukan berburu ke
+semua tempat.
+
+Aktifkan log level paling detail buat lacak masalah:
+
+```nginx
+error_log /var/log/nginx/error.log debug;
+```
+
+- Butuh Nginx yang di-build dengan flag `--with-debug` (kebanyakan paket resmi sudah punya ini)
+- Log debug SANGAT detail — bagus buat lacak masalah, tapi jangan nyalain permanen di produksi
+- Analoginya: nyalain lampu sorot penuh di seluruh lorong kastil buat lacak jejak penyusup
+
+Debug HANYA koneksi dari IP/rentang tertentu (di dalam context `events`):
+
+```nginx
+events {
+    debug_connection 192.168.1.0/24;
+}
+```
+
+- Bisa dideklarasikan berkali-kali buat nambah lebih dari satu IP/CIDR
+- Berguna buat lacak masalah SATU klien tertentu di produksi, tanpa bikin SEMUA koneksi ikut
+  didebug (yang bisa bikin performa ambruk)
+- Analoginya: pasang mata-mata cuma di satu lorong yang dicurigai, bukan di seluruh kastil
+
+Lacak apa yang terjadi di dalam aturan `rewrite`:
+
+```nginx
+rewrite_log on;
+```
+
+- Nyalain log khusus buat lihat gimana Nginx memproses tiap aturan `rewrite` — berguna kalau
+  URL hasil rewrite gak sesuai ekspektasi
+- Analoginya: catat tiap kali penjaga mengalihkan tamu ke pintu lain, biar ketahuan kalau
+  arahannya salah
+
+**Kapan ini kepakai:**
+
+- Config udah ratusan baris dan susah dinavigasi → pecah jadi file-file kecil pakai `include`
+- SSL/FastCGI config yang sama dipakai di banyak server block → tulis sekali, `include` di
+  mana pun perlu
+- Hasil request aneh dan gak sesuai config yang kamu tulis → nyalain `error_log ... debug`
+  buat lihat persis apa yang Nginx lakukan
+- Debug butuh detail tapi gak mau ganggu performa semua user → `debug_connection` buat IP
+  tertentu saja
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "sudo nginx -t", output: [
+      "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok",
+      "nginx: configuration file /etc/nginx/nginx.conf test is successful",
+    ] },
+    { cmd: "sudo systemctl reload nginx", output: [] },
+    { cmd: "tail -f /var/log/nginx/error.log", output: [
+      "2024/01/01 10:00:00 [debug] 1234#0: *1 http header: \"Host: kastil.example.com\"",
+      "2024/01/01 10:00:00 [debug] 1234#0: *1 http process request line",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Nyalakan `error_log ... debug` permanen di produksi — log debug SANGAT banyak dan memenuhi disk +
+  membebani performa; pakai sementara buat melacak, matikan lagi setelah selesai
+- Debug semua koneksi saat cuma satu klien bermasalah — bisa bikin performa produksi ambruk; batasi
+  dengan `debug_connection <IP/CIDR>` ke klien yang dicurigai saja
+
+## Referensi
+
+Sumber: **NGINX Cookbook** (Derek DeJonghe) — Bab 18 (Practical Ops Tips and Conclusion):
+merapikan config lewat `include` (18.1), dan debugging config lewat `error_log ... debug`,
+`debug_connection`, serta `rewrite_log on` (18.2).
+
+Selanjutnya: **BOSS FIGHT — Kastil Server** — uji semua penguasaan Nginx-mu (18 bab) di boss untuk
+membuka Area 4 (Perpustakaan Git).

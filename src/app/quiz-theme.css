@@ -1,0 +1,104 @@
+/* react-quiz-component ships light+dark themes and auto-picks DARK under
+   prefers-color-scheme: dark, uses rounded (pill) radii, and gradients everywhere.
+   Force LIGHT + neo-brutal: flat colors (no gradients), boxy corners, thick black
+   borders, hard offset shadows. Override its CSS variables + kill background-images. */
+.react-quiz-container {
+  /* light palette */
+  --color-bg-primary: #fff !important;
+  --color-bg-secondary: #f8fafc !important;
+  --color-bg-tertiary: #fff !important;
+  --color-bg-hover: #eff6ff !important;
+  --color-bg-selected: #facc15 !important;
+  --color-surface-raised: #fff !important;
+  --color-text-primary: #000 !important;
+  --color-text-secondary: #1a1a1a !important;
+  --color-text-tertiary: #334155 !important;
+  --color-text-neutral: #475569 !important;
+  --color-text-on-primary: #fff !important;
+  --color-border-primary: #000 !important;
+  --color-border-secondary: #000 !important;
+  --color-primary: #4f46e5 !important;
+  --color-primary-strong: #4338ca !important;
+  --color-success: #22c55e !important;
+  --color-error: #ef4444 !important;
+  --color-progress-track: #e2e8f0 !important;
+
+  /* boxy corners everywhere (kills the pill/2xl rounding) */
+  --border-radius-pill: 4px !important;
+  --border-radius-2xl: 4px !important;
+  --border-radius-xl: 4px !important;
+  --border-radius-lg: 4px !important;
+  --border-radius-md: 4px !important;
+  --border-radius-sm: 3px !important;
+
+  /* neo-brutal frame, flat bg (no gradient tint) */
+  background: #fff !important;
+  background-image: none !important;
+  border: 2px solid #000 !important;
+  border-radius: 4px !important;
+  box-shadow: 4px 4px 0 0 #000 !important;
+  padding: 1.25rem;
+  width: 100% !important;
+  margin: 0 !important;
+}
+
+/* flatten every gradient the lib paints */
+.react-quiz-container .startQuizBtn,
+.react-quiz-container .nextQuestionBtn,
+.react-quiz-container .prevQuestionBtn,
+.react-quiz-container .btn {
+  background-image: none !important;
+  background: var(--color-primary) !important;
+  color: #fff !important;
+  border: 2px solid #000 !important;
+  border-radius: 4px !important;
+  box-shadow: 3px 3px 0 0 #000;
+  font-weight: 700;
+  transition: transform 0.12s ease;
+}
+.react-quiz-container .btn:hover {
+  transform: translateY(-2px);
+}
+
+.react-quiz-container .answerBtn {
+  background-image: none !important;
+  background: #fff !important;
+  color: #000 !important;
+  border: 2px solid #000 !important;
+  border-radius: 4px !important;
+  box-shadow: 3px 3px 0 0 #000;
+  margin-bottom: 10px;
+  transition: transform 0.12s ease;
+}
+.react-quiz-container .answerBtn:hover {
+  transform: translateY(-2px);
+}
+.react-quiz-container .answerBtn.selected {
+  background: #facc15 !important;
+}
+.react-quiz-container .answerBtn.correct {
+  background: #22c55e !important;
+  color: #000 !important;
+}
+.react-quiz-container .answerBtn.incorrect {
+  background: #ef4444 !important;
+  color: #fff !important;
+}
+
+/* the "Single Selection" / "Pick 1" tags → flat yellow, black border, boxy */
+.react-quiz-container .tag-container span,
+.react-quiz-container .selection-tag,
+.react-quiz-container .number-of-selection {
+  background-image: none !important;
+  background: #facc15 !important;
+  color: #000 !important;
+  border: 2px solid #000 !important;
+  border-radius: 4px !important;
+}
+
+.react-quiz-container .explanation,
+.react-quiz-container .result-answer-wrapper {
+  background-image: none !important;
+  border: 2px solid #000 !important;
+  border-radius: 4px !important;
+}

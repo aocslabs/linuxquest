@@ -1,0 +1,70 @@
+## Konteks Masalah
+
+"Amankan aja" itu perintah kosong tanpa standar konkret — tim tak tahu kapan sesuatu cukup aman untuk
+dirilis, kerentanan diperdebatkan tanpa dasar, dan aplikasi yang memegang data pribadi bisa melanggar
+hukum (GDPR) tanpa sadar sampai kena denda besar. Tanpa persyaratan yang jelas dan bisa diukur, keputusan
+rilis jadi subjektif dan berisiko. Bab ini menetapkan aturan perbatasan: gerbang rilis, skor keparahan
+kerentanan, checklist verifikasi, dan syarat privasi yang harus dipenuhi sebelum sesuatu lolos.
+
+## Cerita
+
+Perbatasan markas butuh ATURAN JELAS — siapa boleh lewat, barang apa boleh masuk, dan
+standar apa yang harus dipenuhi sebelum sesuatu dianggap "aman untuk dirilis". Bab ini bahas
+persyaratan keamanan konkret buat tiap tahap rilis, aplikasi web, big data, sampai GDPR.
+
+## Konsep
+
+- **Gerbang rilis (release gate)** — tiap tahap rilis (dev → staging → produksi) punya
+  persyaratan keamanan sendiri yang harus dipenuhi sebelum lanjut ke tahap berikutnya.
+- **CVSS (Common Vulnerability Scoring System)** — sistem skor standar buat menilai
+  SEBERAPA PARAH sebuah kerentanan, dipakai buat memutuskan prioritas perbaikan.
+- **OWASP ASVS (Application Security Verification Standard)** — checklist standar buat
+  memverifikasi keamanan aplikasi web, jadi "portal pengetahuan keamanan" bagi tim development.
+- **Persyaratan keamanan big data** — beda dari aplikasi biasa; ada kerangka kerja keamanan
+  teknis khusus buat data dalam skala besar (akses, enkripsi, audit).
+- **GDPR (General Data Protection Regulation)** — regulasi privasi data Eropa; butuh **PIA
+  (Privacy Impact Assessment)**, pemetaan atribut data privasi, dan penilaian aliran data
+  untuk memahami KEMANA data pribadi mengalir dan SIAPA yang bertanggung jawab
+  (pengolah vs pengendali data).
+
+## Mekanisme
+
+Persyaratan ini bekerja sebagai gerbang berjenjang: tiap tahap rilis (dev → staging → produksi) punya
+kriteria keamanan yang HARUS lolos sebelum lanjut, jadi masalah tak "menggelinding" ke produksi. Untuk
+memutuskan apa yang lolos, **CVSS** memberi skor keparahan standar tiap kerentanan — jadi prioritas
+perbaikan berbasis angka, bukan debat opini. **OWASP ASVS** menyediakan checklist verifikasi siap pakai
+sehingga tim tak perlu menyusun standar dari nol. Untuk privasi, GDPR menuntut kamu MEMETAKAN ke mana
+data pribadi mengalir (lewat PIA & pemetaan atribut) dan menetapkan siapa pengendali vs pengolah data —
+karena kamu tak bisa melindungi (atau membuktikan kepatuhan atas) data yang alirannya tak kamu pahami.
+
+## Command
+
+Bab ini soal PERSYARATAN & STANDAR, bukan tool teknis. Yang perlu kamu bawa:
+
+- Sebelum rilis, cek CVSS score kerentanan yang ditemukan — skor tinggi = prioritas perbaikan
+  tinggi, bukan diabaikan
+- OWASP ASVS bisa dipakai sebagai CHECKLIST langsung buat verifikasi aplikasi web, gak perlu
+  bikin standar sendiri dari nol
+- Kalau aplikasimu megang data pribadi warga Eropa, PIA WAJIB dilakukan — bukan opsional
+
+**Kapan ini kepakai:**
+
+- Mau tahu skala urgensi kerentanan yang ditemukan pentest → lihat CVSS score-nya
+- Bikin checklist keamanan aplikasi web dari nol → pakai OWASP ASVS sebagai basis
+- Aplikasi menyimpan data pribadi pengguna Eropa → lakukan Privacy Impact Assessment (PIA)
+
+## Jebakan Umum
+
+- Merilis dengan kerentanan ber-CVSS tinggi karena "nanti saja diperbaiki" — skor tinggi berarti
+  risiko nyata & mendesak; jadikan skor CVSS gerbang keputusan, bukan sekadar catatan
+- Menyimpan/memproses data pribadi warga Eropa tanpa PIA — pelanggaran GDPR bisa berujung denda besar;
+  PIA & pemetaan aliran data itu wajib, bukan opsional, untuk aplikasi yang menyentuh data pribadi
+
+## Referensi
+
+Sumber: **Hands-On Security in DevOps** (Tony Hsu) — Bab 4 (Persyaratan Keamanan dan
+Kepatuhan): gerbang rilis, CVSS, OWASP ASVS, persyaratan keamanan big data, dan persyaratan
+privasi GDPR (PIA, atribut data privasi, pengolah vs pengendali data).
+
+Selanjutnya: **Kisah Garnisun** — kamu akan melihat studi kasus nyata penerapan program jaminan
+keamanan di lapangan.

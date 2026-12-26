@@ -1,0 +1,109 @@
+## Konteks Masalah
+
+Kamu tahu GitHub Actions bisa "otomatis jalan saat kode berubah" — tapi kalau kamu tak paham
+mekanisme di baliknya, kamu akan bingung: kenapa dua job jalan bersamaan, kenapa workflow-mu tak
+terpicu padahal sudah push, atau kenapa langkah di satu job tak bisa "melihat" hasil job lain. Menyusun
+otomasi tanpa memahami rantai event → workflow → job → step → runner itu seperti menyetel mesin dengan
+mata tertutup. Bab ini membedah mesinnya agar kamu bisa menulis workflow dengan sengaja, bukan menebak.
+
+## Cerita
+
+Sekarang kamu masuk ke "roda gigi utama" pabrik. Gimana sebenarnya event di GitHub berubah
+jadi otomasi yang jalan sendiri? Bab ini bongkar mesinnya: dari event kecil sampai runner yang
+benar-benar eksekusi perintah.
+
+## Konsep
+
+- Alur kerja GitHub Actions: (1) **event pemicu** terjadi di repo → (2) GitHub cari file workflow
+  di `.github/workflows/` yang cocok dengan event itu → (3) workflow yang cocok DIPICU jalan.
+- **Workflow** = kumpulan kode YAML yang mendefinisikan urutan langkah, mirip skrip/program.
+  Berisi satu atau lebih **job**.
+- Job secara DEFAULT jalan **paralel** satu sama lain (bukan berurutan, kecuali diatur lain).
+- Job terdiri dari **steps** — tiap step bisa jalankan perintah shell ATAU panggil action siap
+  pakai. Semua step dalam satu job jalan di **runner** yang sama.
+- **Runner** = server (virtual/fisik) atau kontainer yang dikonfigurasi buat interaksi dengan
+  Actions.
+- Penulisan "Actions" (A besar) = sistem keseluruhan; "actions" (a kecil) = unit kode individual —
+  konvensi resmi GitHub yang dipakai buku ini.
+
+## Mekanisme
+
+Saat sebuah event terjadi, GitHub memindai `.github/workflows/` mencari workflow yang klausul `on`-nya
+cocok, lalu menjalankannya. Sebuah workflow berisi satu atau lebih **job**, dan tiap job mendapat
+**runner**-nya sendiri — mesin segar yang meng-clone repo lalu menjalankan langkah-langkah job itu
+secara berurutan. Karena tiap job punya runner terpisah, job berjalan PARALEL secara default dan tak
+otomatis berbagi file/hasil satu sama lain (perlu diatur eksplisit). Satu detail yang sering
+membingungkan: untuk beberapa jenis event, GitHub hanya membaca definisi workflow dari branch DEFAULT —
+jadi workflow baru yang cuma ada di branch fitur bisa "tak terpicu" meski event-nya terjadi.
+
+## Command
+
+Tentukan pemicu: respons SATU event:
+
+```yaml
+on: push
+```
+
+- Workflow jalan tiap kali ada `push`
+- Analoginya: ban berjalan nyala tiap ada barang masuk pintu
+
+Respons ke BEBERAPA event sekaligus:
+
+```yaml
+on: [push, pull_request]
+```
+
+- Workflow jalan kalau salah satu dari daftar event ini terjadi
+- Analoginya: sensor pabrik bereaksi ke beberapa jenis sinyal
+
+Respons event dengan kualifikasi tambahan (mis. hanya branch tertentu):
+
+```yaml
+on:
+  push:
+    branches:
+      - main
+      - 'rel/v*'
+```
+
+- Cuma jalan kalau push-nya ke branch `main` atau pola `rel/v*`
+- Analoginya: sensor cuma aktif buat barang dari jalur tertentu, bukan semua jalur
+
+Jalankan workflow terjadwal (sintaks cron standar):
+
+```yaml
+on:
+  schedule:
+    - cron: '0 2 * * *'
+```
+
+- Jalan otomatis jam 2 pagi tiap hari, gak perlu event manual
+- Analoginya: pabrik nyala sendiri sesuai jadwal, gak perlu ditekan tombolnya
+
+**Catatan penting**: beberapa jenis event HANYA memicu workflow kalau file YAML-nya ada di
+branch DEFAULT (biasanya `main`) — walau event-nya sendiri terjadi di branch lain. Ini bisa bikin
+bingung saat develop workflow baru di branch fitur.
+
+**Kapan ini kepakai:**
+
+- Mau semua push ke branch manapun memicu build → `on: push` tanpa kualifikasi
+- Mau workflow cuma jalan buat rilis (branch `rel/*`) → `on: push: branches:`
+- Mau laporan otomatis harian tanpa trigger manual → `on: schedule` dengan cron
+- Workflow baru gak kepicu padahal event-nya terjadi → cek dulu apakah file-nya sudah ada di
+  branch default
+
+## Jebakan Umum
+
+- Mengembangkan workflow baru di branch fitur lalu bingung kenapa tak terpicu — beberapa event hanya
+  membaca workflow dari branch default; gabungkan/uji sesuai aturan itu
+- Mengira dua job otomatis berbagi file atau berjalan berurutan — job jalan paralel di runner terpisah;
+  kalau butuh urutan/berbagi data, atur `needs`/artefak secara eksplisit (dibahas di bab data alur kerja)
+
+## Referensi
+
+Sumber: **Learning GitHub Actions** (Brent Laster) — Bab 2 (Bagaimana Cara Kerja Actions?): alur
+event→workflow→job→steps→runner, konvensi Actions vs actions, klausul `on` (single/list/
+kualifikasi branch/tag/schedule cron), dan aturan file workflow di branch default.
+
+Selanjutnya: **Kotak Perkakas** — kamu akan menyelami "action" itu sendiri: unit siap pakai yang
+jadi bahan penyusun langkah workflow.

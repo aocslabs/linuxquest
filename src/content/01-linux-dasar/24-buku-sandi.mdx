@@ -1,0 +1,73 @@
+## Konteks Masalah
+
+Domain baru yang kamu setup gak bisa diakses, atau muncul error "server tidak ditemukan" — tapi kamu
+gak tahu masalahnya di DNS (nama domain belum nunjuk ke IP yang benar) atau di server aplikasinya.
+Menebak-nebak sambil mengutak-atik konfigurasi web bisa buang waktu kalau ternyata masalahnya cuma
+domain belum "terterjemahkan". Kamu butuh cara cepat menanyakan langsung: nama domain ini menunjuk ke IP mana?
+
+## Cerita
+
+Manusia susah ngapalin koordinat angka kayak `142.250.190.14`. Untung ada **buku sandi** raksasa
+yang nerjemahin nama pulau yang gampang diinget (`google.com`) jadi koordinat aslinya. Buku sandi
+itu namanya **DNS** (Domain Name System) — dan kamu bisa nanya langsung ke buku itu dari terminal.
+
+## Konsep
+
+- **DNS** = sistem yang menerjemahkan nama domain (`google.com`) menjadi alamat IP
+  (`142.250.190.14`) yang sebenarnya dipakai komputer buat saling terhubung.
+- Tanpa DNS, kamu harus hafal alamat IP tiap situs yang mau dikunjungi — persis kayak hafal
+  koordinat GPS tiap pulau satu-satu.
+- **`host`** = alat baris perintah paling sederhana buat nanya ke DNS.
+
+## Mekanisme
+
+Saat kamu tanya `host google.com`, komputermu mengirim pertanyaan ke server DNS yang sudah dikonfigurasi
+(biasanya milik ISP atau cloud provider). Server itu mencari catatan "nama ini = IP berapa" dan
+mengirim jawabannya balik. Semua koneksi internet diam-diam melakukan langkah ini dulu — browser pun
+menerjemahkan domain jadi IP sebelum benar-benar konek. `host` cuma membuat langkah tersembunyi itu
+jadi terlihat, biar kamu bisa memverifikasinya manual.
+
+## Command
+
+Terjemahkan nama domain jadi alamat IP:
+
+```bash
+host google.com
+```
+
+- `host` mengirim pertanyaan ke server DNS: "pulau `google.com` koordinatnya di mana?"
+- Hasilnya berupa satu atau lebih alamat IP yang mewakili domain tersebut
+- Analoginya: tanya juru peta koordinat asli sebuah pulau, dapat jawabannya langsung
+
+**Kapan ini kepakai:**
+
+- Domain baru gak jalan → `host domain.com` buat cek DNS-nya udah nunjuk ke IP yang benar atau belum
+- Debug "server gak ketemu" → pastikan dulu domainnya memang bisa diterjemahkan sebelum curiga ke
+  hal lain
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "host google.com", output: [
+      "google.com has address 142.250.190.14",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Bingung karena DNS "sudah benar" di sisimu tapi orang lain masih lihat yang lama — perubahan DNS
+  butuh waktu menyebar (propagasi) dan hasilnya bisa ter-cache; jangan panik menganggap konfigurasimu salah
+- Langsung menyalahkan server aplikasi saat situs gak jalan — cek DNS-nya dulu dengan `host`; kalau
+  domain gak menerjemah ke IP yang benar, masalahnya di DNS, bukan di aplikasi
+
+## Referensi
+
+Konsep DNS (menerjemahkan nama domain ke IP) disinggung di **The Linux Command Line** Bab 16
+sebagai istilah dasar yang perlu dipahami sebelum membahas jaringan. Perintah `host` ditulis
+sebagai pelengkap — bukan bagian inti buku, karena TLCL sendiri tidak mengajarkan tool query DNS
+baris perintah secara khusus.
+
+Selanjutnya: **Pipa Komunikasi** — menutup penjelajahan jaringan, kamu akan merangkai perintah-perintah
+jaringan tadi jadi satu alur diagnosa yang utuh.

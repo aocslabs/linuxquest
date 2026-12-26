@@ -1,0 +1,149 @@
+## Konteks Masalah
+
+Kamu set sebuah variabel di satu terminal, tapi terminal lain gak ikut membacanya. Atau sebuah skrip
+`cd` ke folder lain, tapi shell-mu kok gak ikut pindah setelah skrip selesai. Atau perubahan yang kamu
+buat "hilang" begitu keluar shell. Semua kebingungan ini berakar dari satu hal yang jarang dipahami:
+gimana proses induk & anak berbagi (dan TIDAK berbagi) lingkungan. Tanpa paham ini, kamu bakal terus
+menambal masalah yang sama.
+
+## Cerita
+
+Tiap kali kamu manggil shell baru, kamu sebenarnya lagi "melahirkan" proses ANAK — dan si anak
+ini mewarisi sebagian "harta" dari INDUKnya: variabel lingkungan. Tapi warisan ini cuma SALINAN
+— apa pun yang si anak ubah, gak akan pernah balik mempengaruhi induknya. Pelajari aturan
+warisan keluarga proses ini, biar gak bingung kenapa perubahanmu "hilang" begitu keluar shell.
+
+## Konsep
+
+- **Shell itu sendiri cuma program biasa** — file executable di `/bin` (sejajar sama `cat`, `ls`,
+  `grep`). Kamu bahkan bisa jalanin `bash` secara manual buat bikin instance shell baru.
+- **Proses induk & anak**: shell yang MEMANGGIL disebut induk; instance baru yang dipanggil
+  disebut anak. Tiap kali kamu jalanin perintah, itu bikin proses anak baru.
+- **Lingkungan proses anak = SALINAN dari induknya** — perubahan di anak (variabel, direktori
+  aktif) TIDAK PERNAH mempengaruhi balik ke induknya, dan hilang begitu proses anak berakhir.
+- **`cd` adalah shell builtin**, bukan program eksternal — makanya `cd` BISA mengubah direktori
+  shell-mu, beda dari program biasa yang cuma bisa ubah direktori di proses anaknya sendiri.
+- **Variabel lokal** vs **variabel lingkungan**: variabel lokal cuma ada di shell itu sendiri;
+  variabel lingkungan (lewat `export`) otomatis DISALIN ke semua proses anak di masa depan.
+- Variabel kayak `HOME`/`PATH` KELIHATANNYA "global" di semua shell — padahal bukan, itu cuma
+  karena SEMUA shell-mu adalah keturunan dari shell login yang sama, jadi semua mewarisi nilai
+  yang sama.
+
+## Mekanisme
+
+Saat sebuah proses menjalankan proses lain (mis. shell menjalankan skrip), yang dipanggil jadi "anak"
+dan mendapat SALINAN lingkungan induknya — bukan yang asli. Jadi apa pun yang anak ubah (variabel,
+direktori aktif) cuma memengaruhi salinannya dan lenyap saat anak selesai. Itu sebabnya `cd` di dalam
+skrip gak menggeser shell-mu, dan variabel tanpa `export` gak diwariskan. `export` menandai variabel
+supaya IKUT disalin ke anak-anak di masa depan — itulah yang bikin `HOME`/`PATH` terlihat "global".
+
+## Command
+
+Cek shell mana yang lagi kamu pakai:
+
+```bash
+echo $SHELL
+cat /etc/shells
+```
+
+- `$SHELL` nunjukin shell aktifmu; `/etc/shells` daftar semua shell valid yang terdaftar di sistem
+- Analoginya: cek KTP-mu sendiri, lalu lihat daftar warga yang diakui negara
+
+Jalankan shell anak secara manual, lalu keluar lagi:
+
+```bash
+bash
+echo "Ini shell baru"
+exit
+```
+
+- `bash` bikin instance shell BARU (proses anak); `exit` nutup instance itu, balik ke shell asal
+- Analoginya: masuk ke ruangan baru sebentar, lalu balik lagi ke ruangan awal
+
+Buktikan `cd` di proses anak TIDAK mempengaruhi shell induk:
+
+```bash
+pwd
+./cdtest
+pwd
+```
+
+- Skrip `cdtest` isinya `cd /etc` lalu `pwd` — begitu skrip selesai, direktori aktif shell INDUK-mu
+  tetap gak berubah, karena skrip jalan di proses anaknya sendiri
+- Analoginya: utusan pergi ke kota lain, tapi kamu sendiri tetap berdiri di tempat semula
+
+Lihat semua variabel lingkungan:
+
+```bash
+printenv | sort -i | less
+```
+
+- `printenv` nampilin variabel LINGKUNGAN (bukan variabel lokal); `sort -i` biar rapi terurut
+- Analoginya: buka daftar warisan keluarga yang sah diwariskan ke semua anak
+
+Ubah variabel lokal jadi variabel lingkungan (bisa diwariskan ke anak):
+
+```bash
+MY_VARIABLE=10
+export MY_VARIABLE
+export ANOTHER_VARIABLE=20
+```
+
+- `export` bikin variabel & nilainya disalin ke SEMUA shell anak di MASA DEPAN — variabel lokal
+  (tanpa `export`) TIDAK ikut disalin
+- Analoginya: daftarkan warisanmu secara resmi biar diwariskan ke anak cucu, bukan cuma disimpen
+  sendiri
+
+Buktikan perubahan di anak gak balik ke induk:
+
+```bash
+export E="nilai asli"
+bash
+E="diubah di anak"
+echo $E
+exit
+echo $E
+```
+
+- Di dalam shell anak, `$E` berubah jadi "diubah di anak" — tapi begitu `exit`, shell induk tetap
+  punya nilai "nilai asli" — perubahan anak gak pernah nembus balik ke induk
+- Analoginya: anak boleh ubah SALINAN warisannya sendiri, tapi harta asli orang tua gak ikut berubah
+
+**Kapan ini kepakai:**
+
+- Skrip yang `cd` ke folder lain tapi shell-mu kok gak ikut pindah → itu NORMAL, skrip jalan di
+  proses anak yang punya direktori sendiri
+- Set variabel di satu terminal, tapi terminal LAIN gak ikut kebaca nilainya → variabel lokal
+  gak otomatis nyebar, harus `export` atau taruh di file config (`.bashrc`) biar konsisten di
+  semua shell baru
+- Bingung kenapa `HOME`/`PATH` "sama" di semua shell → itu karena semuanya anak dari shell login
+  yang sama, bukan karena variabel itu ajaib global
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "export E=\"nilai asli\"", output: [] },
+    { cmd: "bash", output: [] },
+    { cmd: "echo $E", output: ["nilai asli"] },
+    { cmd: "E=\"diubah di anak\"", output: [] },
+    { cmd: "exit", output: [] },
+    { cmd: "echo $E", output: ["nilai asli"] },
+  ]}
+/>
+
+## Referensi
+
+Sumber: **Efficient Linux at the Command Line** (Daniel Barrett) — Bab 6 (Orang Tua, Anak-Anak,
+dan Lingkungan): shell sebagai executable biasa, proses induk & anak, `cd` sebagai shell builtin,
+variabel lokal vs variabel lingkungan (`export`), dan kenapa `HOME`/`PATH` terlihat "global".
+
+## Jebakan Umum
+
+- Lupa `export` lalu heran variabel gak kebaca di program/skrip yang kamu jalankan — tanpa `export`,
+  variabel cuma hidup di shell saat ini, gak diwariskan ke proses anak
+- Berharap `cd` di dalam sebuah skrip mengubah folder shell-mu — gak akan, karena skrip jalan di
+  proses anak; kalau memang mau, jalankan dengan `source skrip.sh` (bukan `./skrip.sh`)
+
+Selanjutnya: **Rantai Bersyarat** — setelah paham proses & lingkungan, kamu akan merangkai perintah
+dengan syarat (`&&`/`||`) dan teknik menjalankan lain.

@@ -1,0 +1,119 @@
+## Konteks Masalah
+
+Script deploy-mu tumbuh jadi 300 baris raksasa tanpa struktur, dan tiap kali ada bug kamu harus
+menyisir seluruhnya buat menemukan bagian yang salah. Kode yang sama (misal langkah backup) kamu
+copy-paste di 3 tempat, jadi kalau berubah harus diedit 3 kali. Script panjang tanpa struktur itu
+mimpi buruk buat dibaca dan diperbaiki. Kamu butuh cara memecahnya jadi bagian-bagian kecil bernama yang bisa dipanggil ulang.
+
+## Cerita
+
+Robotmu makin rumit tugasnya. Daripada satu gulungan mantra raksasa yang membingungkan, seorang
+**arsitek rencana** memecah tugas besar jadi bagian-bagian kecil yang jelas — masing-masing
+punya nama, dan bisa dipanggil kapan pun dibutuhkan.
+
+## Konsep
+
+**Desain top-down** artinya memecah masalah besar jadi langkah-langkah kecil sebelum menulis
+kodenya. Di bash, blok kode yang bisa dipanggil ulang dengan nama disebut **fungsi**
+(*function*) — mirip mantra pendek yang bisa dipanggil berkali-kali dari mana saja dalam script.
+
+## Mekanisme
+
+Desain top-down: kamu rancang dulu langkah besarnya (siapkan → proses → selesai), baru isi detail
+tiap langkah. Di bash, tiap langkah jadi FUNGSI — blok kode bernama yang bisa dipanggil berkali-kali
+cukup dengan menyebut namanya. Saat dipanggil, bash melompat ke isi fungsi itu, menjalankannya
+(dengan argumen `$1`, `$2`, ...), lalu kembali. Hasilnya: script utama jadi ringkas seperti daftar
+perintah tingkat tinggi, detail rumitnya tersembunyi rapi di dalam fungsi.
+
+## Command
+
+Definisikan sebuah fungsi:
+
+```bash
+backup_database() {
+  echo "Membackup database..."
+}
+```
+
+- Nama fungsi diikuti `()`, lalu isi perintahnya di dalam `{ }`
+- Analoginya: beri nama pada satu jurus spesifik, biar bisa dipanggil ulang
+
+Panggil fungsi yang sudah didefinisikan:
+
+```bash
+backup_database
+```
+
+- Cukup sebut namanya seperti perintah biasa
+- Analoginya: ucapkan nama jurus, robot langsung menjalankannya
+
+Fungsi dengan parameter (menerima input):
+
+```bash
+sapa() {
+  echo "Halo, $1!"
+}
+sapa "Adam"
+```
+
+- `$1` di dalam fungsi = argumen pertama yang dikirim saat memanggilnya
+- Analoginya: jurus yang hasilnya beda tergantung bahan yang kamu berikan
+
+Fungsi yang mengembalikan status (berhasil/gagal):
+
+```bash
+cek_file() {
+  [ -f "$1" ] && return 0 || return 1
+}
+```
+
+- `return` mengirim kode status (0 = sukses, bukan-0 = gagal) ke pemanggil
+- Analoginya: jurus melapor "berhasil" atau "gagal" setelah selesai
+
+Susun script besar jadi kumpulan fungsi kecil yang jelas tugasnya:
+
+```bash
+persiapan() { echo "Siap-siap..."; }
+proses()    { echo "Memproses..."; }
+selesai()   { echo "Selesai!"; }
+
+persiapan
+proses
+selesai
+```
+
+- Script utama jadi ringkas: cuma daftar pemanggilan fungsi, detailnya tersembunyi rapi
+- Analoginya: komandan cuma bilang "siapkan", "serang", "mundur" — pasukan tahu detailnya
+
+**Kapan ini kepakai:**
+
+- Script deploy yang punya banyak tahap (build, test, upload, restart) → tiap tahap jadi fungsi
+- Kode yang dipakai berkali-kali dalam satu script → bungkus jadi fungsi, jangan copy-paste
+- Script besar jadi lebih mudah dibaca & di-debug kalau dipecah per fungsi
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "backup_database() { echo \"Membackup database...\"; }" },
+    { cmd: "backup_database", output: "Membackup database..." },
+    { cmd: "sapa() { echo \"Halo, $1!\"; }" },
+    { cmd: "sapa Adam", output: "Halo, Adam!" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Panggil fungsi SEBELUM ia didefinisikan di script — bash membaca dari atas ke bawah, jadi fungsi
+  harus dideklarasikan dulu di atas sebelum baris yang memanggilnya
+- Kira `return` di fungsi bash mengembalikan NILAI seperti bahasa lain — sebenarnya dia mengembalikan
+  KODE STATUS (0 = sukses); buat "mengembalikan" data, pakai `echo` lalu tangkap dengan `$(...)`
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 26 (Desain Top-Down): memecah
+masalah jadi langkah kecil, mendefinisikan & memanggil fungsi, parameter fungsi (`$1`), dan
+`return`.
+
+Selanjutnya: **Persimpangan Jalan** — setelah punya fungsi, kamu akan membuat script mengambil
+keputusan dengan percabangan `if`.

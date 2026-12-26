@@ -1,0 +1,80 @@
+## Konteks Masalah
+
+Sebelum kontainer, mengirim aplikasi dari laptop developer ke server produksi itu penuh jebakan:
+versi library beda, setelan OS beda, dependensi yang lupa dipasang — dan aplikasi yang mulus di
+lokal malah gagal di produksi. Setiap tim punya cara deploy sendiri, dan sisa-sisa rilis lama sering
+nyangkut diam-diam bikin bug misterius. Docker lahir untuk menstandarkan pengemasan aplikasi jadi
+satu "peti kemas" yang berjalan identik di mana pun — dan itulah kenapa satu presentasi 5 menit di
+2013 langsung mengguncang seluruh industri.
+
+## Cerita
+
+Selamat datang di **Pelabuhan Container**. Sebelum kamu mulai menaikkan peti kemas ke kapal,
+kamu perlu tahu dulu: kenapa peti kemas ini diciptakan, dan kenapa seluruh industri pengiriman
+berubah total gara-gara satu ide sederhana. Docker diperkenalkan Solomon Hykes tahun 2013 dalam
+presentasi kilat 5 menit — dan dalam setahun, hampir semua orang di industri software sudah
+dengar namanya, meski banyak yang belum paham betul apa sebenarnya Docker itu.
+
+## Konsep
+
+- **Docker** = alat pengemasan aplikasi + semua dependensinya jadi satu format standar (**image**),
+  yang bisa dijalankan identik di mana pun.
+- **Kontainer bukan mesin virtual.** VM punya OS lengkap sendiri di atas hypervisor. Kontainer
+  berbagi kernel yang sama dengan host — jauh lebih ringan, tapi harus sistem operasi dasar yang
+  sama (Linux).
+- **Filosofi "atomik/sekali pakai"**: seluruh lingkungan runtime dibuang bareng aplikasinya saat
+  deploy baru. Gak ada sisa dari rilis sebelumnya yang nyangkut diam-diam.
+- **Docker BUKAN pengganti**: platform virtualisasi (VMware), platform cloud (OpenStack),
+  manajemen konfigurasi (Puppet/Chef), framework deployment (Capistrano), atau orkestrator
+  (Kubernetes) — Docker justru sering dipakai BARENGAN alat-alat itu.
+
+## Istilah Penting
+
+- **Klien Docker** = perintah `docker` yang kamu ketik, ngobrol ke server Docker
+- **Server Docker (`dockerd`)** = proses yang benar-benar membangun & menjalankan kontainer
+- **Image Docker/OCI** = lapisan sistem berkas + metadata, resep siap pakai buat bikin kontainer
+- **Kontainer Linux** = instance yang hidup dari sebuah image — satu image bisa jadi banyak
+  kontainer sekaligus
+
+## Mekanisme
+
+Kunci ringannya kontainer ada di sini: alih-alih menjalankan OS tamu lengkap seperti VM, kontainer
+memakai fitur kernel Linux (namespace & cgroups) untuk mengisolasi proses — tiap kontainer merasa
+punya sistem sendiri, padahal semuanya berbagi satu kernel host. Saat kamu mengetik `docker`, klien
+itu mengirim perintah ke server (`dockerd`) yang benar-benar membangun image (tumpukan lapisan
+filesystem) dan menyalakan kontainer darinya. Karena isolasinya di level proses, kontainer menyala
+dalam hitungan detik — tapi konsekuensinya kontainer Linux hanya bisa berjalan di atas kernel Linux.
+
+## Command
+
+Bab ini murni konsep pengantar — belum ada perintah Docker yang diperkenalkan (instalasi baru
+dibahas di Bab 3, perintah `docker` pertama di Bab 4). Yang perlu kamu bawa dari bab ini:
+
+- Docker BUKAN sekadar "cara jalanin aplikasi" — dia standar PENGEMASAN (image) yang bikin
+  aplikasi jalan IDENTIK di laptop dev, server CI, sampai produksi
+- Kontainer berbagi kernel host, jadi jauh lebih ringan dari VM, tapi konsekuensinya kontainer
+  Linux cuma bisa jalan di atas kernel Linux
+- Docker sering DIPAKAI BARENGAN alat lain (Kubernetes, Puppet/Chef, dll), bukan pengganti
+  semuanya
+
+**Kapan ini kepakai:**
+
+- Jelasin ke tim kenapa pilih Docker: satu format image, jalan identik di semua environment
+- Ada yang nanya "kontainer sama VM sama aja kan?" → jelasin soal berbagi kernel vs hypervisor
+- Evaluasi tool baru buat tim → cek dulu apakah dia MENGGANTIKAN Docker atau JUSTRU dipakai
+  bareng Docker (kayak Kubernetes)
+
+## Jebakan Umum
+
+- Mengira kontainer sama dengan VM ("VM ringan") — kontainer berbagi kernel host, bukan punya OS
+  sendiri; salah paham ini bikin orang berharap bisa jalankan kontainer Linux di kernel non-Linux tanpa lapisan VM
+- Mengira Docker menggantikan semua alat lain (Kubernetes, Puppet, VMware) — Docker justru sering
+  dipakai BARENGAN mereka; menganggapnya pengganti bikin salah memilih arsitektur
+
+## Referensi
+
+Sumber: **Docker: Up & Running** (Kane & Matthias) — Bab 1 (Pendahuluan): janji dan manfaat
+Docker, apa yang bukan Docker, dan istilah-istilah kunci (klien/server Docker, image, kontainer).
+
+Selanjutnya: **Peta Pelabuhan** — setelah paham kenapa kontainer ada, kamu akan mengenal lanskap
+& ekosistem Docker sebelum memasangnya.

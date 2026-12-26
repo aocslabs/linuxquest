@@ -1,0 +1,121 @@
+## Konteks Masalah
+
+Menyimpan file di disk server itu rapuh: kapasitasnya terbatas, hilang kalau server mati, dan susah
+dibagi antar layanan. Lalu masalah lain menumpuk — seseorang tak sengaja menimpa file backup penting
+tanpa cara mengembalikannya, atau tagihan penyimpanan membengkak karena data lama yang jarang diakses
+tetap di tier mahal. Kamu butuh gudang yang praktis tak terbatas, aman, bisa di-rollback, dan otomatis
+memindahkan data lama ke tempat murah. Itulah S3 dan layanan penyimpanan AWS.
+
+## Cerita
+
+Setiap dapur butuh GUDANG — tempat nyimpen bahan mentah, hasil masakan, sampai arsip resep
+lama. Di AWS, gudang utamanya bernama **S3**: gudang tanpa batas ukuran, bisa diatur siapa
+boleh ambil apa, dan bisa otomatis pindahin barang lama ke gudang yang lebih murah.
+
+## Konsep
+
+- **S3 Bucket** = "wadah" penyimpanan objek (file apa pun) — namanya harus unik secara GLOBAL
+  di seluruh AWS.
+- **Versioning** = tiap kali objek ditimpa, versi lama tetap disimpan — bisa di-rollback.
+- **Lifecycle policy** = aturan otomatis "pindahin objek ke tier lebih murah (atau hapus)
+  setelah sekian hari" — hemat biaya penyimpanan jangka panjang.
+- **Bucket encryption** = enkripsi otomatis semua objek yang masuk, tanpa perlu diatur satu-satu.
+- **Replication** = salin otomatis objek dari satu bucket ke bucket lain (misal buat DR /
+  disaster recovery).
+
+## Mekanisme
+
+S3 adalah penyimpanan **objek**, bukan sistem file — tiap file disimpan sebagai objek dengan kunci
+(nama) di dalam bucket, dan AWS mereplikasinya di banyak perangkat agar tahan lama. Karena bucket cuma
+kumpulan objek + metadata, fitur-fiturnya berupa aturan yang diterapkan ke bucket: **versioning** membuat
+S3 menyimpan salinan lama tiap kali sebuah kunci ditimpa (jadi rollback = mengambil versi sebelumnya),
+**encryption** menyuruh S3 mengenkripsi tiap objek masuk otomatis, dan **lifecycle policy** adalah aturan
+terjadwal yang S3 jalankan sendiri untuk memindahkan objek lama ke storage class lebih murah atau
+menghapusnya setelah N hari — tanpa kamu campur tangan. Nama bucket harus unik global karena jadi bagian alamatnya di seluruh AWS.
+
+## Command
+
+Upload file ke bucket:
+
+```bash
+aws s3 cp book_cover.png s3://awscookbook301-$RANDOM_STRING
+```
+
+- `s3 cp` menyalin file lokal ke bucket S3, mirip `cp` biasa tapi tujuannya di cloud
+- Analoginya: taruh bahan di rak gudang bertanda nama unik
+
+Lihat isi bucket:
+
+```bash
+aws s3api list-objects-v2 --bucket awscookbook301-$RANDOM_STRING
+```
+
+- Menampilkan daftar semua objek dalam bucket beserta ukuran & tanggal upload
+- Analoginya: cek daftar stok gudang
+
+Aktifkan enkripsi default untuk semua objek baru:
+
+```bash
+aws s3api put-bucket-encryption --bucket $BUCKET_NAME \
+  --server-side-encryption-configuration file://encryption.json
+```
+
+- Semua objek yang masuk SETELAH ini otomatis terenkripsi, gak perlu flag tambahan tiap upload
+- Analoginya: pasang gembok otomatis di tiap rak baru, gak usah kunci manual satu-satu
+
+Aktifkan versioning (biar bisa rollback):
+
+```bash
+aws s3api put-bucket-versioning --bucket $BUCKET_NAME \
+  --versioning-configuration Status=Enabled
+```
+
+- Objek lama gak hilang saat ditimpa — tersimpan sebagai versi sebelumnya
+- Analoginya: gudang nyimpen SEMUA revisi resep, bukan cuma yang terbaru
+
+Atur lifecycle biar objek lama otomatis pindah ke tier murah:
+
+```bash
+aws s3api put-bucket-lifecycle-configuration --bucket $BUCKET_NAME \
+  --lifecycle-configuration file://lifecycle.json
+```
+
+- Objek yang jarang diakses otomatis dipindah ke storage class lebih murah (atau dihapus)
+  setelah N hari, tanpa campur tangan manual
+- Analoginya: barang gudang yang gak laku-laku otomatis dipindah ke gudang belakang yang sewanya
+  lebih murah
+
+**Kapan ini kepakai:**
+
+- Simpan file statis (gambar, backup, log) dalam jumlah besar → S3
+- Takut salah timpa/hapus file penting → aktifkan versioning
+- Data lama jarang diakses tapi harus disimpan → lifecycle policy ke tier murah
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "aws s3 cp book_cover.png s3://awscookbook301-x9f2", output: [
+      "upload: ./book_cover.png to s3://awscookbook301-x9f2/book_cover.png",
+    ] },
+    { cmd: "aws s3api list-objects-v2 --bucket awscookbook301-x9f2", output: [
+      "{ \"Contents\": [ { \"Key\": \"book_cover.png\", \"Size\": 152340 } ] }",
+    ] },
+    { cmd: "aws s3api put-bucket-versioning --bucket awscookbook301-x9f2 --versioning-configuration Status=Enabled", output: [] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Membuat bucket lalu membiarkannya publik tanpa sadar — file sensitif bisa terbaca siapa saja di
+  internet (penyebab banyak kebocoran data); jaga akses bucket tertutup dan buka hanya yang memang perlu publik
+- Mengaktifkan versioning tanpa lifecycle untuk versi lama — tiap timpaan menumpuk versi dan tagihan
+  penyimpanan diam-diam membengkak; pasang lifecycle untuk memangkas/memindah versi lama
+
+## Referensi
+
+Sumber: **AWS Cookbook** (Culkin, Zazon & Ferguson) — Bab 3 (Penyimpanan): S3 bucket, upload
+objek, bucket encryption, versioning, dan lifecycle policy.
+
+Selanjutnya: **Resep Arsip Hidup** — setelah file statis, kamu akan mengelola data terstruktur
+dengan basis data AWS (RDS, DynamoDB).

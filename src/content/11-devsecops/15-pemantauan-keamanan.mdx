@@ -1,0 +1,84 @@
+## Konteks Masalah
+
+Serangan yang paling merusak sering yang tak segera ketahuan — penyerang bisa berminggu-minggu di dalam
+sistem sebelum terdeteksi, dan malware canggih (mis. webshell) lolos dari antivirus biasa. Tanpa pemantauan
+berkelanjutan, kamu buta sampai kerusakan sudah besar. Ditambah, kalau log tak diatur (apa dicatat, berapa
+lama disimpan, siapa boleh akses), saat insiden terjadi kamu tak punya jejak untuk menyelidikinya. Bab ini
+soal menara pengintai — memantau terus-menerus agar tanda bahaya terlihat lebih cepat, bukan setelah terlambat.
+
+## Cerita
+
+Regu jaga gak boleh tidur. Bab ini bahas MENARA PENGINTAI markas — sistem pemantauan yang
+terus-menerus mengawasi tanda-tanda bahaya, dari kebijakan pencatatan sampai alat pencocokan
+pola buat nemuin malware yang lolos dari antivirus biasa.
+
+## Konsep
+
+- **Kebijakan pencatatan (logging policy)** — tentukan APA yang harus dicatat, BERAPA LAMA
+  disimpan, dan SIAPA yang boleh akses log itu.
+- **Kerangka kerja pemantauan keamanan** — sumber informasi (log, event, traffic) dikumpulkan
+  dan dikorelasikan biar pola mencurigakan kelihatan.
+- **Perangkat intelijen ancaman** — alat yang bantu mengenali IOC (Indicator of Compromise)
+  dari sumber eksternal yang sudah dikenal jahat.
+- **Perangkat pemindaian keamanan** — scan berkala buat nemuin kerentanan baru yang muncul
+  setelah sistem sudah jalan (bukan cuma sekali pas rilis).
+- **YARA — pencocokan perilaku malware** — alat berbasis pola teks/biner buat mendeteksi
+  malware; berguna terutama saat antivirus BIASA gagal mendeteksi sesuatu yang mencurigakan
+  (misal aktivitas webshell).
+
+## Mekanisme
+
+Pemantauan keamanan bekerja dengan mengumpulkan banyak sumber (log, event, traffic) lalu MENGORELASIKANNYA
+agar pola mencurigakan yang tak terlihat sepotong-sepotong jadi kelihatan utuh. Itu sebabnya kebijakan
+pencatatan penting: kalau data yang tepat tak dicatat (atau dibuang terlalu cepat), korelasi mustahil.
+Intelijen ancaman menambahkan konteks — mencocokkan aktivitas dengan IOC (indikator kompromi) yang sudah
+dikenal jahat. YARA melengkapi antivirus dengan pendekatan berbeda: alih-alih mengandalkan signature
+vendor, kamu menulis ATURAN pola teks/biner sendiri (mis. jejak khas webshell), dan scanner mencocokkannya —
+berguna justru saat antivirus biasa gagal menangkap sesuatu yang mencurigakan.
+
+## Command
+
+Contoh aturan YARA dari buku buat mendeteksi webshell PHP (bukan perintah CLI, tapi format
+ATURAN yang dibaca oleh scanner YARA):
+
+```text
+rule php_webshell : webshell
+{
+    meta:
+        description = "Contoh aturan deteksi webshell PHP"
+    strings:
+        $x1 = "eval(\x65\x76\x6C"
+        $x2 = "Dim wshell, intReturn, strPresult" fullword
+    condition:
+        filesize < 15KB and any of them
+}
+```
+
+- `strings` mendefinisikan pola teks/biner yang dicari (di sini pola umum eval terselubung
+  dan variabel khas webshell); `condition` menentukan kapan aturan ini dianggap "cocok"
+  (ukuran file kecil DAN salah satu pola ditemukan)
+- Analoginya: kasih penjaga menara sketsa wajah buronan — begitu ada yang mirip sketsa itu,
+  alarm langsung bunyi, walau CCTV biasa (antivirus) gak nangkep
+
+**Kapan ini kepakai:**
+
+- Antivirus gagal deteksi aktivitas mencurigakan di host (misal webshell) → coba scan pakai
+  detektor YARA dengan aturan yang relevan
+- Belum ada kebijakan jelas soal log disimpan berapa lama dan siapa yang boleh akses → itu
+  gap kebijakan pencatatan yang perlu diselesaikan dulu
+
+## Jebakan Umum
+
+- Mencatat log tanpa kebijakan (apa dicatat, retensi, akses) — saat insiden kamu kekurangan data untuk
+  menyelidiki, atau justru menyimpan data sensitif berlebih; tetapkan kebijakan pencatatan yang jelas
+- Mengandalkan antivirus signature saja — malware baru/webshell bisa lolos; lengkapi dengan deteksi
+  berbasis pola (YARA) dan pemantauan berkelanjutan, bukan scan sekali saat rilis
+
+## Referensi
+
+Sumber: **Hands-On Security in DevOps** (Tony Hsu) — Bab 15 (Pemantauan Keamanan): kebijakan
+pencatatan, kerangka kerja pemantauan, sumber informasi, perangkat intelijen ancaman, perangkat
+pemindaian keamanan, dan pencocokan perilaku malware dengan YARA.
+
+Selanjutnya: **Inspeksi Sebelum Berlayar** — kamu akan menilai keamanan tiap rilis baru sebelum ia
+dilepas ke produksi.

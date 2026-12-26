@@ -1,0 +1,126 @@
+## Konteks Masalah
+
+Begitu kluster berisi puluhan bahkan ratusan objek, mengelolanya per-nama jadi mustahil — kamu tak
+bisa hafal atau menargetkan "semua Pod produksi versi 2" dengan menyebut namanya satu per satu. Lebih
+dari sekadar kenyamanan: Kubernetes SENDIRI perlu cara mengelompokkan objek — misalnya ReplicaSet harus
+tahu Pod mana miliknya, Service harus tahu Pod mana yang ia layani. Tanpa sistem penanda yang bisa
+di-query, seluruh mekanisme itu runtuh. Label dan anotasi adalah bendera sinyal yang menyelesaikannya.
+
+## Cerita
+
+Armadamu makin besar — puluhan kapal, macam-macam misi. Gimana caranya nemuin "semua
+kapal produksi versi 2" tanpa hafalin nama satu-satu? Jawabannya: **bendera sinyal** — label
+dan anotasi yang nempel di tiap objek.
+
+## Konsep
+
+- **Label** = pasangan kunci/nilai yang DIMAKSUDKAN buat identifikasi & pengelompokan —
+  bisa di-query/filter. Format: `[prefix/]nama=nilai`, nama maks 63 karakter.
+- **Anotasi** = pasangan kunci/nilai juga, tapi buat data NON-identifikasi yang dipakai
+  tool/library — TIDAK dimaksudkan buat query/filter kayak label.
+- Kubernetes sengaja TIDAK maksa hierarki kaku — label FLEKSIBEL, bisa dipotong-potong sesuai
+  cara kamu mikir soal aplikasimu (per app, per environment, per versi, dll).
+- **Label selector** = ekspresi Boolean buat filter objek berdasarkan label — dipakai baik oleh
+  `kubectl` maupun internal Kubernetes (mis. ReplicaSet nyari Pod-nya sendiri).
+
+## Mekanisme
+
+Label bukan sekadar catatan — ia adalah dasar bagaimana objek Kubernetes saling "menemukan". Sebuah
+**label selector** adalah ekspresi Boolean ("app=alpaca DAN ver=2") yang mengembalikan himpunan objek
+yang cocok. ReplicaSet memakai selector untuk menghitung Pod miliknya, Service memakainya untuk memilih
+Pod mana yang menerima trafik — semuanya berdasarkan kecocokan label, bukan nama. Karena ini longgar
+(loosely coupled), kamu bisa menambah/mengganti label objek dan hubungan otomatis ikut menyesuaikan.
+Anotasi berbeda: ia menyimpan data non-identifikasi untuk tool, dan sengaja TIDAK bisa dipakai selector.
+
+## Command
+
+Bikin deployment dengan beberapa label sekaligus:
+
+```bash
+kubectl run alpaca-prod \
+  --image=gcr.io/kuar-demo/kuard-amd64:blue \
+  --replicas=2 \
+  --labels="ver=1,app=alpaca,env=prod"
+```
+
+- `--labels` menempel beberapa pasangan kunci=nilai sekaligus saat objek dibuat
+- Analoginya: kibarkan beberapa bendera identitas sekaligus di kapal baru
+
+Lihat label tiap objek dalam daftar:
+
+```bash
+kubectl get deployments --show-labels
+```
+
+- Analoginya: cek daftar bendera yang dikibarkan tiap kapal di pelabuhan
+
+Tambah/ubah label pada objek yang SUDAH ADA:
+
+```bash
+kubectl label deployments alpaca-test "canary=true"
+```
+
+- CATATAN: ini cuma ubah label di deployment ITU SENDIRI, TIDAK memengaruhi Pod yang sudah
+  dibuat sebelumnya (perlu ubah template di dalam deployment buat itu)
+- Analoginya: pasang bendera baru di kapal komando, bukan otomatis ke semua kapal di bawahnya
+
+Tampilkan nilai label tertentu sebagai kolom:
+
+```bash
+kubectl get deployments -L canary
+```
+
+- `-L <label>` menambah kolom nilai label itu di output tabel
+- Analoginya: tambah kolom "status bendera X" di papan pelacakan
+
+Hapus label (tambah tanda minus di akhir nama):
+
+```bash
+kubectl label deployments alpaca-test "canary-"
+```
+
+- Analoginya: turunkan bendera dari tiang kapal
+
+Filter objek pakai label selector:
+
+```bash
+kubectl get pods --selector="ver=2"
+kubectl get pods --selector="app=bandicoot,ver=2"
+kubectl get pods --selector="app in (alpaca,bandicoot)"
+```
+
+- Koma di antara selector = operasi AND (harus penuhi SEMUA)
+- `in (...)` = cek apakah nilai label termasuk dalam sekumpulan pilihan
+- Analoginya: panggil hanya kapal yang kibarkan bendera tertentu, atau kombinasi bendera
+
+**Kapan ini kepakai:**
+
+- Butuh grup objek berdasarkan environment/versi/tim → label, bisa di-query
+- Nyimpen data tambahan buat tool otomatis (bukan buat filter manusia) → anotasi
+- Deploy canary/rilis bertahap → tandai subset Pod dengan label khusus (mis. `canary=true`), lalu
+  filter pakai selector
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "kubectl get deployments --show-labels", output: "NAME          LABELS\nalpaca-prod   app=alpaca,env=prod,ver=1\nalpaca-test   app=alpaca,env=test,ver=2" },
+    { cmd: "kubectl get pods --selector=\"app=alpaca,ver=1\"", output: "NAME                  READY   STATUS    AGE\nalpaca-prod-4nzfb     1/1     Running   3m" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Mengubah label yang dipakai selector Service/ReplicaSet pada objek berjalan — kamu bisa tak sengaja
+  "mencabut" Pod dari controller/Service-nya sehingga trafik berhenti atau Pod jadi yatim; ubah label selector dengan hati-hati
+- Memakai anotasi untuk data yang ingin kamu filter (atau label untuk blob data besar) — anotasi tak
+  bisa di-selector dan label dibatasi 63 karakter; pilih yang tepat sesuai tujuannya
+
+## Referensi
+
+Sumber: **Kubernetes: Up & Running** (Burns, Beda, Hightower, Evenson) — Bab 6 (Label dan
+Anotasi): sintaks label, `kubectl run --labels`, `kubectl label`, `-L` untuk kolom label, dan label
+selector (`--selector`) termasuk operasi AND dan `in (...)`.
+
+Selanjutnya: **Mercusuar** — label memungkinkan Service menemukan Pod; kamu akan belajar penemuan
+layanan (service discovery) di Kubernetes.

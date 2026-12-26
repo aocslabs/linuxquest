@@ -1,0 +1,81 @@
+## Konteks Masalah
+
+Begitu aplikasimu pecah jadi banyak mikroservis, muncul rasa sakit baru: bagaimana mengenkripsi trafik
+ANTAR layanan tanpa menulis kode TLS di tiap servis, bagaimana mengarahkan 10% trafik ke versi baru
+untuk uji coba, dan bagaimana melacak satu request yang melompat lewat sepuluh layanan saat ada yang
+lambat? Menyelesaikan ini per-aplikasi berarti menulis ulang logika yang sama berulang. Service mesh
+menawarkan menanganinya di lapisan jaringan — tapi dengan biaya kompleksitas yang harus kamu timbang.
+
+## Cerita
+
+Service dan Ingress udah bisa nganterin trafik ke tujuan. Tapi buat komunikasi ANTAR kapal di
+DALAM armada, kadang kamu butuh lebih: enkripsi otomatis, eksperimen rollout bertahap,
+introspeksi lintas layanan. Itu tugas **jaring komunikasi armada** — service mesh.
+
+## Konsep
+
+- **PENTING**: service mesh BUKAN keharusan mutlak buat arsitektur cloud native — timbang
+  dulu kompleksitas TAMBAHAN (dependency pihak ketiga) vs manfaatnya. Banyak kasus cukup
+  pakai Service/Ingress bawaan Kubernetes.
+- **3 kemampuan umum service mesh**:
+  1. **Enkripsi & otentikasi** lewat **mutual TLS (mTLS)** — otomatis enkripsi SEMUA trafik
+     antar Pod, plus identitas via sertifikat klien
+  2. **Traffic shaping** — arahkan persentase trafik ke versi layanan berbeda (mis. 10% ke versi
+     baru, 90% ke versi lama) secara DEKLARATIF, cocok buat canary/A-B testing/dog-fooding
+  3. **Introspeksi** — lacak SATU request yang melintasi BANYAK Pod/layanan mikro jadi satu
+     jejak (trace) yang utuh, konsisten lintas TIM yang beda-beda
+- Implementasi umum: tambah **kontainer sidecar** ke SETIAP Pod yang secara transparan
+  intersep semua trafik jaringan (pakai `iptables`/eBPF) — dipasang OTOMATIS lewat **mutating
+  admission controller**, gak perlu developer ubah image sendiri.
+- **RISIKO**: service mesh terintegrasi DALAM ke komunikasi inti mikroservismu — kalau mesh-nya
+  gagal, SELURUH aplikasi ikut berhenti. Butuh kesiapan operasional buat debug & update-nya.
+
+## Mekanisme
+
+Kebanyakan service mesh bekerja dengan menyuntikkan **kontainer sidecar** (proxy) ke setiap Pod. Proxy
+ini secara transparan mencegat SEMUA trafik masuk-keluar Pod (lewat `iptables`/eBPF), jadi aplikasimu
+tak perlu diubah sama sekali — ia mengira sedang bicara langsung ke layanan lain. Karena setiap proxy
+memegang jalur trafik, mesh bisa menambahkan mTLS (enkripsi + identitas), membelokkan persentase trafik
+ke versi berbeda, dan mencatat jejak request lintas layanan — semuanya di lapisan proxy, deklaratif.
+Sidecar dipasang otomatis lewat **mutating admission controller** saat Pod dibuat. Konsekuensinya: mesh
+jadi bagian inti komunikasi, sehingga kalau ia gagal, seluruh aplikasi bisa ikut berhenti.
+
+## Command
+
+Bab ini murni konsep arsitektur — gak ada perintah CLI spesifik yang diperkenalkan (implementasi
+teknis tiap service mesh, mis. Istio/Linkerd, beda-beda caranya). Yang perlu kamu bawa dari bab
+ini:
+
+- Pertanyaan kunci SEBELUM adopsi: "Apakah timku SIAP nanggung beban operasional tambahan
+  (monitoring rilis mesh, debug kalau gagal)?"
+- Kalau pakai Kubernetes managed service yang UDAH nyediain service mesh (mis. Anthos, EKS
+  Anywhere) → lebih gampang, provider yang nanggung sebagian beban operasionalnya
+- Manfaat MAKSIMAL kalau SEMUA layanan mikro di kluster adopsi mesh BARENGAN, bukan
+  cuma sebagian
+
+**Kapan ini kepakai:**
+
+- Butuh enkripsi trafik antar Pod tanpa nulis kode enkripsi sendiri di tiap layanan → mTLS lewat
+  service mesh
+- Mau rollout versi baru bertahap (canary) TANPA deploy infrastruktur terpisah → traffic shaping
+  deklaratif
+- Debug request yang lintas banyak mikroservis susah dilacak → introspeksi/tracing otomatis
+  service mesh
+- Aplikasi masih kecil, tim belum siap nanggung kompleksitas operasional tambahan → SKIP dulu,
+  cukup Service/Ingress bawaan
+
+## Jebakan Umum
+
+- Mengadopsi service mesh untuk aplikasi kecil karena "canggih" — kompleksitas & beban operasionalnya
+  bisa jauh lebih besar dari manfaatnya; untuk kasus sederhana, Service/Ingress bawaan sudah cukup
+- Melupakan bahwa mesh jadi titik kegagalan tunggal — kalau mesh-nya rusak, komunikasi seluruh
+  mikroservis bisa berhenti; pastikan tim siap memantau, men-debug, dan meng-update mesh sebelum bergantung padanya
+
+## Referensi
+
+Sumber: **Kubernetes: Up & Running** (Burns, Beda, Hightower, Evenson) — Bab 15 (Service
+Mesh): tiga kemampuan inti (mTLS, traffic shaping, introspeksi), kontainer sidecar +
+mutating admission controller, dan pertimbangan biaya-manfaat sebelum adopsi service mesh.
+
+Selanjutnya: **Gudang Kapal** — kamu akan menangani penyimpanan data yang bertahan (persistent
+storage) untuk aplikasi stateful.

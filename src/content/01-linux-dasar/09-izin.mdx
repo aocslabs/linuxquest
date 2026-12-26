@@ -1,0 +1,185 @@
+## Konteks Masalah
+
+Kamu upload sebuah script ke server, coba jalankan, tapi muncul `Permission denied` — padahal
+filenya jelas-jelas ada. Atau file web-mu gak bisa dibaca Nginx, atau file kredensial `.env`-mu
+ternyata bisa dibaca semua user di server. Linux itu sistem multi-user: tanpa aturan izin yang benar,
+file rahasiamu bisa bocor dan script berbahaya bisa jalan sembarangan. Di sinilah permission jadi penting.
+
+## Cerita
+
+Gedungmu makin ramai. Bukan cuma kamu yang tinggal di server ini — ada user lain, ada
+program yang jalan sendiri. Kamu gak mau sembarang orang bisa baca file rahasiamu atau
+menjalankan script berbahaya.
+
+Saatnya pasang **sistem kunci**. Setiap file di Linux itu seperti ruangan di hotel: ada
+**pemilik** (owner), ada **staff** (group), dan ada **tamu** (others). Masing-masing bisa
+dikasih kunci berbeda: kunci untuk **membaca**, untuk **menulis**, dan untuk **menjalankan**.
+
+Kuasai sistem kunci ini, dan kamu jadi penjaga gerbang yang menentukan siapa boleh apa.
+
+## Konsep
+
+Tiga jenis akses (**permission**) pada setiap file:
+
+- **read (r)** — boleh membaca isi
+- **write (w)** — boleh mengubah/menghapus isi
+- **execute (x)** — boleh menjalankan (kalau file itu program/script)
+
+Tiga kelompok "orang" yang dikasih akses:
+
+- **owner (u)** — pemilik file
+- **group (g)** — sekelompok user
+- **others (o)** — semua orang lain
+
+Coba baca `-rwxr-xr--` dari kiri: karakter pertama jenis file, lalu 3 blok tiga-tiga:
+`rwx` (owner: semua) · `r-x` (group: baca & jalankan) · `r--` (others: baca saja).
+
+Permission juga bisa ditulis sebagai **angka**: tiap blok = jumlah dari **r(4) + w(2) +
+x(1)**. Jadi:
+
+- `7` = rwx (4+2+1), `6` = rw- (4+2), `5` = r-x (4+1), `4` = r-- , `0` = tidak ada akses
+- `755` = owner rwx, group r-x, others r-x (umum buat program/folder)
+- `644` = owner rw-, group r--, others r-- (umum buat file biasa)
+- `600` = owner rw-, lainnya nol (buat file rahasia)
+
+Saat kamu bikin file baru, permission awalnya ditentukan oleh **umask** — semacam
+"cetakan default". Kamu gak perlu atur tiap kali; tapi penting tahu kenapa file baru
+biasanya `644` dan folder baru `755`.
+
+## Mekanisme
+
+Tiap file menyimpan tiga hal: siapa owner-nya, grup apa, dan 9 bit izin (rwx untuk owner/group/others).
+Saat sebuah proses mau membaca/menulis/menjalankan file, kernel mengecek: proses ini jalan sebagai
+user siapa, lalu cocokkan ke bit izin yang relevan — kalau bitnya nol, aksesnya ditolak. `chmod`
+mengubah bit izin itu; `chown` mengubah siapa owner-nya. Jadi `Permission denied` sebenarnya kernel
+yang menegakkan aturan, bukan program yang rewel.
+
+## Command
+
+Cek kamu login sebagai siapa dan masuk grup apa:
+
+```bash
+id
+```
+
+- `id` nampilin user + semua grup yang kamu ikuti; `whoami` versi singkat (nama user saja)
+- Analoginya: lihat name tag + lencana keanggotaanmu
+
+Lihat permission sebuah file:
+
+```bash
+ls -l script.sh
+```
+
+- Contoh baris: `-rwxr-xr-- 1 adam staff 1024 script.sh` — baca blok rwx-nya
+- Analoginya: periksa kunci apa saja yang terpasang di pintu
+
+Ubah permission dengan **angka** (cara paling umum):
+
+```bash
+chmod 755 script.sh
+```
+
+- `7` owner = rwx, `5` group = r-x, `5` others = r-x
+- Analoginya: owner pegang semua kunci; staff & tamu boleh masuk dan lihat, tapi gak mengubah
+
+Ubah permission dengan **notasi simbolik** (buat perubahan kecil, gak usah hitung angka):
+
+```bash
+chmod +x script.sh
+```
+
+- `+x` = tambah izin execute buat semua; `u+x` cuma owner; `go-w` = cabut write dari group & others
+- Analoginya: tambah/copot satu kunci tertentu tanpa mengganti seluruh gembok
+
+Kunci rapat, cuma owner yang boleh baca-tulis:
+
+```bash
+chmod 600 rahasia.txt
+```
+
+- `6` owner = rw-, `0` group = ---, `0` others = ---
+- Analoginya: cuma pemilik yang bisa buka brankas
+
+Ganti **kepemilikan** file (butuh sudo):
+
+```bash
+sudo chown adam file.txt
+```
+
+- Ubah owner ke `adam`. Sekaligus owner + grup: `sudo chown adam:staff file.txt`
+- Ganti grup-nya saja: `sudo chgrp staff file.txt`
+- Analoginya: transfer hak milik ruangan ke orang/divisi lain
+
+Lihat cetakan default permission file baru:
+
+```bash
+umask
+```
+
+- Menampilkan mask (mis. `0022`) yang menentukan permission awal file/folder baru
+- Analoginya: setelan pabrik gembok saat ruangan baru dibangun
+
+Jalankan satu perintah sebagai admin:
+
+```bash
+sudo apt update
+```
+
+- `sudo` = *super user do* — jalankan satu perintah dengan kekuatan root
+- Butuh jadi root beneran sementara? `su -` (lalu `exit` buat balik) — tapi `sudo` lebih aman & tercatat
+- **PERINGATAN**: `sudo` itu kekuatan besar, gunakan dengan tanggung jawab
+- Analoginya: pakai master key yang bisa buka semua pintu — dan penjaga mencatat pemakaiannya
+
+Ganti password akunmu:
+
+```bash
+passwd
+```
+
+- `passwd` mengubah password milikmu; root bisa mengubah punya user lain: `sudo passwd adam`
+- Analoginya: ganti kombinasi gembok kamarmu
+
+**Kapan ini kepakai:**
+
+- Script "Permission denied" saat dijalankan → `chmod +x script.sh`
+- File web gak bisa diakses Nginx → cek `ls -l`, betulkan owner (`chown www-data`) & permission
+- Kunci file kredensial biar cuma kamu yang baca → `chmod 600 .env`
+- Butuh install paket → `sudo apt install ...`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "id", output: "uid=1000(adam) gid=1000(adam) groups=1000(adam),27(sudo),50(staff)" },
+    { cmd: "ls -l script.sh", output: "-rw-r--r-- 1 adam staff 512 Jan  1 10:00 script.sh" },
+    { cmd: "chmod +x script.sh" },
+    { cmd: "ls -l script.sh", output: "-rwxr-xr-x 1 adam staff 512 Jan  1 10:00 script.sh" },
+    { cmd: "chmod 600 rahasia.txt" },
+    { cmd: "ls -l rahasia.txt", output: "-rw------- 1 adam staff 128 Jan  1 10:05 rahasia.txt" },
+  ]}
+/>
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "sudo chown www-data:www-data /var/www/html/index.php", output: "[sudo] password for adam:" },
+    { cmd: "ls -l /var/www/html/index.php", output: "-rw-r--r-- 1 www-data www-data 842 Jan  1 10:10 index.php" },
+    { cmd: "umask", output: "0022" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- `chmod 777` semua file biar "gampang" — ini membuka akses tulis ke SEMUA orang termasuk yang tidak
+  seharusnya, sangat berbahaya di server produksi; kasih izin seminimal yang dibutuhkan saja
+- Lupa `chmod +x` sebelum menjalankan script — hasilnya `Permission denied` padahal filenya ada; itu
+  bukan file rusak, cuma bit execute-nya belum dinyalakan
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 9 (Izin): `id`/`whoami`, membaca
+notasi `rwx`, `chmod` (angka oktal & simbolik), `umask`, `chown`/`chgrp`, serta `su`,
+`sudo`, dan `passwd`.
+
+Selanjutnya: **Bunuh Monster** — setelah menguasai izin file, kamu akan belajar mengelola proses:
+melihat program yang berjalan dan menghentikan yang bermasalah.

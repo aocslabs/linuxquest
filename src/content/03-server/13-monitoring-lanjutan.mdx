@@ -1,0 +1,95 @@
+## Konteks Masalah
+
+Situsmu kadang lemot dan kamu curiga servernya kelebihan beban — tapi kamu buta, gak punya angka
+konkret. Berapa koneksi aktif sekarang? Trafiknya menumpuk atau normal? Tanpa data, kamu cuma
+menebak-nebak sambil me-restart server berharap membaik. Kamu butuh laporan real-time kondisi Nginx —
+dan untungnya ada modul bawaan yang kasih angka-angka penting cukup dengan satu blok config.
+
+## Cerita
+
+Komandan kastil butuh laporan real-time: berapa tamu yang lagi diproses, berapa yang udah
+dilayani sejak gerbang dibuka. Nginx punya modul bawaan buat itu — cukup satu location block,
+kamu langsung dapat angka-angka penting tanpa alat tambahan.
+
+## Konsep
+
+- **`stub_status`** = modul monitoring dasar bawaan NGINX **open source** (gratis) — kontras
+  dengan dashboard monitoring lengkap yang eksklusif NGINX Plus.
+- Data yang ditampilkan bersifat GLOBAL (statistik seluruh server Nginx), bukan cuma satu
+  `server` block tempat `stub_status` didefinisikan.
+- Selalu batasi akses endpoint status ke IP terpercaya — jangan biarkan publik lihat statistik
+  internal servermu.
+
+## Mekanisme
+
+`stub_status` adalah modul kecil bawaan Nginx yang, saat diakses lewat sebuah `location`, mencetak
+statistik GLOBAL server: koneksi aktif, total request yang pernah diterima, dan berapa yang lagi
+dibaca/ditulis/menunggu. Angkanya bersifat seluruh-server, bukan cuma blok tempat kamu menaruhnya. Tool
+monitoring seperti Prometheus mengambil data dari endpoint ini secara berkala buat bikin grafik. Karena
+ini info internal, kamu wajib membatasi aksesnya cuma ke IP tepercaya.
+
+## Command
+
+Aktifkan status monitoring dasar, dibatasi cuma buat localhost:
+
+```nginx
+location /stub_status {
+    stub_status;
+    allow 127.0.0.1;
+    deny all;
+}
+```
+
+- `allow 127.0.0.1; deny all;` = cuma request dari server itu sendiri yang boleh akses
+- Ganti/tambah `allow` sesuai IP monitoring tool-mu (mis. Prometheus exporter) kalau perlu akses
+  dari luar
+- Analoginya: papan laporan cuma bisa dibaca dari ruang komando, gak dipajang di gerbang umum
+
+Cek statusnya lewat terminal:
+
+```bash
+curl localhost/stub_status
+```
+
+- Outputnya kira-kira: `Active connections`, total `accepts`/`handled`/`requests`, lalu
+  `Reading`/`Writing`/`Waiting`
+- `Active connections` = koneksi yang lagi terbuka SEKARANG
+- `Reading`/`Writing`/`Waiting` = lagi baca request masuk / lagi kirim response / lagi nganggur
+  nunggu keepalive
+- Analoginya: laporan instan — berapa tamu lagi ngomong ke penjaga, berapa lagi ditulis suratnya,
+  berapa yang cuma nunggu di lorong
+
+**Kapan ini kepakai:**
+
+- Setup monitoring dasar (Prometheus/Grafana pakai `nginx-prometheus-exporter`) → butuh
+  `stub_status` sebagai sumber datanya
+- Curiga server kelebihan beban → cek `Active connections` + `Waiting` buat lihat pola trafik
+- Debug cepat tanpa install tool tambahan → `stub_status` udah cukup buat gambaran kasar
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "sudo nginx -t", output: "nginx: configuration file /etc/nginx/nginx.conf test is successful" },
+    { cmd: "curl localhost/stub_status", output: [
+      "Active connections: 3",
+      "server accepts handled requests",
+      " 1024 1024 5031",
+      "Reading: 0 Writing: 1 Waiting: 2",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Biarkan endpoint `/stub_status` bisa diakses publik — statistik internal servermu terekspos ke
+  siapa saja; selalu `allow` IP tepercaya lalu `deny all`
+- Kira `stub_status` = dashboard lengkap — ini cuma metrik dasar (NGINX open source); dashboard
+  monitoring penuh per-upstream adalah fitur NGINX Plus
+
+## Referensi
+
+Sumber: **NGINX Cookbook** (Derek DeJonghe) — Bab 13 (Advanced Activity Monitoring): modul
+`stub_status` (NGINX open source), dan gambaran dashboard monitoring lengkap NGINX Plus.
+
+Selanjutnya: **Ruang Harta** — setelah bisa memantau, kamu akan mendalami debugging lewat log Nginx.

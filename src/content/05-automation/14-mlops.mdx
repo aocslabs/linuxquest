@@ -1,0 +1,122 @@
+## Konteks Masalah
+
+Banyak proyek machine learning mati di notebook: model bagus di laptop data scientist, tapi tak pernah
+sampai ke produksi, tak bisa dilatih ulang saat data berubah, dan tak ada yang tahu versi mana yang
+sedang dipakai. Model juga bisa diam-diam "melenceng" saat pola data dunia nyata bergeser. ML sebenarnya
+proyek software — malah lebih rumit — jadi ia butuh disiplin DevOps yang sama (versi, uji, CI/CD,
+monitoring) supaya ramalan tetap bisa diandalkan dari waktu ke waktu.
+
+## Cerita
+
+Prinsip DevOps ternyata gak cuma buat aplikasi web biasa — machine learning (ML) juga PROYEK
+software, malah lebih kompleks. Robotmu sekarang masuk **laboratorium ramalan**: belajar dari
+data masa lalu buat menebak masa depan, dengan disiplin DevOps yang sama: CI/CD, monitoring,
+kolaborasi.
+
+## Konsep
+
+- **Pembelajaran mesin (ML)** = algoritma belajar otomatis dari data. Ada 4 jenis utama:
+  **terawasi** (jawaban benar sudah dilabel), semi-terawasi, tidak terawasi, dan penguatan.
+- Pada pembelajaran terawasi: **fitur** (feature) = data input, **target** = jawaban yang mau
+  diprediksi. Contoh: fitur = tinggi badan, target = berat badan.
+- **EDA (Exploratory Data Analysis)** = eksplorasi data dulu sebelum modeling — lihat sebaran,
+  statistik deskriptif, hubungan antar variabel.
+- Data dibagi jadi **set pelatihan (training)** dan **set pengujian (testing)** — biasanya 80/20 —
+  supaya akurasi model diuji dengan data yang BELUM pernah dilihat model.
+
+## Mekanisme
+
+Model pembelajaran terawasi "belajar" dengan mencari pola matematis yang memetakan fitur ke target:
+`fit()` menyetel parameter internal model sampai prediksinya paling cocok dengan jawaban di data latih.
+Kunci kejujurannya ada di pemisahan train/test — kalau model dinilai memakai data yang sama dengan
+data latihnya, ia bisa sekadar "menghafal" dan tampak sempurna padahal payah di data baru (overfitting).
+Karena itu set uji disisihkan dan tak pernah dilihat saat latih; skor di set uji itulah cerminan
+performa model di data dunia nyata yang belum pernah ia temui.
+
+## Command
+
+Baca dataset dengan `pandas`:
+
+```python
+import pandas as pd
+df = pd.read_csv("height-weight-25k.csv")
+df.head()
+```
+
+- `read_csv` memuat data ke DataFrame; `head()` intip 5 baris pertama
+- Analoginya: buka buku catatan data, baca halaman pertama dulu
+
+Lihat statistik deskriptif dataset:
+
+```python
+df.describe()
+```
+
+- Menampilkan rata-rata, standar deviasi, min/max, dan kuartil tiap kolom numerik
+- Analoginya: minta ringkasan cepat sebelum baca detail
+
+Visualisasi hubungan antar variabel dengan `seaborn`:
+
+```python
+import seaborn as sns
+sns.lmplot("Height-inches", "Weight-Pounds", data=df)
+```
+
+- Menampilkan scatter plot + garis regresi, bantu lihat pola sebelum modeling
+- Analoginya: gambar peta hubungan dulu sebelum bikin ramalan
+
+Pisahkan fitur (X) dan target (y), lalu bagi data latih & uji:
+
+```python
+from sklearn.model_selection import train_test_split
+
+y = df['Weight-Pounds'].values.reshape(-1, 1)
+X = df['Height-inches'].values.reshape(-1, 1)
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2)
+```
+
+- `test_size=0.2` = 20% data disisihkan buat uji, 80% buat latih
+- Set uji WAJIB gak pernah dilihat model saat pelatihan — supaya evaluasi akurasi jujur
+- Analoginya: sisihkan sebagian soal ujian yang gak pernah dikasih tahu ke murid sebelumnya
+
+Latih model regresi linear dari scikit-learn:
+
+```python
+from sklearn.linear_model import LinearRegression
+model = LinearRegression()
+model.fit(X_train, y_train)
+```
+
+- `fit()` = proses "belajar" model dari data latih
+- Analoginya: robot belajar pola dari contoh-contoh yang dikasih
+
+**Kapan ini kepakai:**
+
+- Punya data historis, mau prediksi nilai masa depan → pembelajaran terawasi + regresi
+- Sebelum modeling apa pun → EDA dulu (describe, visualisasi), jangan langsung lompat ke model
+- Evaluasi model yang jujur, gak ke-"nyontek" data latih → selalu pisah train/test
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "python", output: "Python 3.11.4" },
+    { cmd: ">>> import pandas as pd\n>>> df = pd.read_csv('data.csv')\n>>> df.describe()", output: "       Tinggi-Inci  Berat-Pound\ncount  25000.00     25000.00\nmean   67.99         127.08" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Mengevaluasi model dengan data latihnya sendiri — skornya terlihat hebat padahal model cuma
+  menghafal (overfitting) dan jeblok di data nyata; selalu nilai pakai set uji yang disisihkan
+- Langsung modeling tanpa EDA — kamu bisa melatih model di atas data kotor/berat sebelah tanpa sadar;
+  `describe()` + visualisasi dulu untuk memahami sebaran & anomali sebelum melatih
+
+## Referensi
+
+Sumber: **Python for DevOps** (Noah Gift dkk) — Bab 14 (MLOps dan Rekayasa Pembelajaran
+Mesin): prinsip DevOps diterapkan ke ML, jenis pembelajaran mesin, EDA dengan `pandas`/
+`seaborn`, `train_test_split`, dan model regresi `scikit-learn`.
+
+Selanjutnya: **Kilang Data** — model butuh data bersih dalam jumlah besar; kamu akan membangun
+alur rekayasa data (data engineering) untuk menyediakannya.

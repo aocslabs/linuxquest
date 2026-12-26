@@ -1,0 +1,123 @@
+## Konteks Masalah
+
+Bayangin server produksi bermasalah jam 2 pagi, dan jawabannya ada di file log 500.000 baris. Buka
+manual pakai editor? Bisa nge-hang, dan kamu tetap harus scroll mencari satu baris error. Atau kamu
+perlu mengganti satu nilai di 50 file konfigurasi sekaligus. Kerja baca-tulis berkas seperti ini
+mustahil dilakukan tangan tanpa lelah dan salah — Python bisa melakukannya dalam hitungan detik, berulang, tanpa capek.
+
+## Cerita
+
+Robot Python-mu sudah bisa berpikir. Sekarang saatnya dia belajar **baca-tulis** — bukan cuma
+ngobrol di layar, tapi buka, baca, dan tulis file sungguhan. Ini kemampuan inti DevOps: mengurai
+log, mengubah file konfigurasi, semua lewat kode yang bisa dipakai berulang tanpa capek.
+
+## Konsep
+
+- **`open()`** = fungsi bawaan untuk membuat objek file; butuh jalur file + **mode** (`r` baca,
+  `w` tulis/timpa, `a` tambah di akhir, tambahkan `b` untuk mode biner).
+- File yang dibuka WAJIB ditutup setelah dipakai — tapi pakai `with` supaya Python otomatis
+  menutupnya sendiri di akhir blok.
+- `read()` mengembalikan seluruh isi sebagai satu string; `readlines()` memecahnya jadi daftar
+  string per baris.
+- **`pathlib`** = cara modern menangani jalur file sebagai objek, dengan fungsi praktis
+  baca/tulis bawaan.
+
+## Mekanisme
+
+`open()` tidak langsung memuat seluruh isi file ke memori — ia memberi kamu sebuah "penunjuk" (file
+handle) ke berkas di disk, dan sistem operasi menjaga posisi baca/tulismu. Selama handle terbuka, OS
+memesan sumber daya untuknya; itu sebabnya file WAJIB ditutup — kalau tidak, kebocoran menumpuk sampai
+program kehabisan handle. Pernyataan `with` bekerja sebagai "pengurung otomatis": begitu blok selesai
+(bahkan kalau terjadi error di tengah), Python menjamin file ditutup untukmu.
+
+## Command
+
+Buka dan baca seluruh isi file sebagai satu string:
+
+```python
+file_path = 'catatan.txt'
+open_file = open(file_path, 'r')
+text = open_file.read()
+open_file.close()
+```
+
+- `'r'` = mode baca (default kalau mode tidak disebut)
+- Jangan lupa `close()` — kalau tidak, file terus makan sumber daya
+- Analoginya: buka buku catatan, baca semuanya sekaligus, lalu tutup lagi
+
+Baca file per baris (jadi daftar string):
+
+```python
+with open(file_path, 'r') as open_file:
+    text = open_file.readlines()
+print(text[100])
+```
+
+- `readlines()` memecah isi berdasarkan baris baru, hasilnya list
+- `with` otomatis menutup file di akhir blok — gak perlu `close()` manual
+- Analoginya: robekan halaman buku, satu per satu, rapi dalam tumpukan
+
+Tulis teks baru ke file (menimpa isi lama):
+
+```python
+text = '''export STAGE=PROD
+export TABLE_ID=token-storage-1234'''
+with open('.envrc', 'w') as opened_file:
+    opened_file.write(text)
+```
+
+- `'w'` membuat file baru kalau belum ada, atau MENIMPA kalau sudah ada
+- Analoginya: ganti seluruh isi buku catatan dengan lembar baru
+
+Buka file biner (misal gambar) tanpa merusak datanya:
+
+```python
+with open('gambar.jpg', 'rb') as open_file:
+    btext = open_file.read()
+```
+
+- `rb` = mode baca biner — mencegah Python mengonversi karakter akhir baris yang bisa merusak
+  data non-teks
+- Analoginya: buka kotak berisi barang rapuh tanpa membongkarnya jadi lembaran kertas
+
+Baca file lewat `pathlib` (cara modern):
+
+```python
+import pathlib
+path = pathlib.Path("/var/log/app/error.log")
+isi = path.read_text()
+```
+
+- `pathlib.Path` memperlakukan jalur file sebagai objek, dengan method `read_text()` siap pakai
+- Analoginya: alamat file dibungkus jadi satu objek pintar, bukan sekadar string biasa
+
+**Kapan ini kepakai:**
+
+- Baca log aplikasi untuk mencari error → `open()` + `readlines()` atau `pathlib`
+- Generate/update file konfigurasi otomatis (`.envrc`, `.env`) → mode `'w'`
+- Proses file biner (gambar, arsip) tanpa merusaknya → mode `'rb'`/`'wb'`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "python", output: "Python 3.11.4" },
+    { cmd: ">>> with open('catatan.txt') as f:\n...     print(f.read())", output: "Deploy selesai jam 02:00" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Buka file dengan mode `'w'` padahal cuma mau menambah data — `'w'` MENIMPA seluruh isi lama
+  seketika (data hilang tak bisa dikembalikan); pakai `'a'` kalau mau menambahkan di akhir
+- Buka file tanpa `with` lalu lupa `close()` — handle bocor dan (di mode tulis) datamu bisa belum
+  benar-benar tersimpan ke disk saat program berakhir; biasakan selalu pakai `with`
+
+## Referensi
+
+Sumber: **Python for DevOps** (Noah Gift dkk) — Bab 2 (Otomatisasi Berkas dan Sistem Berkas):
+`open()`, mode `r`/`w`/`a`/`b`, `read()`, `readlines()`, pernyataan `with`, dan pengenalan
+`pathlib.Path`.
+
+Selanjutnya: **Papan Perintah** — setelah bisa baca-tulis berkas, kamu akan pakai Python untuk
+membuat skrip baris perintah yang menerima argumen dari pengguna.

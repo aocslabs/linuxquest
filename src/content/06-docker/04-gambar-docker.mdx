@@ -1,0 +1,144 @@
+## Konteks Masalah
+
+Memakai image jadi bikinan orang lain memang enak, tapi aplikasimu sendiri punya kode & dependensi
+khusus yang tak ada di image umum mana pun. Kalau kamu memasang semua itu manual di dalam kontainer
+lalu menyimpannya, tak ada yang bisa mereproduksi hasilnya — dan kamu balik ke masalah "jalan di
+mesinku doang". Kamu butuh resep tertulis yang bisa dibangun siapa saja jadi image yang persis sama,
+berulang kali. Resep itu bernama Dockerfile.
+
+## Cerita
+
+Mengambil kotak jadi orang lain itu enak, tapi kamu perlu bikin **kotak sendiri** berisi aplikasimu.
+Untuk itu kamu tulis **resep** — sebuah **Dockerfile**.
+
+Dockerfile adalah daftar langkah membangun kotak: mulai dari cetakan dasar, salin kodemu, pasang
+kebutuhan, lalu tentukan perintah yang dijalankan saat kotak dinyalakan. Sekali resep ditulis,
+siapa pun bisa membangun kotak yang persis sama.
+
+## Konsep
+
+- **Dockerfile** = teks berisi instruksi membangun sebuah image.
+- **`FROM`** = image dasar; **`COPY`** = salin file; **`RUN`** = jalankan perintah saat build.
+- **`CMD`** = perintah default saat container dijalankan.
+- **build** = mengubah Dockerfile jadi image; **tag** = beri nama/versi.
+
+## Mekanisme
+
+Saat kamu `docker build`, Docker menjalankan instruksi Dockerfile satu per satu dan tiap instruksi
+menghasilkan satu **lapisan** (layer) image yang di-cache. Kalau kamu build ulang dan sebuah langkah
++ semua langkah di atasnya tidak berubah, Docker memakai lapisan cache-nya dan melewatinya — itulah
+kenapa urutan instruksi penting: taruh yang jarang berubah (mis. `COPY requirements` + `RUN install`)
+sebelum yang sering berubah (`COPY . .`) supaya cache tidak batal terus. Image final adalah tumpukan
+lapisan itu; `tag` cuma memberi nama+versi yang bisa dibaca manusia ke tumpukan tersebut.
+
+## Command
+
+Contoh Dockerfile sederhana untuk app Node:
+
+```dockerfile
+FROM node:18
+WORKDIR /app
+COPY . .
+RUN npm install
+CMD ["node", "app.js"]
+```
+
+- `FROM` cetakan dasar, `WORKDIR` folder kerja, `COPY` salin kode, `RUN` pasang dependensi, `CMD` perintah start
+- Analoginya: resep lengkap merakit kotak dari nol
+
+Bangun image dari Dockerfile:
+
+```bash
+docker build -t appku:1.0 .
+```
+
+- `-t appku:1.0` memberi nama+versi, `.` = folder berisi Dockerfile
+- Analoginya: rakit kotak sesuai resep, tempel label "appku v1.0"
+
+Lihat image yang sudah dibangun:
+
+```bash
+docker images
+```
+
+- Menampilkan daftar image + tag + ukuran
+- Analoginya: lihat stok cetakan kotak di gudang
+
+Jalankan kotak buatanmu:
+
+```bash
+docker run -p 3000:3000 appku:1.0
+```
+
+- Menjalankan image yang barusan kamu bangun
+- Analoginya: nyalakan kotak hasil rakitanmu
+
+Bangun ulang tanpa memakai cache:
+
+```bash
+docker build --no-cache -t appku:1.0 .
+```
+
+- `--no-cache` memaksa Docker menjalankan semua langkah build dari awal
+- Berguna saat cache membuat hasil build terasa tidak sesuai perubahan terbaru
+- Analoginya: rakit ulang kotak dari bahan mentah, bukan dari potongan lama
+
+Lihat isi Dockerfile dari terminal:
+
+```bash
+cat Dockerfile
+```
+
+- `cat` membantu cek cepat urutan instruksi build
+- Urutan instruksi penting karena tiap langkah membuat layer baru
+- Analoginya: baca ulang resep sebelum mandor pelabuhan mulai merakit
+
+Jalankan image dengan nama container:
+
+```bash
+docker run --name appku-web -p 3000:3000 appku:1.0
+```
+
+- `--name` memberi nama mudah dibaca pada container
+- Nama ini bisa dipakai saat `docker logs`, `docker stop`, atau `docker exec`
+- Analoginya: tempel papan nama pada kotak supaya tidak cuma dikenal dari nomor seri
+
+**Kapan ini kepakai:**
+
+- Bungkus aplikasimu jadi image yang portabel
+- Pastikan tim & server pakai lingkungan yang identik
+- Fondasi sebelum deploy ke registry / Kubernetes
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "docker build -t appku:1.0 .", output: [
+      "[+] Building 12.4s (9/9) FINISHED",
+      " => [1/4] FROM node:18",
+      " => [2/4] COPY . .",
+      " => [3/4] RUN npm install",
+      " => exporting to image",
+      " => => naming to docker.io/library/appku:1.0",
+    ] },
+    { cmd: "docker images", output: [
+      "REPOSITORY   TAG   IMAGE ID       SIZE",
+      "appku        1.0   a1b2c3d4e5f6   142MB",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Menaruh `COPY . .` sebelum instalasi dependensi — tiap perubahan kode sekecil apa pun membatalkan
+  cache dan memaksa `RUN npm install` diulang dari nol tiap build; salin file dependensi & install dulu, baru salin kode
+- Selalu memakai tag `latest` untuk image dasar/aplikasi — "latest" bisa berubah diam-diam sehingga
+  build tak lagi bisa direproduksi; pin ke versi yang jelas (mis. `node:18`, `appku:1.0`)
+
+## Referensi
+
+Sumber: **Docker: Up & Running** (Kane & Matthias) — Bab 4 (Bekerja dengan Gambar Docker):
+instruksi Dockerfile (`FROM`, `COPY`, `RUN`, `CMD`, `WORKDIR`), `docker build`, dan tagging.
+
+Selanjutnya: **Peti Kemas** — image sudah jadi; kamu akan menjalankannya sebagai kontainer dan
+mengatur port, nama, serta siklus hidupnya.

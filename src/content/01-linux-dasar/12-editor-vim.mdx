@@ -1,0 +1,120 @@
+## Konteks Masalah
+
+Kamu SSH ke server minimal buat benerin satu baris config, tapi server itu cuma punya `vi` — gak ada
+`nano`, gak ada GUI. Kamu buka filenya, ngetik, dan... malah muncul karakter aneh dan kursor loncat-
+loncat, bahkan gak bisa keluar. Banyak orang terjebak di dalam vi gak tahu cara keluarnya. Karena vi
+ada di HAMPIR SEMUA server Linux, tahu dasar-dasarnya itu keahlian bertahan hidup yang wajib.
+
+## Cerita
+
+Kadang kamu perlu menulis atau mengedit sebuah dokumen langsung di negeri terminal — gak ada
+mouse, gak ada klik-klik. Untuk itu ada **pena petualang**: sebuah editor teks bernama **vi**
+(atau versi modernnya, **vim**) yang hampir selalu tersedia di setiap server Linux, tanpa
+terkecuali.
+
+## Konsep
+
+vi punya sifat yang bikin bingung pemula: dia punya **dua mode** utama.
+
+- **Mode normal** (saat baru membuka file) — tombol keyboard adalah **perintah**, bukan
+  ketikan teks. Menekan `x` menghapus karakter, bukan mengetik huruf x
+- **Mode insert** — tombol keyboard jadi ketikan teks beneran, seperti editor biasa
+
+Kuncinya: **tahu mode mana kamu berada**. Tekan `Esc` kapan pun buat kembali ke mode normal
+kalau ragu.
+
+## Mekanisme
+
+Kunci vi ada di dua mode. Di mode normal, tiap tombol adalah PERINTAH (tekan `x` = hapus karakter,
+bukan mengetik "x"). Di mode insert, tombol jadi ketikan teks biasa. Semua kebingungan pemula
+berasal dari lupa lagi di mode mana — makanya `Esc` (balik ke mode normal) adalah tombol pengaman
+terpenting. Perintah seperti `:wq` cuma bisa diketik dari mode normal.
+
+## Command
+
+Buka (atau buat) file dengan vi:
+
+```bash
+vim catatan.txt
+```
+
+- Membuka file dalam **mode normal**
+- Analoginya: masuk ruangan, pena masih tersimpan di saku
+
+Masuk ke **mode insert** buat mulai mengetik:
+
+```text
+i
+```
+
+- `i` = *insert*, mulai mengetik SEBELUM posisi kursor
+- Analoginya: keluarkan pena, siap menulis
+
+Keluar dari mode insert, balik ke mode normal:
+
+```text
+Esc
+```
+
+- Tekan `Esc` kapan pun buat "berhenti mengetik" dan kembali jadi mode perintah
+- Analoginya: pena disarungkan lagi, tangan siap kasih perintah
+
+Hapus satu baris penuh (mode normal):
+
+```text
+dd
+```
+
+- `dd` = *delete line*; tekan angka dulu buat hapus beberapa baris, mis. `3dd`
+- Analoginya: sobek satu baris dari perkamen
+
+Salin (yank) satu baris, lalu tempel:
+
+```text
+yy lalu p
+```
+
+- `yy` = *yank* (salin baris), `p` = *paste* (tempel di bawah kursor)
+- Analoginya: fotokopi satu baris, tempel di tempat lain
+
+Simpan dan keluar:
+
+```text
+:wq
+```
+
+- `:` masuk mode command-line, `w` = *write* (simpan), `q` = *quit* (keluar)
+- Batal tanpa simpan: `:q!`
+- Analoginya: segel surat lalu tinggalkan ruangan
+
+**Kapan ini kepakai:**
+
+- Edit config server langsung lewat SSH tanpa GUI → `vim /etc/nginx/nginx.conf`
+- Server minimal yang cuma punya vi terpasang (bukan nano) → wajib bisa dasar-dasarnya
+- Edit cepat satu baris config lalu keluar → `i`, ubah, `Esc`, `:wq`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "vim catatan.txt", output: "-- catatan.txt --" },
+    { cmd: "# tekan i untuk masuk mode insert", output: "-- INSERT --" },
+    { cmd: "# ketik teks, lalu tekan Esc", output: "-- NORMAL --" },
+    { cmd: "# ketik :wq lalu Enter", output: "\"catatan.txt\" written" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Mengetik perintah (`:wq`) padahal masih di mode insert — hasilnya `:wq` malah ikut tertulis ke
+  file; tekan `Esc` dulu sebelum mengetik perintah apa pun
+- Panik gak bisa keluar dan menutup paksa terminal — perubahanmu bisa hilang; ingat `:q!` (keluar
+  tanpa simpan) dan `:wq` (simpan lalu keluar) sebagai jalan keluar resmi
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 12 (Pengenalan Dasar tentang
+vi(m)): mode normal vs insert, `i`, `Esc`, `dd`, `yy`/`p`, dan `:wq`/`:q!`.
+
+Selanjutnya: **Ukir Nama** — setelah bisa mengedit file, kamu akan menyesuaikan tampilan prompt
+terminalmu sendiri lewat variabel `PS1`.

@@ -1,0 +1,129 @@
+## Konteks Masalah
+
+Kamu punya access log berisi jutaan baris dan bos nanya "IP mana yang paling sering nyerang?". Atau
+kamu harus ganti massal `http` jadi `https` di file config besar, atau menghitung berapa banyak error
+hari ini. Membuka file di editor dan mengerjakan manual itu mustahil di data sebesar ini. Kamu butuh
+"alkimia teks" — perintah-perintah kecil yang disambung jadi jalur pengolah data otomatis.
+
+## Cerita
+
+Kamu sekarang punya mantra pola. Saatnya belajar **alkimia teks** — mengubah, menyaring, dan
+meracik data mentah jadi informasi berguna, semuanya lewat rangkaian perintah kecil yang
+disambung dengan pipe.
+
+## Konsep
+
+Filosofi Unix: satu perintah kecil melakukan satu hal dengan baik, lalu disambung pakai `|` jadi
+jalur pemrosesan (*pipeline*) yang kuat. Kamu sudah kenal `grep` dari misi sebelumnya — sekarang
+lengkapi dengan kawan-kawannya.
+
+## Mekanisme
+
+Ini inti filosofi Unix: tiap perintah kecil melakukan SATU hal dengan baik (`sort` mengurutkan,
+`uniq` membuang duplikat bersebelahan, `cut` mengambil kolom), lalu kamu sambung dengan pipa `|` jadi
+jalur pengolah. Output satu perintah mengalir jadi input berikutnya, membentuk "rakitan" yang jauh
+lebih kuat dari satu program raksasa. Itu sebabnya `uniq` harus didahului `sort` — dia cuma melihat
+baris bersebelahan, jadi duplikat harus dikumpulkan berdekatan dulu.
+
+## Command
+
+Urutkan baris-baris sebuah file:
+
+```bash
+sort daftar.txt
+```
+
+- Mengurutkan alfabetis; `-n` buat urut angka, `-r` buat kebalikan (descending)
+- Analoginya: susun kartu berdasarkan abjad
+
+Hapus baris duplikat yang BERURUTAN:
+
+```bash
+sort daftar.txt | uniq
+```
+
+- `uniq` cuma menghapus duplikat yang bersebelahan — makanya sering dipasangkan setelah `sort`
+- Analoginya: buang kartu kembar yang tertumpuk berdekatan
+
+Ambil kolom tertentu dari data terpisah (mis. CSV):
+
+```bash
+cut -d, -f1 data.csv
+```
+
+- `-d,` = pemisah kolom koma, `-f1` = ambil kolom pertama saja
+- Analoginya: potong satu kolom dari tabel, buang sisanya
+
+Ganti/hapus teks secara otomatis dalam sebuah file:
+
+```bash
+sed 's/http/https/g' config.conf
+```
+
+- `s/lama/baru/g` = *substitute*, ganti semua kemunculan "lama" jadi "baru"
+- Analoginya: tukar semua kemunculan sebuah kata di seluruh naskah sekaligus
+
+Hitung jumlah baris, kata, atau karakter:
+
+```bash
+wc -l app.log
+```
+
+- `-l` = baris, `-w` = kata, `-c` = karakter
+- Analoginya: hitung berapa banyak entri dalam sebuah buku catatan
+
+Lihat beberapa baris pertama/terakhir sebuah file:
+
+```bash
+head -n 5 app.log
+tail -n 5 app.log
+```
+
+- `head` = dari atas, `tail` = dari bawah; keduanya menerima `-n <jumlah>`
+- `tail -f app.log` mengikuti file yang terus bertambah secara live
+- Analoginya: baca halaman pertama atau halaman terakhir buku tanpa membaca semuanya
+
+Ganti satu karakter jadi karakter lain:
+
+```bash
+tr 'a-z' 'A-Z' < nama.txt
+```
+
+- `tr` mengganti karakter satu-satu (bukan kata); di sini mengubah huruf kecil jadi besar
+- Analoginya: ubah semua huruf jadi kapital, satu per satu
+
+**Kapan ini kepakai:**
+
+- Cari IP paling sering muncul di access log → `cut`, `sort`, `uniq -c`, `sort -rn`
+- Ganti massal string lama ke baru di config → `sed`
+- Pantau log server yang terus jalan → `tail -f`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "cut -d, -f1 data.csv", output: ["nama", "adam", "budi"] },
+    { cmd: "sort daftar.txt | uniq", output: ["apel", "jeruk", "mangga"] },
+    { cmd: "wc -l app.log", output: "1204 app.log" },
+    { cmd: "tail -n 3 app.log", output: [
+      "10:59:58 request selesai",
+      "10:59:59 request selesai",
+      "11:00:00 request selesai",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- `uniq` gak membuang duplikat yang tersebar — dia cuma melihat baris bersebelahan; kalau hasilnya
+  masih ada kembar, kemungkinan kamu lupa `sort` dulu sebelum `uniq`
+- `sed 's/.../.../g'` di terminal cuma mencetak hasil ke layar, TIDAK mengubah filenya — kalau mau
+  file beneran berubah, tambah `-i` (dan backup dulu, karena `-i` menimpa permanen)
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 20 (Pemrosesan Teks): `sort`,
+`uniq`, `cut`, `sed`, `wc`, `head`/`tail`, dan `tr`.
+
+Selanjutnya: **Jilid Naskah** — setelah bisa mengolah isi teks, kamu akan merapikan TAMPILANnya untuk
+dibaca/dicetak (`nl`/`fmt`/`pr`/`printf`).

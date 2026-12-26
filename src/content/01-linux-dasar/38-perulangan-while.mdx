@@ -1,0 +1,124 @@
+## Konteks Masalah
+
+Kamu butuh script yang mengecek status server tiap 60 detik terus-menerus, atau menunggu sampai
+sebuah layanan siap sebelum lanjut. Menyalin-tempel perintah yang sama 100 kali itu konyol, dan kamu
+gak tahu berapa kali persisnya harus diulang. Kamu butuh cara membuat script mengulang sebuah aksi
+otomatis — selama, atau sampai, sebuah kondisi terpenuhi.
+
+## Cerita
+
+Beberapa tugas gak cukup dilakukan sekali. Robotmu perlu **roda waktu** — mengulang sebuah
+aksi terus-menerus, selama (atau sampai) sebuah kondisi terpenuhi.
+
+## Konsep
+
+**`while`** mengulang selama kondisi masih BENAR. **`until`** kebalikannya — mengulang selama
+kondisi masih SALAH, berhenti begitu jadi benar. Keduanya butuh sesuatu di dalam loop yang
+akhirnya mengubah kondisi, kalau tidak, loop berjalan selamanya (*infinite loop*).
+
+## Mekanisme
+
+`while` mengecek kondisi SEBELUM tiap putaran: kalau masih benar, jalankan isi loop lalu cek lagi;
+begitu salah, berhenti. `until` kebalikannya — jalan selama kondisi masih salah. Kuncinya: harus ada
+sesuatu di dalam loop yang akhirnya mengubah kondisi (mis. menaikkan counter), kalau tidak loop-nya
+jalan selamanya. `break` memaksa keluar seketika, `continue` melompati sisa putaran ini ke pengecekan
+berikutnya.
+
+## Command
+
+Ulangi selama kondisi benar:
+
+```bash
+COUNT=1
+while [ $COUNT -le 5 ]; do
+  echo "Hitungan: $COUNT"
+  COUNT=$((COUNT + 1))
+done
+```
+
+- `-le` = *less or equal*; `$((...))` menambah nilai COUNT tiap putaran
+- Analoginya: roda berputar terus selama jarumnya belum sampai angka 5
+
+Ulangi sampai kondisi jadi benar (kebalikan while):
+
+```bash
+COUNT=1
+until [ $COUNT -gt 5 ]; do
+  echo "Hitungan: $COUNT"
+  COUNT=$((COUNT + 1))
+done
+```
+
+- `until` berhenti begitu `$COUNT -gt 5` jadi benar — hasil akhirnya sama dengan while di atas
+- Analoginya: roda berputar sampai jarum melewati batas, baru berhenti
+
+Loop tak terbatas dengan syarat keluar manual:
+
+```bash
+while true; do
+  echo "Server hidup..."
+  sleep 60
+done
+```
+
+- `while true` selalu benar — loop jalan terus sampai dihentikan (`Ctrl-C`) atau ada `break`
+- Analoginya: robot berjaga selamanya sampai diperintah berhenti
+
+Keluar dari loop lebih awal dengan `break`:
+
+```bash
+while true; do
+  read -p "Ketik 'stop' untuk berhenti: " JAWAB
+  [ "$JAWAB" = "stop" ] && break
+done
+```
+
+- `break` menghentikan loop seketika, tanpa menunggu kondisi loop jadi salah
+- Analoginya: tekan tombol darurat, roda langsung berhenti
+
+Lewati satu putaran, lanjut ke putaran berikutnya dengan `continue`:
+
+```bash
+COUNT=0
+while [ $COUNT -lt 5 ]; do
+  COUNT=$((COUNT + 1))
+  [ $((COUNT % 2)) -eq 0 ] && continue
+  echo "Ganjil: $COUNT"
+done
+```
+
+- `continue` melewati sisa kode dalam putaran ini, langsung ke pengecekan kondisi berikutnya
+- Analoginya: lewati satu putaran roda, langsung lanjut ke putaran setelahnya
+
+**Kapan ini kepakai:**
+
+- Script monitoring yang mengecek status server tiap interval waktu → `while true` + `sleep`
+- Menunggu sebuah kondisi terpenuhi sebelum lanjut (mis. tunggu service siap) → `until`
+- Proses baris demi baris sebuah file → `while read` (dari misi sebelumnya)
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "COUNT=1; while [ $COUNT -le 3 ]; do echo \"Hitungan: $COUNT\"; COUNT=$((COUNT+1)); done", output: [
+      "Hitungan: 1",
+      "Hitungan: 2",
+      "Hitungan: 3",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Lupa mengubah kondisi di dalam loop (mis. lupa menaikkan counter) — loop jalan SELAMANYA dan
+  membekukan script/server; pastikan ada baris yang akhirnya membuat kondisi berhenti
+- Pakai `while true` tanpa `sleep` di dalamnya — loop berputar sekencang mungkin dan bikin CPU 100%;
+  selipkan `sleep` biar gak membakar prosesor
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 29 (Pengendalian Alur: Perulangan
+dengan `while`/`until`): `while`, `until`, `break`, `continue`, dan pola loop tak terbatas.
+
+Selanjutnya: **Detektif Bug** — setelah script bisa mengulang, kamu akan belajar menemukan &
+memperbaiki kesalahan dalam script (debugging).

@@ -1,0 +1,109 @@
+## Konteks Masalah
+
+Cepat atau lambat workflow-mu gagal — dan log defaultnya sering terlalu ringkas untuk tahu langkah mana
+yang salah dan kenapa. Kamu bisa terjebak menebak-nebak, menambahkan `echo` acak lalu push berkali-kali
+hanya untuk melihat outputnya. Selain itu, kamu ingin tahu status build tanpa harus membuka tab Actions
+tiap saat. Kamu butuh alat pemantauan & debug yang tepat: log detail saat dibutuhkan, badge status, dan
+ringkasan yang enak dibaca. Itulah menara pengawas bab ini.
+
+## Cerita
+
+Pipeline yang jalan lancar itu enak. Tapi kalau gagal, kamu butuh **menara pengawas** yang bisa
+kasih tahu persis apa yang salah, kapan, dan di step mana — tanpa nebak-nebak.
+
+## Konsep
+
+- **Observabilitas** = kemampuan cepat menemukan info status terkini sebuah proses. GitHub
+  Actions kasih ini lewat tab **Actions**: daftar eksekusi, filter (Event/Status/Branch/Actor), dan
+  drill-down ke log tiap job.
+- **Lencana status (status badge)** = potongan Markdown yang otomatis menampilkan status
+  terbaru workflow — bisa ditempel di README, otomatis berubah warna kalau workflow gagal.
+- **Debug logging** diaktifkan lewat secret khusus: `ACTIONS_STEP_DEBUG` (detail tiap step) dan
+  `ACTIONS_RUNNER_DEBUG` (detail lingkungan runner) — masing-masing diset `true`.
+- Pesan debug custom di log pakai awalan `::debug::` — cuma tampil kalau debug logging aktif.
+- **`GITHUB_STEP_SUMMARY`** = variabel lingkungan khusus buat bikin ringkasan job custom yang
+  tampil rapi di halaman hasil run (mendukung Markdown).
+
+## Mekanisme
+
+GitHub menyimpan log tiap step dan menampilkannya di tab Actions, tapi secara default menahan detail
+verbose agar log ringkas. Debug logging dinyalakan lewat secret repo (`ACTIONS_STEP_DEBUG`/`ACTIONS_RUNNER_DEBUG`)
+karena ia mengubah level log runner untuk SEMUA run — makanya diset di pengaturan, bukan per-file.
+Pesan `::debug::` adalah "workflow command": runner membaca baris output berpola khusus itu dan hanya
+menampilkannya saat mode debug aktif. `GITHUB_STEP_SUMMARY` adalah path file sementara — apa pun yang
+kamu `>>`-kan ke sana dikumpulkan runner lalu dirender sebagai Markdown di halaman hasil run, terpisah dari log mentah.
+
+## Command
+
+Buat lencana status secara manual (Markdown), tanpa lewat dialog GUI:
+
+```markdown
+[![nama](https://github.com/<jalur-repo>/workflows/<nama-workflow>/badge.svg)](https://github.com/<jalur-repo>/actions)
+```
+
+- Bisa ditempel di README.md mana pun yang mendukung Markdown
+- Analoginya: lampu indikator kecil yang otomatis berubah warna sesuai status mesin
+
+Aktifkan debug logging lewat secret repo (bukan lewat YAML):
+
+```text
+ACTIONS_STEP_DEBUG = true
+```
+
+- Diset sebagai secret/variable repo (Settings → Secrets), bukan di file workflow
+- Setelah aktif, semua log step jadi jauh lebih detail
+- Analoginya: nyalakan kamera CCTV resolusi tinggi di tiap stasiun
+
+Tambahkan pesan debug custom di dalam step:
+
+```bash
+echo "::debug::Ini adalah pesan debug"
+```
+
+- Cuma tampil di log kalau `ACTIONS_STEP_DEBUG` aktif — kalau gak aktif, baris ini diam saja
+- Analoginya: catatan kecil yang cuma kebaca kalau "mode detail" nyala
+
+Tulis ringkasan job custom yang tampil rapi di halaman hasil run:
+
+```bash
+echo "Fase pembangunan 1 selesai :star:" >> $GITHUB_STEP_SUMMARY
+echo "| Pengujian | Hasil |" >> $GITHUB_STEP_SUMMARY
+echo "|---|---|" >> $GITHUB_STEP_SUMMARY
+echo "| Unit test | Lulus |" >> $GITHUB_STEP_SUMMARY
+```
+
+- `$GITHUB_STEP_SUMMARY` mendukung sintaks Markdown, termasuk tabel
+- Analoginya: laporan ringkas yang ditempel di papan pengumuman, bukan cuma log mentah
+
+**Kapan ini kepakai:**
+
+- Mau pantau status build tanpa buka GitHub tiap kali → pasang status badge di README
+- Workflow gagal tapi log biasa gak cukup detail → aktifkan `ACTIONS_STEP_DEBUG`
+- Mau laporan hasil test yang enak dibaca, bukan log mentah panjang → tulis ke
+  `$GITHUB_STEP_SUMMARY`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "echo \"::debug::Memulai proses build\"", output: "" },
+    { cmd: "echo \"Build selesai :white_check_mark:\" >> $GITHUB_STEP_SUMMARY", output: "" },
+    { cmd: "gh run view --log | grep debug", output: "##[debug]Memulai proses build" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Menambah `echo` acak lalu push berulang untuk debug — lambat & mengotori riwayat; nyalakan
+  `ACTIONS_STEP_DEBUG` untuk log detail, atau `::debug::` untuk pesan yang hanya muncul di mode debug
+- Lupa mematikan debug logging setelah selesai — log jadi sangat verbose terus-menerus (dan bisa
+  membocorkan detail lingkungan); hapus secret debug begitu masalah teratasi
+
+## Referensi
+
+Sumber: **Learning GitHub Actions** (Brent Laster) — Bab 10 (Pemantauan, Pencatatan, dan
+Debugging): observabilitas via tab Actions & filter, status badge, `ACTIONS_STEP_DEBUG`/
+`ACTIONS_RUNNER_DEBUG`, pesan `::debug::`, dan `GITHUB_STEP_SUMMARY`.
+
+Selanjutnya: **Bengkel Mesin Custom** — kamu akan membuat action-mu sendiri, bukan cuma memakai
+yang sudah ada.

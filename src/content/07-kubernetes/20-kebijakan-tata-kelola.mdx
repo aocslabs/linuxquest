@@ -1,0 +1,102 @@
+## Konteks Masalah
+
+Di kluster besar dengan banyak tim, aturan mudah dilanggar tanpa sengaja: seseorang men-deploy image
+dari registry tak tepercaya, lupa memasang resource limit sehingga satu Pod melahap seluruh node, atau
+tak memberi label wajib. Memeriksa ribuan sumber daya secara manual mustahil, dan RBAC tak membantu di
+sini — RBAC mengatur SIAPA boleh bertindak, bukan NILAI apa yang boleh dipakai. Kamu butuh aturan yang
+ditegakkan otomatis di setiap deploy, menolak yang melanggar. Itulah kebijakan & tata kelola.
+
+## Cerita
+
+Kluster produksi bisa punya RIBUAN sumber daya. Gimana mastiin SEMUANYA patuh aturan
+armada — dari registry image resmi sampai label wajib? Kamu butuh **hukum laut**: kebijakan
+(policy) yang ditegakkan otomatis, bukan diperiksa manual satu-satu.
+
+## Konsep
+
+- **Kebijakan (policy)** = batasan & syarat gimana sumber daya Kubernetes BOLEH dikonfigurasi.
+  **Tata kelola (governance)** = kemampuan VERIFIKASI & TEGAKKAN kebijakan itu di SEMUA
+  sumber daya yang di-deploy.
+- **RBAC gak cukup buat ini** — RBAC ngatur SIAPA boleh ngapain, tapi TIDAK cukup terperinci
+  buat batasi NILAI FIELD tertentu (mis. "semua image WAJIB dari registry X").
+- Contoh kebijakan umum: semua kontainer dari registry tertentu, semua Pod WAJIB label
+  departemen, semua Pod WAJIB resource limit, hostname Ingress harus unik.
+- **Admission controller** = titik penegakan — MUTATING (boleh ubah resource) vs VALIDATING
+  (cuma admit/tolak, gak bisa ubah). **Webhook admission** = versi yang bisa dikonfigurasi
+  DINAMIS lewat `MutatingWebhookConfiguration`/`ValidatingWebhookConfiguration`.
+- **Gatekeeper** = pengontrol kebijakan open-source berbasis **Open Policy Agent (OPA)**, pakai
+  bahasa `Rego` di baliknya, tapi diakses lewat CRD Kubernetes biasa. Evaluasi kebijakan terjadi
+  di SISI SERVER — instal ke kluster EXISTING tanpa ubah tool/pipeline CI/CD.
+
+## Mekanisme
+
+Penegakan kebijakan menumpang pada **admission webhook**: saat sebuah objek dikirim ke API server,
+server memanggil webhook validasi/mutasi SEBELUM menyimpannya ke etcd. Gatekeeper mendaftarkan dirinya
+sebagai webhook itu, lalu mengevaluasi tiap objek terhadap kebijakan yang kamu tulis (di baliknya OPA
++ bahasa Rego, tapi kamu menuliskannya sebagai CRD Kubernetes biasa). Kalau objek melanggar, webhook
+menolaknya dan deploy gagal — persis di titik masuk. Karena semua ini terjadi di sisi server, kebijakan
+berlaku untuk SEMUA jalur (kubectl, CI/CD, tool apa pun) tanpa kamu perlu mengubah pipeline developer.
+
+## Command
+
+Install Gatekeeper pakai Helm (butuh izin cluster-admin):
+
+```bash
+helm repo add gatekeeper https://open-policy-agent.github.io/gatekeeper/charts
+helm install gatekeeper/gatekeeper --name-template=gatekeeper \
+  --namespace gatekeeper-system --create-namespace
+```
+
+- SELALU tinjau YAML instalasi dulu sebelum install — pahami resource apa aja yang dia buat
+- Analoginya: pasang dewan hukum resmi di markas, tapi baca dulu aturan mainnya
+
+Cek Gatekeeper udah aktif & berjalan:
+
+```bash
+kubectl get pods -n gatekeeper-system
+```
+
+- Analoginya: pastikan semua anggota dewan hukum udah di posisi
+
+Cek konfigurasi webhook validasi yang terpasang:
+
+```bash
+kubectl get validatingwebhookconfiguration -o yaml
+```
+
+- Nunjukin endpoint mana yang dipanggil server API buat validasi tiap request
+- Analoginya: baca prosedur resmi — ke mana laporan pelanggaran hukum dikirim
+
+**Kapan ini kepakai:**
+
+- Butuh mastiin SEMUA image kontainer dari registry TERPERCAYA → policy custom lewat
+  Gatekeeper
+- RBAC aja gak cukup buat batasi VALUE field tertentu (mis. wajib resource limit) → tambahkan
+  Gatekeeper/OPA
+- Mau audit kluster existing TANPA ubah workflow developer → Gatekeeper jalan di sisi server,
+  transparan buat pipeline CI/CD
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "helm install gatekeeper/gatekeeper --name-template=gatekeeper --namespace gatekeeper-system --create-namespace", output: "NAME: gatekeeper\nSTATUS: deployed" },
+    { cmd: "kubectl get pods -n gatekeeper-system", output: "NAME                          READY   STATUS    RESTARTS\ngatekeeper-audit-54c9759898   1/1     Running   0" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Mengira RBAC sudah cukup untuk menegakkan aturan konfigurasi (mis. "wajib resource limit") — RBAC
+  tak bisa membatasi NILAI field; untuk itu butuh policy engine seperti Gatekeeper/OPA
+- Memasang kebijakan penolak (deny) langsung di mode enforce tanpa uji coba — bisa memblokir deploy
+  sah dan melumpuhkan tim; jalankan dulu dalam mode audit/dry-run untuk melihat dampaknya sebelum menegakkan
+
+## Referensi
+
+Sumber: **Kubernetes: Up & Running** (Burns, Beda, Hightower, Evenson) — Bab 20 (Kebijakan dan
+Tata Kelola untuk Kluster Kubernetes): perbedaan kebijakan vs RBAC, mutating/validating
+admission webhook, Gatekeeper + Open Policy Agent, instalasi via Helm.
+
+Selanjutnya: **Armada Lintas Samudra** — kamu akan mengelola aplikasi yang tersebar di banyak
+kluster (multikluster).

@@ -1,0 +1,128 @@
+## Konteks Masalah
+
+Kamu baru dapat server baru dan disk-nya "katanya" cepat — tapi begitu dipakai produksi, aplikasi
+malah lambat dan pelanggan komplain. Ternyata disknya lemah di IOPS, bukan throughput, dan kamu gak
+pernah mengukurnya dulu. Atau kamu perlu buka dashboard admin yang cuma bisa diakses dari dalam server,
+tanpa mengeksposnya ke internet. Menebak-nebak kapasitas & jalur akses server itu resep bencana; ada
+utilitas Linux siap pakai untuk mengukur dan menembusnya dengan pasti.
+
+## Cerita
+
+Sebelum jauh masuk ke pengemasan, monitoring, dan cloud, bengkelmu butuh **kotak perkakas
+Linux** yang solid — alat-alat baris perintah untuk ngukur kecepatan disk, intip perangkat blok,
+tembus jaringan lewat SSH, dan uji beban server. Ini keahlian yang bikin sysadmin veteran betah
+seumur hidup di depan terminal.
+
+## Konsep
+
+- **Utilitas disk** dipakai untuk mengukur performa (throughput vs IOPS) dan melihat info
+  perangkat/partisi.
+- **`dd`** mengukur throughput (byte/detik); **`iostat`** mengukur IOPS (transaksi/detik) —
+  dua metrik yang beda, jangan disamakan.
+- **SSH tunneling** membuka "jalan pintas" ke layanan yang cuma bisa diakses lewat SSH, tanpa
+  mengeksposnya ke publik.
+- **Apache Benchmark (`ab`)** menguji seberapa banyak beban HTTP yang sanggup ditangani
+  server sebelum naik ke produksi.
+
+## Mekanisme
+
+`dd` menyalin blok data mentah dari sumber (`if=`) ke tujuan (`of=`) dan mencatat berapa cepat, jadi
+ia mengukur **throughput** — volume per detik. `iostat` beda: ia membaca statistik I/O dari kernel dan
+melaporkan berapa banyak transaksi disk terjadi per detik (**IOPS**) — dua hal yang bisa sangat berbeda
+di disk yang sama. SSH tunneling (`-L`) membuka soket di port lokalmu, lalu mengenkripsi & meneruskan
+tiap byte lewat koneksi SSH ke tujuan di sisi server — jadi layanan yang cuma "mendengar" di dalam
+server terasa seolah berjalan di komputermu, tanpa membukanya ke publik.
+
+## Command
+
+Ukur throughput disk dengan `dd` (HATI-HATI, bisa merusak data — pakai perangkat yang aman
+dihapus):
+
+```bash
+dd if=/dev/zero of=/dev/sdc count=10 bs=100M
+```
+
+- Menulis 10 rekaman berukuran 100MB, lalu melaporkan kecepatan tulis (byte/detik)
+- Analoginya: tuang air sebanyak mungkin ke ember, lihat berapa cepat embernya penuh
+
+Ukur IOPS (transaksi per detik) sambil `dd` berjalan:
+
+```bash
+iostat -d /dev/sdc 1
+```
+
+- `-d` = hanya info perangkat; `1` = ulangi tiap 1 detik
+- Kolom `tps` = transaksi per detik, setara IOPS
+- Analoginya: hitung berapa kali ember diisi-kosongkan per detik, bukan cuma total volumenya
+
+Lihat info perangkat blok tanpa perlu izin superuser:
+
+```bash
+lsblk /dev/sda
+```
+
+- Menampilkan nama, ukuran, tipe, dan titik pemasangan (mount point) perangkat
+- Analoginya: lihat label rak penyimpanan tanpa perlu kunci gudang
+
+Buka "jalan pintas" ke layanan yang cuma bisa diakses lewat SSH:
+
+```bash
+ssh -L 9998:localhost:15672 -p 2223 user@server.internal -N
+```
+
+- `-L 9998:localhost:15672` = teruskan port lokal 9998 ke port 15672 di server jarak jauh
+- `-p 2223` = port SSH khusus di server tujuan
+- `-N` = jangan buka shell interaktif, cuma lakukan penerusan port
+- Setelah jalan, akses `http://localhost:9998/` seperti layanan itu jalan di komputermu sendiri
+- Analoginya: gali terowongan rahasia ke ruangan yang pintunya cuma bisa dibuka dari dalam
+
+Uji beban HTTP server dengan Apache Benchmark:
+
+```bash
+ab -c 100 -n 10000 http://localhost/
+```
+
+- `-c 100` = 100 permintaan bersamaan (concurrency)
+- `-n 10000` = total 10.000 permintaan
+- Hasilnya menunjukkan permintaan per detik yang sanggup ditangani server
+- Analoginya: kirim ratusan pelanggan sekaligus ke toko, lihat apakah kasirnya kewalahan
+
+**Kapan ini kepakai:**
+
+- Curiga disk baru lambat sebelum dipakai produksi → `dd` + `iostat` untuk cek throughput & IOPS
+- Perlu akses dashboard admin yang cuma buka di server lewat SSH → `ssh -L`
+- Sebelum promosikan server ke produksi, mau tahu batas bebannya → `ab -c -n`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "lsblk /dev/sda", output: [
+      "NAME   MAJ:MIN RM SIZE RO TYPE MOUNTPOINT",
+      "sda      8:0    0  40G  0 disk",
+      "└─sda1   8:1    0  40G  0 part /",
+    ] },
+    { cmd: "ab -c 100 -n 10000 http://localhost/", output: [
+      "Completed 10000 requests",
+      "Requests per second:    16015.37 [#/sec] (mean)",
+      "Failed requests:        0",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Salah menulis target `of=` pada `dd` ke perangkat yang salah (mis. disk sistem `/dev/sda`) —
+  `dd` menimpa data mentah tanpa konfirmasi dan bisa menghapus seluruh disk; periksa `lsblk` dulu
+  dan pastikan targetnya perangkat yang aman
+- Menyamakan throughput dengan IOPS — disk dengan throughput besar bisa jelek IOPS-nya (dan
+  sebaliknya); untuk beban database yang banyak transaksi kecil, IOPS yang menentukan, bukan `dd`
+
+## Referensi
+
+Sumber: **Python for DevOps** (Noah Gift dkk) — Bab 4 (Utilitas Linux yang Berguna): utilitas
+disk (`dd`, `iostat`, `lsblk`), utilitas jaringan (SSH tunneling dengan `ssh -L`), dan pengujian
+kinerja HTTP dengan Apache Benchmark (`ab`).
+
+Selanjutnya: **Gudang Suku Cadang** — setelah menguasai perkakas Linux, kamu akan belajar mengemas
+& mengelola paket Python sendiri supaya bisa dibagikan dan dipasang ulang.

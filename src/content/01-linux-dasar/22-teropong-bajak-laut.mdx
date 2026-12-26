@@ -1,0 +1,87 @@
+## Konteks Masalah
+
+Kamu mau cek apakah sebuah API/endpoint hidup, atau ingin lihat respons mentah dari sebuah URL —
+tapi buka browser buat itu ribet, apalagi di server tanpa GUI. `wget` menyimpan hasilnya jadi file,
+padahal kamu cuma mau lihat isinya langsung di layar atau mengalirkannya ke perintah lain. Kamu butuh
+"teropong" yang mengintip isi URL dan mencetaknya langsung ke terminal.
+
+## Cerita
+
+Sebelum ambil keputusan, bajak laut yang baik selalu intip dulu dari kejauhan pakai teropong —
+lihat isi sebuah pulau tanpa perlu berlabuh penuh di sana. Di Linux, teropong itu namanya
+**`curl`**: alat buat "mengintip" (mengambil) isi sebuah URL langsung dari terminal.
+
+## Konsep
+
+- **`curl`** = program transfer URL, mendukung banyak protokol jaringan (HTTP, HTTPS, FTP, dll).
+- Penggunaan paling dasar: kasih satu URL, `curl` mengunduh halaman pertamanya dan mencetaknya ke
+  output standar (bukan menyimpan ke file seperti `wget`).
+- Bisa dikombinasikan dengan banyak opsi untuk kontrol lebih detail atas request-nya.
+
+## Mekanisme
+
+`curl` membuka koneksi ke URL, mengirim permintaan (default: HTTP GET), lalu menuliskan respons
+server langsung ke output standar (layar) — bukan ke file seperti `wget`. Karena hasilnya "tumpah"
+ke stdout, dia bisa langsung disambung ke pipa (`|`) buat diproses perintah lain. Itulah kenapa
+`curl` jadi alat andalan buat kerja API dan skrip, sementara `wget` lebih pas buat sekadar
+mengunduh file.
+
+## Command
+
+Ambil isi sebuah URL, cetak langsung ke layar:
+
+```bash
+curl https://linuxcommand.org
+```
+
+- Tanpa opsi tambahan, `curl` cetak seluruh isi halaman/respons ke terminal
+- Bisa kasih beberapa URL sekaligus dalam satu perintah
+- Analoginya: intip isi pulau lewat teropong, langsung dibaca di geladak
+
+Kirim output ke file, bukan ke layar:
+
+```bash
+curl -o hasil.html https://linuxcommand.org
+```
+
+- `-o, --output <file>` = simpan hasil unduhan ke nama file yang kamu tentukan
+- `-O, --remote-name` (huruf O besar) = sama, tapi nama file lokal ikut nama file di server
+- Analoginya: gambar hasil intipan disimpan ke buku catatan, bukan cuma dibaca sekilas
+
+Diam-diam saja, tanpa progress bar berisik:
+
+```bash
+curl -s https://linuxcommand.org
+```
+
+- `-s, --silent` = matikan indikator kemajuan dan pesan error, cocok dipakai di dalam script
+- Analoginya: intip diam-diam, gak perlu lapor macam-macam ke kru
+
+**Kapan ini kepakai:**
+
+- Cek API/endpoint hidup atau tidak langsung dari terminal, tanpa buka browser
+- Script deploy/CI ambil file konfigurasi atau memicu webhook lewat satu baris `curl`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "curl -s -o hasil.html https://linuxcommand.org", output: "" },
+    { cmd: "ls hasil.html", output: "hasil.html" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- `curl` sebuah URL yang isinya panjang (mis. halaman HTML besar) — seluruhnya tumpah membanjiri
+  terminal; salurkan ke `less` atau simpan pakai `-o` kalau mau dibaca dengan tenang
+- Tertukar `-o` (huruf kecil, kamu tentukan nama file) dan `-O` (huruf besar, ikut nama file di
+  server) — salah huruf bikin file tersimpan dengan nama yang tak kamu duga
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 16 (Jaringan): `curl` sebagai program
+transfer URL, opsi `-o`/`-O`/`-s`.
+
+Selanjutnya: **Benteng Pertahanan** — setelah bisa mengintip layanan jaringan, kamu akan belajar
+memasang firewall buat mengatur port mana yang boleh dibuka (`ufw`).

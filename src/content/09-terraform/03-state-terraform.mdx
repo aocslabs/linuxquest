@@ -1,0 +1,132 @@
+## Cerita
+
+Bagaimana Terraform tahu apa yang sudah ia bangun, biar `apply` berikutnya cuma mengubah yang perlu?
+Jawabannya: sebuah **buku besar (ledger)** bernama **state**. Di sanalah tercatat seluruh dunia yang
+kamu kelola.
+
+Buku besar ini sakral. Kalau hilang atau ditimpa dua orang sekaligus, kekacauan. Maka tim menyimpannya
+di tempat terkunci bersama (**remote backend**), dan memakai **workspace** untuk memisahkan dunia
+dev, staging, dan produksi tanpa saling menabrak.
+
+## Konteks Masalah
+
+Terraform harus tahu apa yang SUDAH ia bangun agar `apply` berikutnya cuma mengubah yang perlu — ia
+menyimpannya di file state. Tapi di kerja tim, file state lokal jadi bom waktu: kalau dua orang `apply`
+bersamaan, state saling menimpa dan Terraform bisa membuat duplikat atau menghapus resource yang salah;
+kalau file itu hilang, Terraform "lupa" segalanya. Ditambah, tanpa pemisahan, eksperimen di dev bisa
+tak sengaja mengubah produksi. Bab ini soal menjaga "buku besar" itu tetap aman dan terpisah per lingkungan.
+
+## Konsep
+
+- **State** = catatan (file `terraform.tfstate`) tentang infrastruktur yang dikelola Terraform.
+- **Remote backend** = menyimpan state di tempat bersama (mis. S3) agar aman & bisa dipakai tim.
+- **State locking** = mencegah dua orang mengubah state bersamaan.
+- **Workspace** = beberapa state terpisah dari satu blueprint (dev/staging/prod).
+
+## Mekanisme
+
+State adalah peta yang memetakan tiap `resource` di kode-mu ke objek nyata di cloud (lewat ID-nya) —
+itulah yang membuat `plan` bisa menghitung selisih tanpa memindai ulang seluruh cloud. Karena itu state
+sangat berharga sekaligus berbahaya kalau rusak. **Remote backend** (mis. S3) memindahkannya ke tempat
+bersama yang bisa diakses tim, dan **state locking** memasang "gembok" saat seseorang `apply` sehingga
+yang lain harus menunggu — mencegah dua tulisan bertabrakan. **Workspace** menyimpan beberapa state
+terpisah dari satu blueprint, jadi dev/staging/prod punya "buku besar" masing-masing dan tak saling menabrak.
+
+## Command
+
+Lihat isi state (resource yang dikelola):
+
+```bash
+terraform state list
+```
+
+- Menampilkan daftar resource yang tercatat di state
+- Analoginya: buka daftar isi buku besar
+
+Lihat detail satu resource di state:
+
+```bash
+terraform show
+```
+
+- Menampilkan atribut lengkap infrastruktur saat ini
+- Analoginya: baca catatan detail satu bangunan
+
+Buat & pindah ke workspace baru (mis. staging):
+
+```bash
+terraform workspace new staging
+```
+
+- Membuat state terpisah bernama `staging`
+- `terraform workspace select prod` untuk pindah antar-dunia
+- Analoginya: buka buku besar terpisah untuk tiap dunia
+
+Lihat daftar workspace:
+
+```bash
+terraform workspace list
+```
+
+- Menampilkan semua workspace; yang aktif ditandai `*`
+- Analoginya: rak berisi buku besar tiap dunia
+
+Pindah ke workspace yang sudah ada:
+
+```bash
+terraform workspace select prod
+```
+
+- Mengaktifkan state workspace `prod`
+- Selalu cek workspace aktif sebelum `plan` atau `apply`
+- Analoginya: pastikan kamu membuka buku besar dunia produksi, bukan staging
+
+Lihat detail satu resource dari state:
+
+```bash
+terraform state show aws_instance.web
+```
+
+- Menampilkan atribut resource tertentu yang tercatat di state
+- Berguna untuk audit cepat tanpa membuka seluruh state mentah
+- Analoginya: buka halaman detail satu bangunan di buku besar
+
+**Kapan ini kepakai:**
+
+- Kerja tim → simpan state di remote backend + locking (jangan file lokal)
+- Pisahkan lingkungan dev/staging/prod dengan workspace
+- Audit apa yang dikelola → `state list`/`show`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "terraform state list", output: [
+      "aws_instance.web",
+      "aws_s3_bucket.data",
+    ] },
+    { cmd: "terraform workspace new staging", output: [
+      "Created and switched to workspace \"staging\"!",
+    ] },
+    { cmd: "terraform workspace list", output: [
+      "  default",
+      "* staging",
+      "  prod",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Menyimpan state di file lokal (atau meng-commit-nya ke Git) untuk kerja tim — rawan tabrakan &
+  bocornya rahasia yang tersimpan di state; pakai remote backend dengan locking
+- Lupa mengecek workspace aktif sebelum `apply` — kamu bisa tak sengaja mengubah PRODUKSI saat mengira
+  di staging; selalu `terraform workspace list`/cek dulu sebelum apply
+
+## Referensi
+
+Sumber: **Terraform: Up and Running** (Yevgeniy Brikman) — Chapter 3 (How to Manage Terraform
+State): file state, remote backend, state locking, dan workspaces untuk memisahkan lingkungan.
+
+Selanjutnya: **Cetakan Kota** — kamu akan mengemas infrastruktur jadi modul yang bisa dipakai ulang
+di banyak lingkungan.

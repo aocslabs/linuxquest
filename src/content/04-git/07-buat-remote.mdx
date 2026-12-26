@@ -1,0 +1,116 @@
+## Konteks Masalah
+
+Kredensialmu sudah siap, tapi Git lokalmu belum tahu KE MANA harus mengirim commit — dia belum
+terhubung ke repo mana pun di cloud. Selama belum terhubung, semua kerjamu terkurung di satu komputer:
+gak ada backup, gak bisa dibagi ke tim. Kamu butuh memberi tahu Git alamat repo remote-mu, lalu
+mendorong (push) riwayat lokalmu ke sana untuk pertama kali.
+
+## Cerita
+
+Buku sejarahmu masih tersimpan di meja sendiri. Bahaya — kalau mejamu kebakar, hilang semua.
+Sekarang setelah kredensialmu siap, saatnya titipkan salinannya ke **perpustakaan pusat** di awan.
+
+## Konsep
+
+- **Remote** = salinan repo yang tersimpan di server lain (layanan hosting), diberi **nama
+  singkat** supaya gak perlu ketik URL panjang tiap kali.
+- Nama singkat yang paling umum dipakai adalah `origin`, tapi kamu bebas kasih nama lain.
+- Sekali remote terhubung, kamu bisa **push** (dorong) commit lokalmu ke sana.
+
+## Mekanisme
+
+`git remote add origin <URL>` cuma menyimpan sebuah "alamat bernama" di config repo-mu — `origin`
+jadi julukan pendek untuk URL panjang remote, biar kamu gak ketik URL tiap kali. Belum ada data yang
+dikirim di langkah ini. Baru saat `git push origin main`, Git mengirim commit-commit dari branch `main`
+lokalmu ke remote itu — mengunggah snapshot yang belum ada di sana. Setelah push, remote punya salinan
+riwayatmu, dan `git branch --all` menampilkan branch lokal plus yang sudah dikenal di remote.
+
+## Command
+
+Hubungkan repo lokalmu ke sebuah remote:
+
+```bash
+git remote add origin https://github.com/user/proyek-rainbow.git
+```
+
+- `origin` = nama singkat yang kamu pilih untuk alamat remote ini
+- Setelah ini, kamu bisa sebut `origin` daripada ketik URL lengkap tiap kali
+- Analoginya: catat alamat perpustakaan pusat tempat menitip naskah
+
+Lihat daftar remote yang sudah terhubung (nama singkatnya saja):
+
+```bash
+git remote
+```
+
+- Nampilin nama-nama remote yang sudah kamu daftarkan
+- Analoginya: lihat daftar nama perpustakaan yang sudah kamu kenal
+
+Lihat remote lengkap dengan URL-nya:
+
+```bash
+git remote -v
+```
+
+- `-v` menampilkan nama remote beserta URL fetch/push-nya
+- Berguna buat memastikan `origin` menunjuk ke repo yang benar
+- Analoginya: cek kartu alamat lengkap perpustakaan pusat sebelum mengirim naskah
+
+Dorong commit-mu ke remote untuk pertama kali:
+
+```bash
+git push origin main
+```
+
+- Mengirim commit di branch `main` lokal ke remote bernama `origin`
+- Analoginya: kirim foto naskah barumu ke arsip pusat
+
+Lihat semua branch — lokal DAN yang sudah dikenal dari remote:
+
+```bash
+git branch --all
+```
+
+- `--all` menampilkan branch lokal plus branch yang ada di remote
+- Cocok dipakai setelah push pertama untuk memastikan branch-nya sudah muncul di remote
+- Analoginya: lihat rak buku lokal dan daftar rak dari perpustakaan pusat sekaligus
+
+**Kapan ini kepakai:**
+
+- Proyek baru yang mau dihubungkan ke GitHub pertama kali → `git remote add origin <URL>`
+- Ragu remote-nya nyambung ke repo yang benar → `git remote -v` untuk cek ulang
+- Push pertama kali ke repo yang baru dibuat → `git push origin main`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "git remote add origin https://github.com/user/proyek-rainbow.git", output: "" },
+    { cmd: "git remote -v", output: [
+      "origin  https://github.com/user/proyek-rainbow.git (fetch)",
+      "origin  https://github.com/user/proyek-rainbow.git (push)",
+    ] },
+    { cmd: "git push origin main", output: [
+      "Enumerating objects: 5, done.",
+      "Writing objects: 100% (3/3), 320 bytes, done.",
+      "To https://github.com/user/proyek-rainbow.git",
+      "   a1b2c3d..e4f5g6h  main -> main",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Salah menyalin URL remote (typo/repo yang salah) lalu push gagal misterius — cek dengan `git remote -v`
+  bahwa `origin` benar-benar menunjuk ke repo yang kamu maksud
+- Push ke repo remote yang SUDAH punya isi (mis. sudah ada README) tanpa menariknya dulu — push
+  ditolak karena riwayatnya berbeda; tarik/gabungkan dulu (dibahas di misi klon & ambil)
+
+## Referensi
+
+Sumber: **Learning Git** (Anna Skoulikari) — Bab 7 (Membuat dan Mengunggah ke Repositori Jarak
+Jauh): `git remote add <nama_singkat> <URL>`, `git remote`, `git remote -v`, `git push
+<nama_singkat> <nama_cabang>`, `git branch --all`.
+
+Selanjutnya: **Salin dan Tarik** — setelah bisa push, kamu akan menyalin repo orang lain (clone) dan
+menarik pembaruan (fetch).

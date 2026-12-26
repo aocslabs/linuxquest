@@ -1,0 +1,90 @@
+## Konteks Masalah
+
+Kamu `git pull` atau `git merge`, dan tiba-tiba Git berhenti dengan pesan `CONFLICT`. Ini terjadi
+karena kamu dan rekan mengubah baris yang PERSIS sama — Git gak berani menebak versi mana yang benar,
+takut menghapus kerja seseorang. Banyak pemula panik di titik ini, mengira mereka merusak sesuatu.
+Padahal ini normal di kerja tim; kamu cuma perlu tahu cara menyelesaikannya (atau membatalkannya dengan tenang).
+
+## Cerita
+
+Kadang dua orang di tim mengubah baris yang PERSIS sama, lalu sama-sama coba menggabungkan. Git
+gak bisa nebak versi mana yang benar — dia berhenti dan minta KAMU yang memutuskan. Momen ini
+namanya **merge conflict**, dan bukan berarti kamu salah — ini bagian normal kerja tim.
+
+## Konsep
+
+- **Merge conflict** terjadi saat dua branch mengubah baris yang sama dan Git gak bisa
+  menggabungkannya otomatis.
+- Git menandai bagian yang bentrok langsung di dalam file pakai penanda `<<<<<<<`, `=======`,
+  `>>>>>>>`.
+- Menyelesaikan conflict = edit file manual (hapus penanda, sisakan versi yang benar), lalu `add`
+  + `commit` seperti biasa.
+- Kalau situasinya terlalu berantakan, kamu selalu bisa **membatalkan** proses merge dan mulai
+  ulang dengan kepala dingin.
+
+## Mekanisme
+
+Saat merge menemukan baris yang bentrok, Git menyisipkan penanda langsung ke dalam file: `<<<<<<<`
+menandai awal versimu, `=======` pemisah, `>>>>>>>` versi dari branch lain. Git membiarkan KAMU
+memilih — edit file, hapus penanda, sisakan versi final yang benar (bisa salah satu, atau gabungan
+keduanya). Setelah itu, menyelesaikannya cuma alur biasa: `git add` file itu (menandai "sudah beres"),
+lalu `git commit`. Kalau kacau, `git merge --abort` mengembalikan semuanya seperti sebelum merge dimulai.
+
+## Command
+
+Batalkan proses merge yang sedang konflik, kembali ke kondisi sebelum merge dimulai:
+
+```bash
+git merge --abort
+```
+
+- Mengembalikan repo persis seperti sebelum `git merge` dijalankan — semua penanda conflict hilang
+- Pakai ini kalau kamu belum yakin cara menyelesaikannya, atau salah paham & mau mulai ulang
+- Analoginya: batal menyatukan dua naskah, kembalikan ke salinan sebelum diedit
+
+Setelah menyelesaikan conflict secara manual (edit file, hapus penanda, sisakan versi yang benar),
+lanjutkan dengan alur commit yang sudah kamu tahu:
+
+```bash
+git add file-bentrok.js
+git commit
+```
+
+- Ini bukan perintah baru — cuma alur `add` + `commit` biasa, tapi khusus dipakai untuk
+  menyelesaikan conflict
+- Analoginya: gabungkan dua versi kalimat jadi satu yang benar, lalu simpan resmi
+
+**Kapan ini kepakai:**
+
+- `git merge`/`git pull` berhenti dengan pesan `CONFLICT` → buka file, cari penanda `<<<<<<<`
+- Conflict terlalu rumit / kamu salah langkah → `git merge --abort`, tenangkan diri, coba lagi
+- Sudah edit manual & yakin versinya benar → `git add` file itu, lalu `git commit`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "git merge fitur-login", output: [
+      "Auto-merging login.js",
+      "CONFLICT (content): Merge conflict in login.js",
+      "Automatic merge failed; fix conflicts and then commit the result.",
+    ] },
+    { cmd: "git merge --abort", output: "" },
+    { cmd: "git status", output: "On branch main\nnothing to commit, working tree clean" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Lupa menghapus penanda `<<<<<<<`/`=======`/`>>>>>>>` saat menyelesaikan konflik — penanda itu ikut
+  ke-commit dan merusak kodemu; pastikan file bersih dari semua penanda sebelum `git add`
+- Panik lalu menghapus seluruh isi file — kamu bisa kehilangan salah satu versi; kalau ragu,
+  `git merge --abort` dulu, tarik napas, baru coba lagi dengan tenang
+
+## Referensi
+
+Sumber: **Learning Git** (Anna Skoulikari) — Bab 10 (Menyelesaikan Konflik Merge): penanda
+conflict di file (`<<<<<<<`/`=======`/`>>>>>>>`), alur penyelesaian manual dengan `add`+`commit`,
+dan `git merge --abort`.
+
+Selanjutnya: **Susun Ulang Bab** — selain merge, ada cara lain menata riwayat: rebase.

@@ -1,0 +1,113 @@
+## Konteks Masalah
+
+Script deploy-mu gagal di server produksi, tapi pesan errornya samar dan kamu gak tahu baris mana
+biang keroknya. Lebih buruk: bash secara default TETAP LANJUT walau satu perintah gagal, jadi script
+bisa terus jalan di atas kondisi rusak dan bikin kekacauan lebih besar. Menebak-nebak dengan
+menambah `echo` di sana-sini itu lambat. Kamu butuh cara melihat persis apa yang terjadi langkah demi
+langkah, dan menghentikan script begitu ada yang gagal.
+
+## Cerita
+
+Robotmu kadang berbuat aneh — berhenti di tengah jalan, atau melakukan hal yang gak kamu
+duga. Saatnya jadi **detektif bug**: kamu butuh cara melihat apa yang sebenarnya terjadi di
+dalam script, langkah demi langkah.
+
+## Konsep
+
+Debugging script bash gak butuh alat canggih — bash sendiri punya mode bawaan buat
+menampilkan tiap perintah yang dijalankan. Kombinasikan dengan **kode keluar** (*exit code*)
+tiap perintah buat tahu persis di mana sebuah proses gagal.
+
+## Mekanisme
+
+Bash punya mode debug bawaan: `-x` membuat bash mencetak tiap perintah (beserta nilai variabel yang
+sudah diekspansi) SEBELUM menjalankannya — jadi kamu lihat persis apa yang dieksekusi, bukan apa yang
+kamu kira. Tiap perintah juga meninggalkan "kode keluar" di variabel `$?` (0 = sukses). `set -e`
+menyuruh bash langsung berhenti begitu ada perintah yang mengembalikan kode gagal — mencegah script
+menumpuk kerusakan di atas langkah yang sudah error.
+
+## Command
+
+Jalankan script dengan mode debug (tampilkan tiap baris yang dieksekusi):
+
+```bash
+bash -x deploy.sh
+```
+
+- `-x` menampilkan setiap perintah beserta nilai variabelnya sebelum dijalankan
+- Analoginya: nyalakan mode X-ray, lihat tiap gerakan robot secara transparan
+
+Aktifkan mode debug HANYA untuk sebagian script:
+
+```bash
+set -x
+# ... kode yang mau di-debug ...
+set +x
+```
+
+- `set -x` menyalakan mode debug, `set +x` mematikannya lagi
+- Analoginya: nyalakan kamera pengintai cuma di ruangan yang dicurigai
+
+Hentikan script segera saat ada perintah yang gagal:
+
+```bash
+set -e
+```
+
+- Tanpa ini, script bash tetap lanjut meski satu baris gagal — kadang berbahaya
+- Analoginya: kalau satu langkah salah, seluruh misi langsung dibatalkan, bukan diteruskan buta
+
+Cek kode keluar (*exit code*) perintah terakhir:
+
+```bash
+ls /folder-tidak-ada
+echo $?
+```
+
+- `$?` menyimpan kode keluar perintah sebelumnya: `0` = sukses, bukan-0 = gagal
+- Analoginya: baca laporan hasil misi terakhir — berhasil atau gagal, dan kenapa
+
+Keluar dari script dengan kode status tertentu:
+
+```bash
+exit 1
+```
+
+- `exit <angka>` menghentikan script dan mengirim kode itu ke pemanggilnya
+- Berguna dipakai bersama `set -e` dan sistem CI/CD yang membaca exit code
+- Analoginya: laporkan hasil akhir misi dengan kode standar — 0 sukses, lainnya gagal
+
+**Kapan ini kepakai:**
+
+- Script deploy tiba-tiba gagal di server, gak tahu di baris mana → `bash -x`
+- Pipeline CI/CD butuh tahu apakah step sukses/gagal → `exit code` + `$?`
+- Script penting yang gak boleh lanjut kalau ada error → `set -e`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "ls /folder-tidak-ada", output: "ls: cannot access '/folder-tidak-ada': No such file or directory" },
+    { cmd: "echo $?", output: "2" },
+    { cmd: "bash -x deploy.sh", output: [
+      "+ NAMA=server-01",
+      "+ echo 'Membackup server-01'",
+      "Membackup server-01",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Lupa bash lanjut walau ada error — script "berhasil sampai akhir" padahal langkah tengahnya gagal
+  diam-diam; pakai `set -e` di script penting biar berhenti begitu ada yang gagal
+- Cek `$?` terlalu telat — nilainya berubah tiap perintah, jadi `$?` yang kamu baca adalah hasil
+  perintah TEPAT sebelumnya; simpan ke variabel dulu kalau butuh dipakai belakangan
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 30 (Pemecahan Masalah): `bash -x`,
+`set -x`/`set +x`, `set -e`, kode keluar (`$?`), dan `exit`.
+
+Selanjutnya: **Gerbang Banyak Pintu** — setelah bisa debug, kamu akan menangani banyak kemungkinan
+nilai sekaligus dengan `case`.

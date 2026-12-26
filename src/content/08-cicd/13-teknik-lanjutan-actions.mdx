@@ -1,0 +1,109 @@
+## Konteks Masalah
+
+Kadang kebutuhanmu ada di celah: terlalu spesifik untuk action Marketplace, tapi terlalu kecil untuk
+membuat custom action sendiri — misalnya membuat satu issue, memberi label PR, atau memanggil API GitHub
+dengan sedikit logika. Menyusun `curl` mentah ke REST API itu ribet dan gampang salah autentikasi. Kamu
+butuh jalan pintas untuk mengendalikan GitHub langsung dari dalam workflow. Bab ini memberi dua "teknik
+rahasia": GitHub CLI dan github-script.
+
+## Cerita
+
+Kadang kamu butuh lebih dari sekadar action siap pakai — mau kontrol langsung ke GitHub dari
+dalam workflow, tanpa bikin custom action segala. Bab ini kasih "teknik rahasia pabrik" buat
+kasus-kasus khusus itu.
+
+## Konsep
+
+- **GitHub CLI (`gh`)** = alat command-line resmi untuk operasi GitHub (issue, PR, repo, rilis).
+  SUDAH terinstal otomatis di runner hosted GitHub — tinggal panggil `gh` di step `run`.
+- Syarat pakai `gh` di workflow: set `GITHUB_TOKEN` (biasanya dari `secrets.GITHUB_TOKEN`)
+  sebagai env variable buat step itu.
+- **`actions/github-script`** = action buat nulis skrip JavaScript langsung di workflow, dengan
+  akses penuh ke GitHub API dan konteks eksekusi — cocok kalau CLI aja gak cukup tapi bikin
+  custom action kerasa berlebihan.
+- Bab ini juga bahas strategi matrix lebih lanjut (lanjutan Bab 8) dan cara pakai kontainer DALAM
+  workflow (beda dari bikin Docker container action di Bab 11).
+
+## Mekanisme
+
+Kedua teknik ini bekerja karena runner sudah membawa perkakas GitHub. `gh` CLI sudah terpasang di
+runner hosted, jadi kamu tinggal memanggilnya di `run:` — tapi ia perlu tahu identitas, makanya kamu
+set `GITHUB_TOKEN` sebagai env agar `gh` terautentikasi ke repo. `actions/github-script` melangkah lebih
+jauh: ia menjalankan skrip JavaScript-mu di runner dengan objek `github` (klien API Octokit yang sudah
+terautentikasi) dan `context` (data event/repo) sudah tersedia — jadi kamu bisa memanggil API GitHub
+apa pun tanpa setup klien atau token manual. Keduanya mengisi celah antara "action siap pakai" dan
+"repot bikin custom action" untuk logika sekali pakai.
+
+## Command
+
+Panggil GitHub CLI langsung dari step `run`:
+
+```yaml
+steps:
+  - name: Buat masalah menggunakan CLI
+    id: new-issue
+    run: |
+      response=$(gh issue create \
+        --title "${{ inputs.title }}" \
+        --body "${{ inputs.body }}" \
+        --repo ${{ github.event.repository.url }})
+      echo "inum=$(echo $response | rev | cut -d'/' -f 1)" >> $GITHUB_OUTPUT
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+```
+
+- `gh issue create` bikin issue baru langsung dari workflow, gak perlu curl manual ke REST API
+- `env: GITHUB_TOKEN` WAJIB di-set supaya `gh` bisa autentikasi
+- Analoginya: pegawai pabrik yang bisa langsung telepon kantor pusat, gak perlu isi formulir
+  panjang
+
+Tulis skrip JavaScript inline dengan akses penuh ke GitHub API:
+
+```yaml
+steps:
+  - uses: actions/github-script@v6
+    with:
+      script: |
+        github.rest.issues.addLabels({
+          issue_number: context.issue.number,
+          owner: context.repo.owner,
+          repo: context.repo.repo,
+          labels: ['Triage']
+        })
+```
+
+- `context` dan `github` tersedia otomatis di dalam skrip — gak perlu setup autentikasi manual
+- Cocok buat logika API GitHub yang lebih kompleks dari satu perintah `gh` biasa
+- Analoginya: teknisi pabrik yang bisa langsung akses panel kontrol penuh, bukan cuma tombol
+  standar
+
+**Kapan ini kepakai:**
+
+- Butuh satu-dua operasi GitHub cepat (buat issue, komentar PR) → `gh` CLI langsung di `run`
+- Butuh logika API GitHub yang lebih rumit tapi masih sekali pakai → `actions/github-script`
+- Logika itu dipakai berulang di banyak workflow → pertimbangkan bikin custom action (Bab 11)
+  daripada copy-paste skrip terus-menerus
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "gh issue create --title \"Bug ditemukan\" --body \"Detail di log CI\"", output: "https://github.com/user/repo/issues/42" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Memanggil `gh` tanpa men-set `GITHUB_TOKEN` di env step itu — perintah gagal autentikasi; selalu
+  sediakan `env: GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}` untuk step yang memakai `gh`
+- Menyalin skrip `github-script` yang sama ke banyak workflow untuk logika yang dipakai berulang —
+  jadi susah dipelihara; kalau sudah sering diulang, bungkus jadi custom action (Bab 11) daripada copy-paste
+
+## Referensi
+
+Sumber: **Learning GitHub Actions** (Brent Laster) — Bab 13 (Teknik Alur Kerja Lanjutan):
+GitHub CLI (`gh`) dalam workflow, kebutuhan `GITHUB_TOKEN`, dan `actions/github-script` untuk
+skrip JavaScript dengan akses API GitHub langsung.
+
+Selanjutnya: **Peta Jalan Pindahan** — misi penutup Pabrik Pipeline: memigrasi pipeline CI/CD lama
+ke GitHub Actions.

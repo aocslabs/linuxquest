@@ -1,0 +1,122 @@
+## Konteks Masalah
+
+Kamu harus membackup 50 file config, atau menjalankan perintah yang sama di 10 server. Mengetik
+perintahnya 50 kali itu mustahil dan pasti ada yang kelewat. `while` cocok kalau kamu mengulang
+"selama kondisi benar", tapi di sini kamu tahu persis DAFTAR item yang mau diproses. Kamu butuh cara
+menjalankan aksi yang sama untuk SETIAP item dalam sebuah daftar — file, angka, server, apa pun.
+
+## Cerita
+
+Kamu perlu mengirim satu pasukan menjalankan tugas yang sama, satu per satu, sampai semuanya
+kebagian giliran. Inilah **barisan prajurit** — perulangan `for`, jurus paling sering dipakai
+buat memproses banyak item.
+
+## Konsep
+
+Beda dari `while` (mengulang selama kondisi benar), **`for`** mengulang untuk **setiap item**
+dalam sebuah daftar — file, angka, baris teks, apa pun. Ini adalah loop paling umum dipakai
+dalam script sehari-hari.
+
+## Mekanisme
+
+`for VAR in daftar` mengambil daftar item (dipisah spasi), lalu menjalankan isi loop sekali untuk
+tiap item — tiap putaran, `$VAR` berisi item saat itu. Daftarnya bisa ditulis langsung, hasil ekspansi
+wildcard (`*.log` ditukar shell jadi nama-nama file dulu), range (`{1..5}`), atau output perintah
+(`$(cat file)`). Karena shell yang membangun daftarnya sebelum loop jalan, `for` sangat pas buat
+"lakukan hal yang sama ke setiap anggota kumpulan".
+
+## Command
+
+Ulangi untuk setiap item dalam daftar eksplisit:
+
+```bash
+for NAMA in adam budi citra; do
+  echo "Halo, $NAMA"
+done
+```
+
+- Tiap kata di `in ...` jadi satu putaran, tersimpan di variabel `$NAMA`
+- Analoginya: panggil tiap prajurit dalam barisan satu per satu
+
+Ulangi untuk setiap file yang cocok wildcard:
+
+```bash
+for FILE in *.log; do
+  echo "Memproses $FILE"
+done
+```
+
+- Wildcard diekspansi dulu jadi daftar nama file, baru di-loop
+- Analoginya: barisan prajurit memproses tiap peti berlabel sama
+
+Ulangi sejumlah angka (range):
+
+```bash
+for I in {1..5}; do
+  echo "Putaran ke-$I"
+done
+```
+
+- `{1..5}` diekspansi jadi 1 2 3 4 5
+- Analoginya: hitung mundur peluncuran, satu-satu berurutan
+
+Gaya C-style (mirip bahasa pemrograman lain):
+
+```bash
+for ((I=0; I<5; I++)); do
+  echo "Indeks: $I"
+done
+```
+
+- Cocok kalau kamu butuh kontrol lebih rinci atas kondisi/langkah loop
+- Analoginya: hitung dengan penanda jelas — mulai, syarat berhenti, kenaikan tiap langkah
+
+Loop lewat output sebuah perintah:
+
+```bash
+for USER in $(cat users.txt); do
+  echo "Memproses user: $USER"
+done
+```
+
+- `$(cat file)` menghasilkan daftar kata yang langsung bisa di-loop
+- Analoginya: baca daftar nama dari gulungan surat, panggil satu-satu
+
+**Kapan ini kepakai:**
+
+- Backup banyak file sekaligus → `for FILE in *.conf; do cp $FILE $FILE.bak; done`
+- Deploy ke banyak server → `for SERVER in server1 server2 server3; do ssh $SERVER ...; done`
+- Proses baris demi baris dari daftar (nama user, IP, dll)
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "for NAMA in adam budi citra; do echo \"Halo, $NAMA\"; done", output: [
+      "Halo, adam",
+      "Halo, budi",
+      "Halo, citra",
+    ] },
+    { cmd: "for I in {1..3}; do echo \"Putaran ke-$I\"; done", output: [
+      "Putaran ke-1",
+      "Putaran ke-2",
+      "Putaran ke-3",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- `for FILE in $(ls)` buat memproses file — kalau ada nama file bermspasi, dia pecah jadi beberapa
+  item; lebih aman pakai wildcard langsung: `for FILE in *.log`
+- Lupa mengutip `$FILE` di dalam loop saat dipakai (`cp $FILE ...`) — nama file berspasi bikin
+  perintah pecah; biasakan `"$FILE"` dengan kutip ganda
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 33 (Pengendalian Alur: Perulangan
+dengan `for`): `for ... in`, ekspansi wildcard dalam loop, range `{1..N}`, dan gaya C-style
+`for ((...))`.
+
+Selanjutnya: **Rune Angka** — setelah bisa mengulang daftar, kamu akan mengolah string dan berhitung
+di dalam script (`string-bilangan`).

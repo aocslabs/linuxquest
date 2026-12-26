@@ -1,0 +1,149 @@
+{
+  "quizTitle": "Bunuh Monster — Process Management",
+  "quizSynopsis": "Melihat dan menghentikan proses yang berjalan.",
+  "questions": [
+    {
+      "question": "Command untuk melihat SEMUA proses yang sedang berjalan?",
+      "questionType": "text",
+      "answerSelectionType": "single",
+      "answers": ["ps aux", "ls proc", "show all", "proc list"],
+      "correctAnswer": "1",
+      "messageForCorrectAnswer": "Benar!",
+      "messageForIncorrectAnswer": "Belum tepat.",
+      "explanation": "ps aux menampilkan semua proses.",
+      "point": "10"
+    },
+    {
+      "question": "Apa itu PID?",
+      "questionType": "text",
+      "answerSelectionType": "single",
+      "answers": ["Process ID, nomor unik tiap proses", "Program Install Directory", "Public IP Domain", "Path ID"],
+      "correctAnswer": "1",
+      "messageForCorrectAnswer": "Benar!",
+      "messageForIncorrectAnswer": "Belum tepat.",
+      "explanation": "PID = Process ID.",
+      "point": "10"
+    },
+    {
+      "question": "Server lemot, command pertama untuk melihat pemakaian CPU real-time?",
+      "questionType": "text",
+      "answerSelectionType": "single",
+      "answers": ["top", "cat", "ls -la", "pwd"],
+      "correctAnswer": "1",
+      "messageForCorrectAnswer": "Benar!",
+      "messageForIncorrectAnswer": "Belum tepat.",
+      "explanation": "top memantau proses secara live.",
+      "point": "10"
+    },
+    {
+      "question": "Bedanya kill dan kill -9 ?",
+      "questionType": "text",
+      "answerSelectionType": "single",
+      "answers": ["kill minta berhenti baik-baik, kill -9 paksa berhenti", "Sama saja", "kill -9 lebih lambat", "kill menghapus file"],
+      "correctAnswer": "1",
+      "messageForCorrectAnswer": "Benar!",
+      "messageForIncorrectAnswer": "Belum tepat.",
+      "explanation": "-9 = SIGKILL, paksa.",
+      "point": "10"
+    },
+    {
+      "question": "Menampilkan hanya proses yang mengandung kata 'node'?",
+      "questionType": "text",
+      "answerSelectionType": "single",
+      "answers": ["ps aux | grep node", "ps node", "grep ps node", "find node"],
+      "correctAnswer": "1",
+      "messageForCorrectAnswer": "Benar!",
+      "messageForIncorrectAnswer": "Belum tepat.",
+      "explanation": "Pipe output ps ke grep untuk menyaring.",
+      "point": "10"
+    },
+    {
+      "question": "Tanda | pada ps aux | grep node disebut?",
+      "questionType": "text",
+      "answerSelectionType": "single",
+      "answers": ["pipe (menyalurkan output ke perintah lain)", "redirect", "and", "comment"],
+      "correctAnswer": "1",
+      "messageForCorrectAnswer": "Benar!",
+      "messageForIncorrectAnswer": "Belum tepat.",
+      "explanation": "| = pipe.",
+      "point": "10"
+    },
+    {
+      "question": "Menghentikan proses ber-PID 1234 secara halus?",
+      "questionType": "text",
+      "answerSelectionType": "single",
+      "answers": ["kill 1234", "stop 1234", "end 1234", "rm 1234"],
+      "correctAnswer": "1",
+      "messageForCorrectAnswer": "Benar!",
+      "messageForIncorrectAnswer": "Belum tepat.",
+      "explanation": "kill PID mengirim sinyal berhenti.",
+      "point": "10"
+    },
+    {
+      "question": "Menjalankan app di background agar tetap hidup walau terminal ditutup?",
+      "questionType": "text",
+      "answerSelectionType": "single",
+      "answers": ["nohup node app.js &", "node app.js", "run node app.js", "bg node app.js"],
+      "correctAnswer": "1",
+      "messageForCorrectAnswer": "Benar!",
+      "messageForIncorrectAnswer": "Belum tepat.",
+      "explanation": "nohup + & = jalan di background & tahan hangup.",
+      "point": "10"
+    },
+    {
+      "question": "Proses yang menempel di terminal (menunggu selesai) disebut jalan di?",
+      "questionType": "text",
+      "answerSelectionType": "single",
+      "answers": ["foreground", "background", "sleep", "zombie"],
+      "correctAnswer": "1",
+      "messageForCorrectAnswer": "Benar!",
+      "messageForIncorrectAnswer": "Belum tepat.",
+      "explanation": "Foreground = menempel di terminal.",
+      "point": "10"
+    },
+    {
+      "question": "Proses masih nyangkut dan tidak mati dengan kill biasa, pakai?",
+      "questionType": "text",
+      "answerSelectionType": "single",
+      "answers": ["kill -9 PID", "kill PID", "top", "ps aux"],
+      "correctAnswer": "1",
+      "messageForCorrectAnswer": "Benar!",
+      "messageForIncorrectAnswer": "Belum tepat.",
+      "explanation": "kill -9 memaksa berhenti.",
+      "point": "10"
+    },
+    {
+      "question": "Menampilkan proses secara live dan bisa diurutkan dari terminal?",
+      "questionType": "text",
+      "answerSelectionType": "single",
+      "answers": ["top", "cat", "mkdir", "chmod"],
+      "correctAnswer": "1",
+      "messageForCorrectAnswer": "Benar!",
+      "messageForIncorrectAnswer": "Belum tepat.",
+      "explanation": "top memantau proses secara real-time.",
+      "point": "10"
+    },
+    {
+      "question": "Simbol '&' di akhir command seperti 'node app.js &' membuat proses berjalan di?",
+      "questionType": "text",
+      "answerSelectionType": "single",
+      "answers": ["foreground", "background", "root mode", "read-only mode"],
+      "correctAnswer": "2",
+      "messageForCorrectAnswer": "Benar!",
+      "messageForIncorrectAnswer": "Belum tepat.",
+      "explanation": "& menjalankan command di background.",
+      "point": "10"
+    },
+    {
+      "question": "Kalau ingin mencari proses tertentu dari daftar ps, command yang dipakai bersama pipe?",
+      "questionType": "text",
+      "answerSelectionType": "single",
+      "answers": ["grep", "mkdir", "touch", "chmod"],
+      "correctAnswer": "1",
+      "messageForCorrectAnswer": "Benar!",
+      "messageForIncorrectAnswer": "Belum tepat.",
+      "explanation": "grep menyaring output ps berdasarkan teks.",
+      "point": "10"
+    }
+  ]
+}

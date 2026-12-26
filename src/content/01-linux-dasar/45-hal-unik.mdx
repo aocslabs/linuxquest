@@ -1,0 +1,108 @@
+## Konteks Masalah
+
+Script backup-mu bikin file sementara, tapi kalau dibatalkan paksa (`Ctrl-C`) di tengah jalan, file
+sampah itu tertinggal berantakan. Atau kamu asal bikin file `/tmp/data.txt` yang bentrok sama proses
+lain. Atau kamu `cd` ke folder lain di dalam script dan gak sadar itu bisa mengacaukan langkah
+berikutnya. Ada beberapa trik penutup bash yang menyelesaikan masalah-masalah "kecil tapi menyebalkan"
+ini — yang membedakan script amatir dari script yang rapi dan tahan banting.
+
+## Cerita
+
+Kamu hampir menguasai seluruh negeri Linux. Sebelum melangkah ke boss terakhir, ada beberapa
+**jurus rahasia** yang jarang dibicarakan tapi sangat berguna — trik-trik penutup yang
+melengkapi seluruh perjalananmu di Tanah Terminal.
+
+## Konsep
+
+Ini kumpulan trik "bonus" yang gak cukup besar buat jadi bab sendiri, tapi sangat berguna dalam
+praktik nyata: menangkap sinyal, bikin file sementara aman, dan menjalankan perintah dalam
+"ruang terpisah".
+
+## Mekanisme
+
+Trik-trik ini masing-masing menutup satu celah: `trap` mendaftarkan aksi yang dijalankan bash SAAT
+sinyal tertentu (mis. Ctrl-C) tiba — jadi script sempat bersih-bersih sebelum mati. `mktemp` bikin
+nama file acak yang dijamin unik, menghindari tabrakan. Kurung `( )` menjalankan isinya di SUBSHELL
+(proses anak) — perubahan di dalamnya (seperti `cd`) gak nembus balik ke shell utama. `eval` membaca
+ulang sebuah string dan mengeksekusinya sebagai perintah — kuat tapi berbahaya kalau isinya dari input pengguna.
+
+## Command
+
+Tangkap sinyal (mis. `Ctrl-C`) dan lakukan sesuatu sebelum script benar-benar berhenti:
+
+```bash
+trap 'echo "Dibatalkan, membersihkan..."; exit' INT
+```
+
+- `trap 'perintah' SINYAL` menjalankan perintah saat sinyal itu diterima (`INT` = Ctrl-C)
+- Analoginya: pasang jerat sihir — kalau portal ditutup paksa, robot sempat membersihkan diri dulu
+
+Bikin file sementara dengan nama unik & aman:
+
+```bash
+TMPFILE=$(mktemp)
+echo "data sementara" > "$TMPFILE"
+rm "$TMPFILE"
+```
+
+- `mktemp` membuat file kosong dengan nama acak di `/tmp`, menghindari tabrakan nama
+- Analoginya: pinjam kotak sementara dari gudang umum, lalu kembalikan setelah dipakai
+
+Jalankan perintah dalam **subshell** (proses terpisah, gak memengaruhi shell utama):
+
+```bash
+(cd /tmp && ls)
+pwd
+```
+
+- Kurung `( )` menjalankan isinya di subshell — `cd` di dalamnya gak mengubah posisi shell luar
+- Analoginya: kirim utusan ke ruangan lain, kamu sendiri tetap di tempat semula
+
+Bikin perintah secara DINAMIS saat runtime dengan `eval`:
+
+```bash
+str=abcde
+cmd='echo $str'
+eval "$cmd"
+```
+
+- Tanpa `eval`, `$cmd` cuma diekspansi SATU KALI — kalau isinya sendiri masih mengandung
+  variabel (`$str`), itu gak ikut diekspansi lagi
+- `eval` menggabungkan argumennya jadi satu string, ekspansi ULANG (tilde/parameter/nama
+  jalur), baru diteruskan ke shell buat dieksekusi — makanya `$str` di dalam `$cmd` ikut kebuka
+- **HATI-HATI**: kalau string yang masuk ke `eval` berasal dari input pengguna, itu bisa jadi
+  celah serangan injeksi kode — selalu verifikasi isinya dulu
+- Analoginya: mantra di dalam mantra — `eval` yang membaca ulang lapisan mantra terdalam
+
+**Kapan ini kepakai:**
+
+- Script yang perlu bersih-bersih file sementara meski dibatalkan paksa → `trap ... INT`
+- Perintah shell yang harus dirakit secara dinamis dari variabel saat runtime → `eval`
+- Pindah folder sementara tanpa mengganggu posisi kerja utama script → subshell `( )`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "TMPFILE=$(mktemp)", output: "" },
+    { cmd: "echo $TMPFILE", output: "/tmp/tmp.XkQ29dPq" },
+    { cmd: "(cd /tmp && pwd)", output: "/tmp" },
+    { cmd: "pwd", output: "/home/student" },
+    { cmd: "str=abcde; cmd='echo $str'; eval \"$cmd\"", output: "abcde" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Pakai `eval` pada string yang berasal dari input pengguna — itu celah injeksi kode berbahaya
+  (penyerang bisa menyisipkan perintah); verifikasi/hindari `eval` untuk data tak tepercaya
+- Bikin file sementara dengan nama tetap (`/tmp/data.txt`) alih-alih `mktemp` — bisa bentrok dengan
+  proses lain atau ditebak penyerang; `mktemp` menjamin nama acak yang aman
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 36 (Hal-hal Unik): `trap`,
+`mktemp`, subshell `( )`, dan membuat perintah dinamis dengan `eval`.
+
+Selanjutnya: **BOSS FIGHT — Tanah Terminal** — kamu sudah menguasai 36 bab TLCL; saatnya uji semua
+jurus itu di boss untuk membuka Area 2 (Kuil Kecepatan).

@@ -1,0 +1,96 @@
+## Konteks Masalah
+
+Banyak tim mengemas aplikasi ke Docker tapi tetap kesakitan: onboarding dev baru butuh setengah hari
+penuh "mantra rahasia", aplikasi yang sama berperilaku beda di staging vs produksi, dan config/rahasia
+ter-hardcode di dalam image sehingga tiap lingkungan butuh image berbeda. Kontainer saja tidak
+menyelesaikan ini — dibutuhkan prinsip desain aplikasinya. The Twelve-Factor App adalah panduan matang
+untuk membangun aplikasi yang benar-benar cocok dengan alur kerja kontainer.
+
+## Cerita
+
+Docker doang gak otomatis nyelesain semua masalah. Buat bangun platform kontainer yang beneran
+tangguh, kamu butuh prinsip desain yang matang. Bab ini ngenalin **The Twelve-Factor App** —
+12 praktik dari insinyur Heroku (2011, sebelum Docker lahir!) yang jadi panduan emas buat
+aplikasi yang cocok banget sama alur kerja kontainer.
+
+## Konsep
+
+Tiga dari 12 faktor yang paling langsung nyambung ke Docker:
+
+- **Basis Kode**: satu aplikasi = satu repositori kode. Semua image dibangun dari SATU sumber
+  yang sama, gak nge-gabung banyak repo pas build. Tes sederhana: kasih laptop kosong + satu
+  paragraf instruksi ke dev baru — bisa build dalam kurang dari 1 jam? Kalau nggak, prosesnya kurang rapi.
+- **Ketergantungan**: nyatakan SEMUA dependensi eksplisit di Dockerfile/package manager —
+  jangan asumsi sesuatu "udah ada" dari instalasi OS. Kontainer terisolasi dari host, jadi apa yang
+  gak dideklarasikan ya gak akan ada.
+- **Konfigurasi**: simpan config di **variabel lingkungan**, BUKAN di-hardcode dalam kode/image.
+  Image yang SAMA persis bisa jalan di staging maupun produksi, tinggal beda env var-nya.
+
+## Mekanisme
+
+Inti "config lewat environment" bekerja karena Docker menyuntikkan tiap `-e KEY=VALUE` ke dalam
+environment proses di kontainer saat runtime, TANPA menyentuh image-nya sama sekali. Artinya satu image
+identik (satu artefak yang sudah teruji) bisa dijalankan di staging dan produksi hanya dengan set env
+var berbeda — inilah yang membuat "build sekali, jalankan di mana saja" nyata. Karena kontainer
+terisolasi dari host, apa pun yang tidak dideklarasikan eksplisit di Dockerfile tidak akan ada di
+dalamnya; itulah kenapa 12-factor menuntut dependensi & konfigurasi dinyatakan gamblang, bukan
+diasumsikan "sudah ada di sistem".
+
+## Command
+
+Suntikkan konfigurasi lewat environment variable saat runtime:
+
+```bash
+docker container run --rm --name hubot -d \
+  -e ENVIRONMENT="production" \
+  -e ROCKETCHAT_URL='rocketchat:3000' \
+  -e ROCKETCHAT_ROOM='general' \
+  docker.io/rocketchat/hubot-rocketchat:latest
+```
+
+- Tiap `-e KEY=VALUE` = satu variabel lingkungan yang disuntikkan ke DALAM kontainer
+- Image-nya gak berubah sama sekali antar environment — cuma env var yang beda
+- Analoginya: kapal yang sama persis, tinggal ganti surat perintah tujuan pelayarannya
+
+Verifikasi konfigurasi yang lagi aktif di sebuah kontainer:
+
+```bash
+docker container inspect hubot
+```
+
+- Env var yang disuntikkan lewat `-e` kelihatan di sini — cara gampang audit config tanpa masuk
+  ke dalam kontainer
+- Analoginya: cek manifest kapal buat lihat instruksi apa yang lagi dijalanin
+
+**Kapan ini kepakai:**
+
+- Deploy aplikasi yang sama ke staging & produksi tanpa build ulang image — cukup ganti `-e`
+- Onboarding dev baru lambat karena build ribet & butuh banyak "mantra rahasia" → itu tanda basis
+  kode/dependensi kamu belum ngikutin 12-factor
+- Audit kenapa kontainer produksi berperilaku beda dari staging → cek `docker container inspect`
+  buat bandingkan env var-nya
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "docker container run --rm -d --name app -e ENVIRONMENT=production -e APP_PORT=8080 myapp:latest", output: "a1b2c3d4e5f6" },
+    { cmd: "docker container inspect app --format '{{.Config.Env}}'", output: "[ENVIRONMENT=production APP_PORT=8080 PATH=/usr/local/sbin:/usr/local/bin]" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Hardcode config/rahasia ke dalam image (bukan lewat env var) — kamu terpaksa build image berbeda
+  per lingkungan dan rahasianya ikut tersimpan di layer image; suntikkan lewat `-e`/secret saat runtime
+- Mengandalkan sesuatu yang "sudah terpasang di host" tanpa mendeklarasikannya — kontainer terisolasi,
+  jadi dependensi tak-tertulis itu hilang saat dijalankan di tempat lain; nyatakan semua di Dockerfile
+
+## Referensi
+
+Sumber: **Docker: Up & Running** (Kane & Matthias) — Bab 13 (Desain Platform Kontainer): The
+Twelve-Factor App — faktor Basis Kode, Ketergantungan, dan Konfigurasi (`docker container run
+-e`, `docker container inspect`).
+
+Selanjutnya: **Pelayaran Terakhir** — misi penutup Pelabuhan Container: merangkum seluruh perjalanan
+Docker-mu.

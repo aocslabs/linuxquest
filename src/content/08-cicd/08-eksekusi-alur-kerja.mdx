@@ -1,0 +1,134 @@
+## Konteks Masalah
+
+Trigger kasar bikin masalah: workflow jalan untuk SETIAP aktivitas issue padahal kamu cuma peduli saat
+dibuka, atau workflow deploy berat ikut jalan tiap push ke branch mana pun. Lebih parah, push beruntun
+cepat memicu banyak run yang bertabrakan — dua deploy jalan bersamaan bisa saling menimpa. Dan menguji
+di banyak versi/OS satu per satu itu melelahkan. Kamu butuh tuas presisi: mempersempit kapan workflow
+jalan, mencegah run bertabrakan, dan menjalankan banyak kombinasi sekaligus — semua diatur di bab ini.
+
+## Cerita
+
+Workflow itu deklaratif — kamu bilang APA yang mau terjadi, bukan LANGKAH detail cara
+kerjanya. Tapi bukan berarti kamu gak punya kendali presisi. Bab ini kasih kamu tuas kendali:
+kapan tepatnya pipeline jalan, gimana mencegah tabrakan run, dan cara jalanin banyak
+kombinasi sekaligus.
+
+## Konsep
+
+- **Jenis aktivitas (`types`)** mempertajam trigger — mis. `issues` bisa dipersempit jadi cuma
+  `opened` saja, bukan semua aktivitas (edit, close, dll).
+- **Filter** (`branches`/`tags`/`paths`, atau versi `-ignore`-nya) mempersempit trigger berdasarkan
+  pola glob pada branch/tag/file yang berubah.
+- **Concurrency** mencegah banyak instance workflow jalan bertabrakan — bisa bikin instance
+  baru MENUNGGU, atau langsung BATALKAN yang sedang jalan (`cancel-in-progress: true`).
+- **Strategi matrix** menjalankan job yang SAMA berkali-kali untuk kombinasi data berbeda (mis.
+  beberapa browser × beberapa OS) — GitHub otomatis generate satu job per kombinasi.
+
+## Mekanisme
+
+Semua kendali ini bekerja di lapisan berbeda. `types` dan filter (`branches`/`paths`/glob) menyaring
+di titik pemicu — GitHub mengecek apakah event cocok SEBELUM menjalankan workflow, jadi run yang tak
+relevan tak pernah dimulai. `concurrency` mengelompokkan run yang dianggap "sama" lewat sebuah `group`;
+saat run baru masuk grup yang sudah aktif, GitHub bisa mengantrekannya atau membatalkan yang lama
+(`cancel-in-progress`), mencegah tabrakan. `strategy.matrix` bekerja saat runtime: GitHub mengalikan
+setiap dimensi (mis. 3 versi Node × 2 OS) dan otomatis membuat satu job paralel untuk tiap kombinasi,
+masing-masing dengan nilai `matrix.*`-nya sendiri.
+
+## Command
+
+Persempit trigger `issues` cuma untuk aktivitas "opened":
+
+```yaml
+on:
+  issues:
+    types:
+      - opened
+```
+
+- Tanpa `types`, workflow jalan untuk SEMUA aktivitas issue (buka, edit, tutup, dst)
+- Analoginya: sensor cuma aktif untuk satu jenis gerakan spesifik
+
+Filter trigger `push` berdasarkan branch & tag:
+
+```yaml
+on:
+  push:
+    branches:
+      - main
+      - 'rel/v*'
+    tags:
+      - v1.*
+```
+
+- Mendukung pola glob (`*`, `**`, `?`, `!`, `+`) buat cocokkan banyak nama sekaligus
+- Ada juga versi kebalikan: `branches-ignore`, `tags-ignore`, `paths-ignore`
+- Analoginya: sensor cuma nyala buat barang dari jalur tertentu
+
+Cegah instance workflow bertabrakan, batalkan yang lama kalau ada yang baru:
+
+```yaml
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+```
+
+- `group` menandai instance mana yang dianggap "sama"; instance baru dengan group sama akan
+  membatalkan yang lagi jalan (kalau `cancel-in-progress: true`)
+- Analoginya: satu jalur ban berjalan cuma boleh satu barang bergerak — barang baru masuk,
+  yang lama disingkirkan
+
+Jalankan job yang sama untuk banyak kombinasi data (matrix):
+
+```yaml
+jobs:
+  buat-masalah-baru:
+    strategy:
+      matrix:
+        prod: [prod1, prod2]
+        tingkat: [dev, stage, prod]
+    steps:
+      - run: echo "Update untuk ${{ matrix.prod }} - ${{ matrix.tingkat }}"
+```
+
+- 2 produk × 3 tingkat = 6 job otomatis dijalankan, satu untuk tiap kombinasi
+- Analoginya: satu resep, dijalankan otomatis di semua kombinasi mesin & bahan sekaligus
+
+**Kapan ini kepakai:**
+
+- Cuma mau notifikasi saat issue BARU dibuka, bukan tiap edit → `types: [opened]`
+- Workflow berat cuma perlu jalan di branch rilis → filter `branches`
+- Push berulang cepat bikin banyak run numpuk → `concurrency` + `cancel-in-progress: true`
+- Test yang sama harus jalan di banyak versi/environment → `strategy.matrix`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "cat .github/workflows/matrix.yml", output: [
+      "jobs:",
+      "  test:",
+      "    strategy:",
+      "      matrix:",
+      "        node: [18, 20, 22]",
+      "    runs-on: ubuntu-latest",
+      "    steps:",
+      "      - run: echo \"Testing on Node ${{ matrix.node }}\"",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Membiarkan deploy tanpa `concurrency` di repo yang sering push — dua run bisa jalan bersamaan &
+  saling menimpa hasil; kelompokkan dengan `concurrency` (dan `cancel-in-progress` bila cocok)
+- Memakai `cancel-in-progress: true` pada job yang tak boleh terputus di tengah (mis. deploy produksi
+  setengah jalan) — pembatalan bisa meninggalkan keadaan tak konsisten; batalkan hanya job yang aman diulang
+
+## Referensi
+
+Sumber: **Learning GitHub Actions** (Brent Laster) — Bab 8 (Mengelola Eksekusi Alur Kerja):
+`types` untuk jenis aktivitas, filter `branches`/`tags`/`paths`, `concurrency` (`group`,
+`cancel-in-progress`), dan `strategy.matrix`.
+
+Selanjutnya: **Pos Satpam** — kamu akan mengamankan workflow: melindungi rahasia, mengunci versi
+action, dan mencegah penyalahgunaan.

@@ -1,0 +1,107 @@
+## Konteks Masalah
+
+Kamu punya urutan 10 perintah yang harus dijalankan tiap kali setup server baru — dan kamu ngetik
+ulang semuanya satu per satu tiap kali, sering salah urutan atau kelewat satu. Melakukan langkah yang
+sama berulang secara manual itu lambat dan rawan error manusia. Kamu butuh cara menyimpan urutan
+perintah itu jadi satu file yang bisa dijalankan ulang dengan satu perintah — inilah awal semua otomasi.
+
+## Cerita
+
+Kamu sudah menghafal ratusan mantra. Tapi kenapa harus mengucapkannya satu-satu tiap kali? Saatnya
+kamu belajar menulis **gulungan mantra** — sederet perintah yang tersimpan dalam satu file, dan
+bisa dipanggil kembali kapan pun cuma dengan satu ucapan.
+
+## Konsep
+
+**Script** adalah file berisi urutan perintah shell yang dijalankan sekaligus. Baris pertama
+sebuah script biasanya adalah **shebang** (`#!/bin/bash`) — penanda khusus yang memberi tahu
+sistem interpreter mana yang harus menjalankan file ini. Sebelum bisa dijalankan, sebuah script
+harus diberi izin **execute**.
+
+## Mekanisme
+
+Script cuma file teks berisi perintah, satu per baris. Baris pertama — shebang `#!/bin/bash` —
+memberitahu sistem "jalankan file ini pakai bash". Saat kamu `./hello.sh`, kernel membaca shebang itu,
+memanggil bash, lalu bash mengeksekusi tiap baris seolah kamu mengetiknya sendiri. Bit execute
+(`chmod +x`) adalah izin yang harus dinyalakan supaya file boleh dijalankan langsung — tanpa itu,
+sistem menolak menjalankannya walau isinya benar.
+
+## Command
+
+Tulis script pertamamu (isi filenya):
+
+```bash
+#!/bin/bash
+echo "Halo, petualang!"
+```
+
+- Baris pertama = shebang; baris berikutnya = perintah biasa, satu per baris
+- Analoginya: gambar cetak biru robot + mantra pertama yang akan diucapkannya
+
+Beri izin jalan pada file script:
+
+```bash
+chmod +x hello.sh
+```
+
+- Tanpa ini, script gak bisa dijalankan langsung meski isinya benar
+- Analoginya: nyalakan sakelar "boleh beraksi" pada robotmu
+
+Jalankan script dari folder saat ini:
+
+```bash
+./hello.sh
+```
+
+- `./` diperlukan karena folder saat ini biasanya gak ada di `PATH`
+- Analoginya: tekan tombol start pada robot yang sudah dirakit
+
+Alternatif menjalankan tanpa perlu `chmod +x` (memanggil interpreter langsung):
+
+```bash
+bash hello.sh
+```
+
+- Menjalankan script lewat `bash` secara eksplisit, permission execute tidak wajib
+- Analoginya: minta juru bahasa membacakan gulungan mantra langsung
+
+Tambahkan komentar dalam script (diabaikan saat dijalankan):
+
+```bash
+# Ini komentar, script akan mengabaikannya
+echo "Baris ini yang dijalankan"
+```
+
+- `#` di awal baris = komentar, dipakai buat menjelaskan maksud kode
+- Analoginya: catatan kecil di pinggir gulungan mantra, buat pengingat penyihir lain
+
+**Kapan ini kepakai:**
+
+- Bungkus langkah setup server yang panjang jadi satu script, biar konsisten tiap dijalankan
+- Semua otomasi DevOps pada dasarnya berawal dari script sederhana seperti ini
+- Deploy, backup, cleanup — semuanya bermula dari file `.sh` dengan shebang
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "chmod +x hello.sh" },
+    { cmd: "./hello.sh", output: "Halo, petualang!" },
+    { cmd: "bash hello.sh", output: "Halo, petualang!" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Lupa `chmod +x` lalu bingung kenapa `./hello.sh` bilang "Permission denied" — filenya benar, cuma
+  bit execute belum nyala; atau jalankan lewat `bash hello.sh` yang gak butuh izin execute
+- Lupa shebang `#!/bin/bash` di baris pertama — script bisa dijalankan pakai shell yang salah dan
+  berperilaku aneh; biasakan selalu mulai dengan shebang
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 24 (Menulis Skrip Pertama Anda):
+shebang (`#!/bin/bash`), `chmod +x`, menjalankan script, dan komentar.
+
+Selanjutnya: **Cetak Biru Proyek** — setelah bisa menulis skrip, kamu akan menatanya jadi proyek yang
+rapi dengan variabel dan struktur (`mulai-proyek`).

@@ -1,0 +1,79 @@
+## Konteks Masalah
+
+Tim sering membangun fitur lalu baru memikirkan keamanan saat audit atau — lebih buruk — saat sudah
+dibobol. Masalahnya, menemukan celah setelah sistem jadi berarti perbaikan mahal dan tergesa. Tanpa cara
+sistematis, tim juga cenderung melindungi ancaman yang "kepikiran" saja dan melewatkan kategori seluruhnya
+(mis. ingat enkripsi tapi lupa soal penyangkalan aksi). Threat modeling menjawab ini: memetakan cara-cara
+sistem bisa diserang SECARA sistematis sebelum penyerang nyata mencobanya, saat perbaikan masih murah.
+
+## Cerita
+
+Sebelum benteng diserang beneran, pasukan latihan SERANGAN TIRUAN — bayangin semua cara
+musuh bisa masuk, baru bangun pertahanan buat tiap skenario itu. Itulah **threat modeling**:
+mikir kayak penyerang SEBELUM sistem dibangun, bukan sesudah dibobol.
+
+## Konsep
+
+- **Threat modeling** = praktik mengidentifikasi ancaman potensial terhadap sistem SECARA
+  SISTEMATIS, biasanya lewat diagram arsitektur + brainstorm terstruktur.
+- **STRIDE** = kerangka kerja 6 kategori ancaman, dipetakan ke mitigasinya masing-masing:
+
+| Ancaman STRIDE | Contoh Mitigasi |
+|---|---|
+| **S**poofing (penyamaran identitas) | Otentikasi: kredensial, sertifikat, SSH |
+| **T**ampering (manipulasi data) | Integritas: HASH256, tanda tangan digital |
+| **R**epudiation (penyangkalan aksi) | Otentikasi + pencatatan (logging) |
+| **I**nformation Disclosure (bocor info) | Kerahasiaan: enkripsi, ACL |
+| **D**enial of Service (layanan lumpuh) | Ketersediaan: load balancing, buffer, antrian pesan |
+| **E**levation of Privilege (naik hak akses) | Otorisasi: ACL |
+
+- **Privasi** disarankan ikut dianalisis di luar STRIDE — mitigasinya: penyamaran data,
+  kontrol akses, persetujuan pengguna, dan mekanisme penghapusan data.
+- **Permainan kartu (threat modeling card game)** — teknik kolaboratif biar tim (bukan cuma
+  ahli keamanan) ikut brainstorm ancaman secara terstruktur dan menyenangkan.
+- **Referensi perpustakaan ancaman** — daftar ancaman umum yang sudah terdokumentasi, jadi
+  gak perlu mikir dari nol tiap kali threat modeling.
+- **Desain yang aman (secure design)** — hasil akhir dari threat modeling: arsitektur yang
+  sudah dipertimbangkan mitigasinya SEJAK AWAL.
+
+## Mekanisme
+
+STRIDE bekerja sebagai daftar periksa terstruktur yang memaksa kamu memikirkan SEMUA kategori ancaman,
+bukan cuma yang teringat. Caranya: gambar dulu diagram arsitektur — entitas (pengguna, admin, aplikasi)
+dan aliran data di antaranya — lalu untuk tiap elemen, tanyakan enam pertanyaan STRIDE (bisakah dipalsukan?
+dimanipulasi? disangkal? bocor? dilumpuhkan? dinaikkan haknya?). Kekuatannya ada di pemetaan tetap ancaman →
+mitigasi: begitu kamu menemukan celah "Spoofing", solusinya mengarah ke otentikasi; "Information Disclosure"
+ke enkripsi; "Elevation of Privilege" ke otorisasi. Jadi kamu tak menebak mitigasi — kategori ancamannya
+langsung menunjuk jenis pertahanan yang tepat, dan hasilnya adalah desain yang mitigasinya dipikir sejak awal.
+
+## Command
+
+Bab ini soal METODE analisis, bukan tool dengan sintaks perintah. Yang perlu kamu bawa:
+
+- Analisis STRIDE melibatkan entitas (pengguna, admin, aplikasi) dan alur data di antara
+  mereka — gambar dulu diagram arsitekturnya, baru petakan ancaman per elemen
+- Tiap kategori STRIDE punya mitigasi standar — kalau nemuin celah "Spoofing", solusinya arah
+  ke otentikasi, bukan enkripsi (itu buat "Information Disclosure")
+
+**Kapan ini kepakai:**
+
+- Merancang fitur baru yang menangani data sensitif → lakukan threat modeling STRIDE
+  SEBELUM coding, bukan setelah audit menemukan masalah
+- Tim non-security kesulitan ikut diskusi ancaman → coba format permainan kartu biar lebih
+  kolaboratif
+
+## Jebakan Umum
+
+- Melakukan threat modeling setelah sistem selesai dibangun — mitigasi jadi tambalan mahal; lakukan
+  di fase DESAIN, sebelum coding, saat mengubah arsitektur masih murah
+- Hanya melindungi ancaman yang "kepikiran" tanpa menelusuri semua kategori STRIDE — kamu meninggalkan
+  seluruh kelas serangan terbuka; jalankan keenam kategori pada tiap elemen diagram secara sistematis
+
+## Referensi
+
+Sumber: **Hands-On Security in DevOps** (Tony Hsu) — Bab 7 (Praktik Pemodelan Ancaman dan
+Desain yang Aman): kerangka kerja STRIDE (6 kategori ancaman + mitigasi), analisis privasi,
+permainan kartu threat modeling, dan desain yang aman.
+
+Selanjutnya: **Kode Etik Prajurit** — kamu akan mempelajari praktik pemrograman yang aman agar kode
+tak jadi pintu masuk penyerang.

@@ -1,0 +1,71 @@
+## Konteks Masalah
+
+Menguji sistem hanya dari luar (blackbox) itu seperti menebak isi kotak tertutup — kamu bisa melewatkan
+celah yang jelas terlihat kalau saja bisa membaca kodenya. Tapi punya akses ke source code juga membawa
+masalah sendiri: kode besar bisa ratusan ribu baris, dan membacanya semua satu per satu mustahil serta
+membuang waktu di bagian yang tak berisiko. Kamu butuh cara mengaudit dari dalam secara efisien —
+memulai dari gambaran besar, memusatkan ke modul krusial, dan mencari pola/kata kunci rawan. Itulah pengujian whitebox.
+
+## Cerita
+
+Ada dua jenis mata-mata: yang cuma boleh lihat dari luar tembok (blackbox), dan yang dikasih
+akses penuh ke DALAM markas — denah, dokumen rahasia, semuanya (whitebox). Bab ini ngajarin
+jadi mata-mata jenis kedua: tinjauan kode dengan akses PENUH ke source code.
+
+## Konsep
+
+- **Tinjauan whitebox** = review kode dengan akses penuh ke source code — beda dari
+  pengujian blackbox yang cuma nebak dari luar.
+- **Persiapan tinjauan whitebox** — mulai dari melihat KESELURUHAN proyek dulu (arsitektur,
+  alur data) sebelum masuk ke detail baris kode.
+- **Modul berisiko tinggi** — fokuskan waktu review ke modul yang paling krusial dulu
+  (autentikasi, pembayaran, dll), bukan scan merata semua file secara acak.
+- **Daftar periksa tinjauan whitebox** — checklist masalah umum yang paling sering ditemukan
+  (injeksi, validasi input lemah, dll).
+- **Pola dan kata kunci pemrograman aman** — tinjauan whitebox lebih efisien kalau kamu tahu
+  KATA KUNCI apa yang perlu dicari (misal fungsi yang rawan disalahgunakan).
+- **Studi kasus Struts** — contoh konkret: cari string keamanan tertentu di `struts.xml` dan
+  API buat nemuin konfigurasi yang berpotensi rentan pada framework Apache Struts.
+
+## Mekanisme
+
+Whitebox efisien karena kamu tak membaca kode secara linear, melainkan menargetkan. Alurnya: pahami dulu
+KESELURUHAN (arsitektur & alur data) untuk tahu di mana data sensitif mengalir, lalu pusatkan waktu ke
+modul berisiko tinggi (autentikasi, pembayaran) alih-alih scan merata. Di dalam modul itu, kamu memburu
+POLA & KATA KUNCI yang secara historis jadi celah — mis. pemanggilan API rawan atau konfigurasi berbahaya.
+Studi kasus Struts menunjukkan pola ini konkret: alih-alih membaca semua baris, penguji mencari string
+keamanan tertentu di `struts.xml` + pemanggilan API terkait untuk langsung menemukan konfigurasi rentan.
+Checklist masalah umum (injeksi, validasi lemah) mengarahkan pencarian itu agar tak ada kelas celah yang terlewat.
+
+## Command
+
+Bab ini menekankan PENDEKATAN pencarian pola/kata kunci, bukan satu tool CLI tunggal. Contoh
+konkret dari studi kasus Struts di buku:
+
+- Review whitebox framework Struts dimulai dari pencarian STRING keamanan tertentu di file
+  konfigurasi `struts.xml` dan pemanggilan API terkait — bukan baca semua baris kode satu-satu
+- Analoginya: mata-mata gak baca SEMUA dokumen di markas, dia cari kata kunci spesifik dulu
+  ("rencana serangan", "kode akses") baru dalami dari situ
+
+**Kapan ini kepakai:**
+
+- Punya akses penuh ke source code buat audit → mulai dari modul berisiko tinggi, jangan
+  random file
+- Review framework tertentu (misal Struts) → cari dulu pola/kata kunci keamanan yang umum
+  jadi celah di framework itu, sebelum baca semua kode
+
+## Jebakan Umum
+
+- Mencoba membaca seluruh source code baris demi baris — buang waktu di kode tak berisiko dan lelah
+  sebelum sampai bagian penting; mulai dari arsitektur, lalu fokus ke modul berisiko tinggi
+- Mengaudit tanpa daftar pola/kata kunci rawan — kamu mudah melewatkan celah yang khas framework/bahasa
+  itu; pakai checklist masalah umum + cari kata kunci spesifik (seperti kasus Struts)
+
+## Referensi
+
+Sumber: **Hands-On Security in DevOps** (Tony Hsu) — Bab 11 (Tips Pengujian Whitebox):
+persiapan tinjauan whitebox, modul berisiko tinggi, daftar periksa, pola & kata kunci
+pemrograman aman, dan studi kasus tinjauan keamanan Struts.
+
+Selanjutnya: **Gudang Senjata Uji** — kamu akan mengenal perangkat/tool pengujian keamanan yang
+mengotomatiskan pencarian celah.

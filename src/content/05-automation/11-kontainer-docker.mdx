@@ -1,0 +1,138 @@
+## Konteks Masalah
+
+Aplikasi butuh versi Python tertentu, library sistem tertentu, dan setelan environment tertentu —
+dan di server semua itu sedikit berbeda dari laptopmu, jadi kode yang mulus di lokal malah crash di
+produksi. Menyamakan setiap server secara manual itu melelahkan dan gampang meleset. Docker menyelesaikannya
+dengan membungkus aplikasi BESERTA seluruh dependensinya jadi satu paket portabel yang berjalan
+identik di mana pun.
+
+## Cerita
+
+"Kerja kok di laptop-ku, tapi di server malah error" — keluhan klasik yang bikin sysadmin
+frustrasi bertahun-tahun. Solusinya: bungkus aplikasi BESERTA seluruh dependensinya jadi satu
+**peti kontainer** portabel yang jalan sama persis di mana pun — laptop, staging, produksi.
+
+## Konsep
+
+- **Image Docker** = objek tingkat sistem berkas yang mengemas aplikasi + dependensinya.
+  **Kontainer Docker** = image itu SAAT DIJALANKAN. Dua istilah beda, sering ketuker.
+- Semua kontainer di satu host BERBAGI kernel OS yang sama (beda dari VM yang tiap-tiap punya
+  kernel sendiri) — makanya kontainer jauh lebih ringan dari VM.
+- **Dockerfile** = resep untuk membangun image: `FROM` (base image), `WORKDIR`, `COPY`,
+  `RUN` (install dependency), `ENTRYPOINT`+`CMD` (perintah yang dijalankan saat kontainer start).
+- **Docker Compose** menjalankan BEBERAPA kontainer sekaligus (mis. app + database) sebagai
+  satu kesatuan layanan.
+
+## Mekanisme
+
+Docker membangun image sebagai tumpukan **lapisan** (layer): tiap instruksi di Dockerfile (`FROM`,
+`COPY`, `RUN`) menghasilkan satu lapisan yang di-cache, jadi build ulang cuma mengerjakan lapisan
+yang berubah. Saat kamu `run`, Docker menaruh lapisan tulis tipis di atas image dan menjalankan
+prosesnya langsung di kernel host — bukan di dalam OS tamu penuh seperti VM. Karena semua kontainer
+berbagi kernel yang sama tapi terisolasi ruangnya (proses, jaringan, filesystem), mereka jauh lebih
+ringan dan cepat menyala dibanding VM, sambil tetap terpisah satu sama lain.
+
+## Command
+
+Isi Dockerfile untuk aplikasi Python:
+
+```dockerfile
+FROM python:3.7.3-alpine
+ENV APP_HOME /app
+WORKDIR $APP_HOME
+COPY requirements.txt .
+RUN pip install -r requirements.txt
+ENTRYPOINT [ "python" ]
+CMD [ "app.py" ]
+```
+
+- `ENTRYPOINT` = program yang PASTI dijalankan; `CMD` = argumen default untuknya —
+  gabungannya di sini jadi `python app.py`
+- Kalau `ENTRYPOINT` gak disebut, defaultnya `/bin/sh -c`
+- Analoginya: resep lengkap perakitan peti, langkah demi langkah
+
+Bangun image dari Dockerfile:
+
+```bash
+docker build -t hello-world-docker .
+```
+
+- `-t` = beri nama (tag) pada image hasil build
+- Analoginya: rakit peti sesuai resep, kasih label nama
+
+Lihat daftar image yang tersimpan lokal:
+
+```bash
+docker images hello-world-docker
+```
+
+- Analoginya: cek gudang, lihat peti mana saja yang sudah jadi
+
+Jalankan kontainer dari image, dengan port & volume:
+
+```bash
+docker run --rm -d -v `pwd`:/app -p 5000:5000 hello-world-docker
+```
+
+- `-d` = jalankan di latar belakang (detached); `--rm` = hapus otomatis saat kontainer berhenti
+- `-v` = mount folder lokal ke dalam kontainer; `-p 5000:5000` = teruskan port host ke port
+  kontainer
+- Analoginya: buka peti dan nyalakan mesinnya, hubungkan ke listrik & pipa luar
+
+Lihat kontainer yang sedang berjalan:
+
+```bash
+docker ps
+```
+
+- Analoginya: cek lantai pabrik, mesin mana yang lagi nyala
+
+Kirim image ke registry (Docker Hub) supaya bisa dipakai di server lain:
+
+```bash
+docker push griggheo/hello-world-docker:v1
+```
+
+- Server tujuan tinggal `docker run` image ini tanpa perlu build ulang dari source
+- Analoginya: kirim peti jadi ke gudang pusat, siap diambil cabang mana pun
+
+Jalankan banyak kontainer sekaligus (mis. database) dengan Docker Compose:
+
+```bash
+docker-compose up -d db
+```
+
+- Menjalankan layanan `db` yang didefinisikan di `docker-compose.yml`, di latar belakang
+- Analoginya: nyalakan satu jalur produksi utuh, bukan cuma satu mesin
+
+**Kapan ini kepakai:**
+
+- Aplikasi harus jalan identik di laptop, staging, dan produksi → bungkus jadi Docker image
+- Aplikasi butuh database/service pendukung untuk jalan → `docker-compose up -d`
+- Deploy ke server baru tanpa install ulang dependency → `docker push` lalu `docker run` di sana
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "docker build -t hello-world-docker .", output: "Successfully tagged hello-world-docker:latest" },
+    { cmd: "docker run --rm -d -p 5000:5000 hello-world-docker", output: "a1b2c3d4e5f6" },
+    { cmd: "docker ps", output: "CONTAINER ID   IMAGE                 STATUS         PORTS\na1b2c3d4e5f6   hello-world-docker    Up 5 seconds   0.0.0.0:5000->5000/tcp" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Tertukar antara image dan kontainer — image itu resep yang tersimpan, kontainer itu image yang
+  sedang berjalan; salah paham ini bikin bingung kenapa perubahan di kontainer hilang saat dihapus
+- Menyimpan data penting di dalam kontainer tanpa volume — begitu kontainer dihapus (`--rm`),
+  datanya ikut hilang; pakai `-v` (volume/mount) untuk data yang harus bertahan
+
+## Referensi
+
+Sumber: **Python for DevOps** (Noah Gift dkk) — Bab 11 (Teknologi Kontainer: Docker dan Docker
+Compose): image vs kontainer, Dockerfile (`FROM`/`WORKDIR`/`COPY`/`RUN`/`ENTRYPOINT`/`CMD`),
+`docker build`/`images`/`run`/`ps`/`push`, dan `docker-compose up -d`.
+
+Selanjutnya: **Menara Komando Armada** — satu kontainer saja tidak cukup di skala besar; kamu akan
+mengorkestrasi banyak kontainer dengan Kubernetes.

@@ -1,0 +1,128 @@
+## Konteks Masalah
+
+Situsmu tiba-tiba melempar error 502 ke pengunjung, atau layanan Nginx gagal start setelah kamu ubah
+config — dan kamu gak tahu kenapa. Menebak-nebak sambil mengutak-atik config secara acak bisa makan
+waktu berjam-jam dan malah bikin makin rusak. Padahal Nginx dan sistem mencatat SETIAP kejadian di log:
+request yang gagal, alasan crash, semuanya tertulis. Admin hebat gak menebak — dia membaca catatannya.
+
+## Cerita
+
+Setiap kejadian di kastil dicatat di **buku catatan kerajaan** — **log**. Siapa masuk, request apa
+yang gagal, kapan prajurit tumbang. Saat ada masalah, seorang admin hebat gak menebak — dia
+**membaca catatan**.
+
+Ada dua tempat catatan: buku milik tiap layanan (di `/var/log/`), dan buku pusat milik komandan
+systemd (**journalctl**). Menguasai keduanya bikin kamu bisa membedah masalah dalam hitungan detik.
+
+## Konsep
+
+- **Log** = catatan peristiwa yang ditulis layanan/sistem.
+- **`/var/log/`** = folder log tradisional (mis. `nginx/access.log`, `nginx/error.log`).
+- **journalctl** = pembaca log terpusat milik systemd.
+- **tail -f** = mengikuti log secara live saat kejadian berlangsung.
+
+## Mekanisme
+
+Nginx menulis dua log: `access.log` (tiap request yang masuk) dan `error.log` (masalah yang terjadi).
+`tail -f` menampilkan baris terbaru lalu terus mengikuti yang baru muncul — jadi kamu bisa mereproduksi
+masalah sambil melihat log-nya bergerak real-time. Sementara `journalctl` (milik systemd) mengumpulkan
+log dari SEMUA layanan di satu tempat terpusat, difilter per-layanan dengan `-u`. Membaca dua sumber
+ini mempersempit "kenapa gagal" dari tebakan jadi fakta dalam hitungan detik.
+
+## Command
+
+Ikuti log error Nginx secara live:
+
+```bash
+sudo tail -f /var/log/nginx/error.log
+```
+
+- `tail -f` menampilkan baris terbaru dan terus mengikuti yang baru muncul
+- `Ctrl+C` buat berhenti
+- Analoginya: berdiri di samping juru tulis, baca tiap kejadian saat ditulis
+
+Lihat log sebuah layanan lewat journalctl:
+
+```bash
+journalctl -u nginx
+```
+
+- `-u nginx` menyaring log khusus layanan nginx
+- Analoginya: buka bab khusus prajurit tertentu di buku pusat
+
+Lihat 50 baris terakhir dan ikuti yang baru:
+
+```bash
+journalctl -u nginx -n 50 -f
+```
+
+- `-n 50` = 50 baris terakhir, `-f` = ikuti live
+- Analoginya: baca halaman terakhir lalu tunggu tulisan berikutnya
+
+Baca log sejak booting terakhir:
+
+```bash
+journalctl -b
+```
+
+- `-b` = sejak boot terakhir; berguna setelah server restart
+- Analoginya: baca catatan sejak kastil terakhir dinyalakan
+
+Cari error tertentu di log:
+
+```bash
+sudo grep "502" /var/log/nginx/error.log
+```
+
+- `grep` menyaring baris yang mengandung teks tertentu
+- Cocok saat log terlalu panjang dan kamu cuma butuh pola error spesifik
+- Analoginya: minta juru tulis menandai semua halaman yang menyebut angka 502
+
+Lihat log sistem secara live dari journal:
+
+```bash
+sudo journalctl -f
+```
+
+- `-f` mengikuti catatan baru dari journal systemd
+- Berguna saat kamu belum tahu layanan mana yang bermasalah
+- Analoginya: duduk di ruang catatan pusat dan membaca kejadian baru saat masuk
+
+**Kapan ini kepakai:**
+
+- Situs error 502 → `tail -f error.log` sambil reproduksi masalahnya
+- Layanan `failed` → `journalctl -u nama` buat lihat pesan penyebabnya
+- Cek siapa mengakses apa → `access.log`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "sudo tail -f /var/log/nginx/access.log", output: [
+      "192.168.1.5 - - [01/Jan/2024:10:00:01] \"GET / HTTP/1.1\" 200 1256",
+      "192.168.1.9 - - [01/Jan/2024:10:00:03] \"GET /style.css HTTP/1.1\" 200 843",
+      "192.168.1.9 - - [01/Jan/2024:10:00:05] \"GET /hilang HTTP/1.1\" 404 512",
+    ] },
+    { cmd: "journalctl -u nginx -n 3", output: [
+      "Jan 01 10:00:00 server systemd[1]: Started A high performance web server.",
+      "Jan 01 10:00:00 server nginx[812]: Starting nginx...",
+      "Jan 01 10:00:00 server nginx[812]: nginx started successfully",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Cari penyebab crash di `access.log` — itu cuma catatan request; penyebab error/gagal-start ada di
+  `error.log` (atau `journalctl -u nginx`); baca log yang tepat
+- Baca seluruh log raksasa dengan mata telanjang — bisa ribuan baris; saring dulu dengan `grep`
+  (mis. `grep 502`) atau ikuti live dengan `tail -f` sambil memicu masalahnya
+
+## Referensi
+
+Sumber: **NGINX Cookbook** (Derek DeJonghe) — Bab 14 (Debugging and Troubleshooting with Access
+Logs, Error Logs, and Request Tracing): `access.log`/`error.log`. **journalctl** dari systemd
+ditulis sebagai pelengkap standar Linux modern untuk log terpusat.
+
+Selanjutnya: **Kamar Tamu** — setelah bisa membaca log, kamu akan menyetel performa Nginx agar makin
+kencang (tuning).

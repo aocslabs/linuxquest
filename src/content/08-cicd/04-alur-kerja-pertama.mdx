@@ -1,0 +1,106 @@
+## Konteks Masalah
+
+Teori tentang event, workflow, dan action tak berarti sampai kamu benar-benar punya satu workflow yang
+jalan. Banyak pemula terhalang di sini karena mengira harus setup rumit di terminal, menaruh file di
+tempat yang salah, atau tak tahu bahwa workflow harus berada di folder khusus agar dikenali. Padahal
+GitHub bisa memandu dari browser. Bab ini membangun ban berjalan pertamamu dari nol supaya kamu tahu
+struktur minimal sebuah workflow yang benar-benar terpicu dan berjalan.
+
+## Cerita
+
+Teori udah cukup. Sekarang saatnya BENERAN bikin ban berjalan pertamamu — dan ternyata,
+kamu gak perlu buka terminal sama sekali buat mulai. Seluruh proses ini bisa dilakukan
+langsung dari browser, di antarmuka web GitHub.
+
+## Konsep
+
+- Repo yang BELUM PERNAH pakai Actions, begitu kamu buka tab **Actions**, otomatis diarahkan
+  ke halaman panduan awal (starter page) — GitHub bahkan menyarankan workflow SESUAI bahasa
+  kode di repomu (misal proyek Go dapat saran workflow Go).
+- **4 cara mulai workflow baru**: klik "Set up a workflow yourself", klik "Configure" pada
+  workflow yang disarankan, pilih dari daftar workflow lain lalu "Configure", atau bikin file
+  manual di `.github/workflows/`.
+- Workflow WAJIB berada di subdirektori `.github/workflows/` di repo — di luar itu gak akan
+  dikenali sebagai workflow.
+- **`workflow_dispatch`** = pemicu spesial yang nampilin TOMBOL di tab Actions buat jalanin
+  workflow secara MANUAL, gak harus nunggu event push/PR.
+
+## Mekanisme
+
+Yang membuat sebuah file YAML menjadi "workflow" adalah lokasinya: ia HARUS di `.github/workflows/`.
+Begitu kamu commit file itu ke branch default, GitHub langsung memindainya dan — jika klausul `on`-nya
+cocok dengan event commit (mis. `push`) — menyalakan runner dan menjalankannya. Struktur minimalnya
+selalu sama: `on` (kapan jalan), `jobs` (apa yang dikerjakan), dan di dalam tiap job `runs-on` (mesin
+apa) + `steps`. Langkah `actions/checkout` biasanya wajib pertama karena runner mulai kosong — ia perlu
+menarik isi repo dulu sebelum langkah lain bisa menyentuh kode. `workflow_dispatch` menambah tombol
+manual sehingga kamu bisa menjalankannya tanpa menunggu event alami.
+
+## Command
+
+Ini contoh workflow starter LENGKAP yang muncul di editor web GitHub (bukan diketik di
+terminal, tapi hasil klik "Configure" pada template "Simple Workflow"):
+
+```yaml
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - name: Run a one-line script
+        run: echo Hello, world!
+      - name: Run a multi-line script
+        run: |
+          echo Add other actions to build,
+          echo test, and deploy your project.
+```
+
+- `on` men-trigger workflow ini saat push ATAU pull request ke branch `main`, DITAMBAH
+  `workflow_dispatch` yang nampilin tombol "Run workflow" manual di tab Actions
+- `actions/checkout@v3` = step pertama yang WAJIB ada — menarik isi repomu ke runner sebelum
+  step lain jalan
+- Analoginya: resep dasar pabrik — bahan baku (checkout) diambil dulu, baru langkah berikutnya
+  diproses
+
+Setelah edit workflow di editor web, terapkan dengan klik tombol **"Commit changes"** di
+pojok kanan atas — muncul dialog buat pilih: commit langsung ke branch saat ini, atau lewat
+pull request. Begitu di-commit ke branch default (`main`), event `push` otomatis kepenuhi dan
+workflow langsung jalan — cek hasilnya di tab **Actions**.
+
+**Tips edit lebih nyaman:** buka file workflow di GitHub, tekan tombol `.` di keyboard — ini
+membuka editor VS Code penuh langsung di browser (atau ganti `github.com` jadi `github.dev`
+di URL manapun).
+
+**Kapan ini kepakai:**
+
+- Proyek baru belum punya CI sama sekali → buka tab Actions, pilih starter workflow yang
+  disarankan sesuai bahasa proyekmu
+- Mau jalankan workflow tanpa nunggu push/PR (buat prototyping/debug) → pastikan ada
+  `workflow_dispatch`, lalu klik tombol "Run workflow" di tab Actions
+- Edit YAML workflow butuh syntax highlighting penuh → tekan `.` buat buka editor VS Code
+  di browser, gak perlu clone ke lokal
+
+## Jebakan Umum
+
+- Menaruh file workflow di luar `.github/workflows/` — GitHub tak mengenalinya dan tak ada yang jalan;
+  lokasi foldernya wajib persis itu
+- Mengharap tombol "Run workflow" muncul tanpa menambahkan `workflow_dispatch` — trigger manual hanya
+  ada kalau kamu deklarasikan; tanpa itu workflow cuma jalan lewat event otomatis (push/PR)
+
+## Referensi
+
+Sumber: **Learning GitHub Actions** (Brent Laster) — Bab 4 (Bekerja dengan Alur Kerja): membuat
+workflow pertama lewat halaman panduan awal Actions, struktur workflow starter (`on`/`jobs`/
+`steps`/`workflow_dispatch`), commit lewat antarmuka web, memantau eksekusi di tab Actions,
+dan editor VS Code di browser (`.` atau `github.dev`).
+
+Selanjutnya: **Pekerja Shift** — kamu akan mengenal runner: mesin yang benar-benar menjalankan
+job workflow-mu.

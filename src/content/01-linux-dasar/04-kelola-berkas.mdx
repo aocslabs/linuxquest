@@ -1,0 +1,147 @@
+## Konteks Masalah
+
+Kamu mau ngedit file config penting, tapi takut salah dan gak bisa balik lagi. Atau kamu punya
+ratusan file log berserakan yang harus dirapikan ke satu folder. Ngeklik satu-satu di GUI bakal
+makan waktu berjam-jam, dan di server gak ada GUI-nya. Kamu butuh cara cepat buat menyalin,
+memindah, dan mengurus banyak file sekaligus — plus jaring pengaman sebelum menghapus sesuatu.
+
+## Cerita
+
+Di lorong-lorong dungeon ini kamu nemuin banyak **peti** — di dunia nyata, peti-peti itu adalah
+**file**. Tapi peti gak ada gunanya kalau cuma bisa dilihat. Kamu perlu jurus buat **membuat**
+peti baru, **menyalin**, **memindahkan**, dan — hati-hati — **menghancurkannya**.
+
+## Konsep
+
+Membuat, menyalin, memindahkan, menghapus — empat kata kerja yang bakal kamu pakai tiap hari.
+Satu senjata rahasia: **wildcard** (pencocokan pola) biar bisa mengurus banyak file sekaligus —
+`*` cocok berapa pun karakter, `?` cocok tepat satu karakter.
+
+Satu peringatan besar: di Linux **tidak ada recycle bin**. Sekali `rm`, hilang selamanya.
+
+## Mekanisme
+
+Saat kamu ketik `mv *.log arsip/`, yang mengembangkan `*.log` jadi daftar nama file adalah SHELL,
+bukan perintah `mv` — `mv` cuma menerima daftar yang sudah jadi. Ini penting: kalau polamu salah,
+`mv`/`rm` gak tahu apa-apa, dia cuma menjalankan daftar apa pun yang dikasih shell. Dan `rm` benar-
+benar melepas file dari sistem berkas tanpa memindahkannya ke "tempat sampah" mana pun — makanya
+gak ada tombol undo.
+
+## Command
+
+Bikin file kosong baru (atau perbarui waktunya kalau sudah ada):
+
+```bash
+touch catatan.txt
+```
+
+- `touch` bikin file kosong; sering dipakai buat "menandai" atau menyiapkan file
+- Analoginya: taruh selembar kertas kosong di meja
+
+Bikin folder baru, sekaligus bertingkat kalau perlu:
+
+```bash
+mkdir -p project/src/utils
+```
+
+- `mkdir` = *make directory*; `-p` bikin semua jalur sekaligus kalau belum ada
+- Analoginya: bangun rangkaian ruangan baru
+
+Salin file (asli tetap ada):
+
+```bash
+cp nginx.conf nginx.conf.backup
+```
+
+- `cp` = *copy*. Biasa dipakai buat backup sebelum mengedit config
+- Menyalin seluruh folder + isinya? Pakai `-r` (recursive): `cp -r project project-backup`
+- Analoginya: fotokopi dokumen (atau seluruh lemari arsip)
+
+Pindahkan file — dan ini juga cara **rename**:
+
+```bash
+mv catatan.txt arsip/
+```
+
+- `mv` = *move*. Rename? `mv nama-lama.txt nama-baru.txt`
+- Analoginya: angkat dokumen dari meja A ke meja B (atau tulis ulang labelnya)
+
+Salin/pindah banyak file sekaligus pakai wildcard:
+
+```bash
+mv *.log arsip/
+```
+
+- Semua file berakhiran `.log` pindah sekaligus dalam satu perintah
+- Analoginya: angkut semua dokumen berlabel sama sekaligus
+
+Hapus file — PERMANEN:
+
+```bash
+rm catatan.txt
+```
+
+- `rm` = *remove*. Gak ada tempat sampah — sekali hapus, hilang
+- Analoginya: bakar dokumen
+
+Hapus folder beserta seluruh isinya:
+
+```bash
+rm -rf folder/
+```
+
+- `-r` = recursive, `-f` = force (jangan tanya-tanya)
+- **PERINGATAN**: command paling berbahaya kalau salah target. `rm -rf /` bisa menghapus
+  seluruh sistem. Selalu cek dua kali sebelum menekan Enter
+
+Bikin **pintasan** ke file/folder lain (symbolic link):
+
+```bash
+ln -s /var/www/html/config.php config
+```
+
+- `ln -s` bikin symlink — "jalan pintas" yang nunjuk ke lokasi asli, gak menggandakan isi
+- Analoginya: pasang papan penunjuk arah, bukan memindahkan bangunannya
+
+**Kapan ini kepakai:**
+
+- Backup file config sebelum diedit: `cp config config.backup`
+- Rapikan log lama: `mv *.log /var/log/arsip/`
+- Bikin struktur folder project baru: `mkdir -p app/src app/public`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "touch catatan.txt" },
+    { cmd: "mkdir -p project/src" },
+    { cmd: "ls", output: "catatan.txt  project" },
+    { cmd: "cp catatan.txt catatan.backup" },
+    { cmd: "mv catatan.txt notes.txt" },
+    { cmd: "ls", output: "catatan.backup  notes.txt  project" },
+    { cmd: "rm catatan.backup" },
+    { cmd: "ls", output: "notes.txt  project" },
+  ]}
+/>
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "ln -s /var/www/html/config.php config" },
+    { cmd: "ls -l config", output: "lrwxrwxrwx 1 me me 28 Jan 1 10:05 config -> /var/www/html/config.php" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- `rm -rf` dengan target yang salah — gak ada tempat sampah di Linux, sekali jalan hilang selamanya;
+  yang paling ganas `rm -rf /` bisa menghapus seluruh sistem, jadi WAJIB cek dua kali sebelum Enter
+- Jalankan `rm *.log` tanpa cek dulu — kalau ada spasi salah ketik (`* .log`) polanya berubah drastis;
+  biasakan `ls *.log` dulu buat lihat apa yang bakal kena, baru ganti `ls` jadi `rm`
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 4 (Mengelola Berkas & Direktori):
+`cp`, `mv`, `mkdir`, `rm`, `ln`/`ln -s`, opsi `-r`/`-f`/`-p`, dan wildcard.
+
+Selanjutnya: **Kenali Senjata** — setelah bisa mengurus file, kamu akan belajar mengenali perintah
+itu sendiri: mana yang program, mana yang bawaan shell, dan cara baca manualnya.

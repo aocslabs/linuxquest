@@ -1,0 +1,125 @@
+## Konteks Masalah
+
+Butuh install sebuah aplikasi di server, tapi kamu gak mau berburu file installer di internet lalu
+pusing memasang satu-satu library yang dibutuhkannya (dan library yang dibutuhkan library itu, dst).
+Di Windows kamu klik-klik installer; di server Linux tanpa GUI itu gak bisa. Pengelola paket lahir
+buat menyelesaikan "neraka dependency" ini — satu perintah, semua kebutuhan diurus otomatis.
+
+## Cerita
+
+Petualang sejati gak menempa semua senjatanya sendiri dari nol — dia berbelanja ke **pasar
+barang**. Di Linux, pasar itu berisi ribuan aplikasi siap pakai yang tinggal dipasang dengan
+satu perintah, lengkap dengan segala kebutuhannya. Inilah sistem **pengelolaan paket**.
+
+## Konsep
+
+Tiap keluarga distribusi Linux punya "pasar"-nya sendiri:
+
+- **Debian/Ubuntu** — pakai `.deb`, dikelola dengan `apt` (tingkat tinggi) dan `dpkg` (tingkat rendah)
+- **RHEL/CentOS/Fedora** — pakai `.rpm`, dikelola dengan `rpm` (tingkat rendah) dan `dnf`/`yum`
+
+`apt`/`dnf` = "tolong carikan & pasangkan, urus semua kebutuhannya" (otomatis mengurus dependency).
+`dpkg`/`rpm` = "pasang file paket INI persis", tanpa mengurus dependency otomatis.
+
+## Mekanisme
+
+`apt`/`dnf` menyimpan KATALOG lokal berisi daftar semua paket yang tersedia di server repositori.
+`apt update` cuma menyegarkan katalog itu (belum menginstal apa pun); `apt install` membaca katalog,
+menghitung semua dependency yang dibutuhkan, mengunduh semuanya, lalu memasangnya berurutan. Karena
+semua paket resmi berasal dari repositori tepercaya dengan tanda tangan, kamu gak perlu berburu
+installer sembarangan di internet.
+
+## Command
+
+Perbarui daftar paket yang tersedia (Debian/Ubuntu):
+
+```bash
+sudo apt update
+```
+
+- Menyegarkan daftar katalog dari server paket, BUKAN meng-upgrade apa pun
+- Analoginya: perbarui katalog pasar sebelum belanja
+
+Pasang sebuah paket:
+
+```bash
+sudo apt install nginx
+```
+
+- `apt` otomatis memasang semua paket lain yang dibutuhkan (dependency)
+- Analoginya: beli senjata, toko otomatis kasih juga sarung dan tali penyangganya
+
+Perbarui semua paket terpasang ke versi terbaru:
+
+```bash
+sudo apt upgrade
+```
+
+- Meng-upgrade paket yang sudah terpasang berdasarkan katalog terbaru
+- Analoginya: tukar semua perlengkapan lama dengan versi terbaru di pasar
+
+Hapus sebuah paket:
+
+```bash
+sudo apt remove nginx
+```
+
+- Menghapus program tapi biasanya menyisakan file konfigurasinya
+- `apt purge nginx` menghapus TERMASUK file konfigurasi
+- Analoginya: kembalikan barang ke toko, tapi resep racikannya masih kamu simpan
+
+Cek info detail sebuah paket (Debian) atau daftar isi paket `.deb`:
+
+```bash
+dpkg -l | grep nginx
+```
+
+- `dpkg -l` menampilkan semua paket yang terpasang secara langsung (level rendah)
+- Analoginya: cek nota pembelian mentah, bukan ringkasan toko
+
+Setara di keluarga RHEL/Fedora — cari & pasang paket:
+
+```bash
+sudo dnf install nginx
+```
+
+- `dnf` (pengganti `yum`) berperan sama seperti `apt` di keluarga RPM
+- Analoginya: pasar sebelah kota, barangnya beda kemasan tapi konsepnya sama
+
+**Kapan ini kepakai:**
+
+- Setup server baru → `apt update && apt install <paket-yang-dibutuhkan>`
+- Aplikasi error karena versi lama → `apt upgrade`
+- Bersih-bersih paket yang gak dipakai lagi → `apt remove`/`apt purge`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "sudo apt update", output: [
+      "Hit:1 http://archive.ubuntu.com/ubuntu jammy InRelease",
+      "Reading package lists... Done",
+    ] },
+    { cmd: "sudo apt install nginx", output: [
+      "Reading package lists... Done",
+      "The following NEW packages will be installed: nginx",
+      "Setting up nginx (1.18.0-6ubuntu14) ...",
+    ] },
+    { cmd: "dpkg -l | grep nginx", output: "ii  nginx  1.18.0-6ubuntu14  amd64  small, powerful, scalable web/proxy server" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- `apt install` tanpa `apt update` dulu di server yang lama gak disentuh — katalognya usang, jadi
+  bisa gagal ambil paket atau dapat versi ketinggalan; biasakan `apt update` dulu
+- Kira `apt remove` menghapus bersih — dia sering menyisakan file konfigurasi; kalau mau benar-benar
+  bersih pakai `apt purge`
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 14 (Pengelolaan Paket): `apt`
+(update/install/upgrade/remove/purge), `dpkg -l`, dan gambaran keluarga RPM (`rpm`/`dnf`).
+
+Selanjutnya: **Peta Harta** — setelah bisa memasang software, kamu akan belajar mengelola media
+penyimpanan: mount disk, cek ruang, dan periksa kesehatan sistem berkas.

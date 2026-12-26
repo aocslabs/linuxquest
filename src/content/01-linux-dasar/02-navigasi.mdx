@@ -1,0 +1,128 @@
+## Konteks Masalah
+
+Kamu disuruh benerin config sebuah aplikasi, tapi filenya "ada di suatu tempat di server". Tanpa GUI
+dengan folder yang bisa diklik, kamu gak bisa cuma buka-buka jendela. Kamu bahkan gak tahu lagi ada
+di folder mana sekarang. Buta arah di terminal itu bikin frustrasi — dan itulah kenapa jurus
+navigasi (tahu posisi, lihat isi, pindah folder) adalah hal pertama yang harus dikuasai.
+
+## Cerita
+
+Sebelum bisa buka peti harta, lawan monster, atau menempa kunci, kamu harus kuasai jurus paling
+dasar dulu — **cara berjalan**: tahu kamu lagi berdiri di mana, bisa melihat sekeliling, dan bisa
+berpindah tempat. Ayo mulai langkah pertamamu di negeri Linux.
+
+## Konsep
+
+Bayangin sistem berkas Linux itu **pohon terbalik**: akarnya (**root**, ditulis `/`) ada di
+paling atas, cabang-cabangnya (folder) menjulur ke bawah. Setiap saat kamu selalu "berdiri" di
+dalam satu folder — itu namanya **direktori kerja saat ini** (*current working directory*).
+
+Dua cara menyebut alamat:
+
+- **Jalur absolut** — dimulai dari akar `/`, jelas dari titik nol (mis. `/usr/bin`)
+- **Jalur relatif** — dihitung dari posisimu sekarang (mis. `../etc` dari dalam `/usr`)
+
+Dua pintasan penting: `.` (satu titik) = folder ini sendiri; `..` (dua titik) = folder induk.
+
+## Mekanisme
+
+Shell selalu menyimpan satu variabel "kamu lagi di folder mana" (direktori kerja). Tiap perintah yang
+kamu jalankan dan tiap jalur relatif yang kamu ketik dihitung dari situ. `cd` cuma mengubah nilai
+variabel itu; `pwd` sekadar membacanya dan mencetaknya. Jadi berpindah folder itu bukan "membuka
+jendela baru" — cuma menggeser satu penanda posisi.
+
+## Command
+
+Ketik `pwd` buat nanya "saya sekarang di mana?":
+
+```bash
+pwd
+```
+
+- `pwd` = *print working directory*
+- Analoginya: buka Google Maps, lihat titik biru posisi kamu
+
+Lihat sekeliling — apa aja isi folder tempat kamu berdiri:
+
+```bash
+ls
+```
+
+- `ls` = *list*, nampilin isi folder
+- Bisa juga menyebut folder lain tanpa pindah: `ls /etc`
+- Analoginya: buka mata, lihat sekeliling ruangan
+
+Pindah ke folder lain pakai jalur absolut:
+
+```bash
+cd /usr/bin
+```
+
+- `cd` = *change directory*
+- Analoginya: jalan ke ruangan lain sambil sebut alamat lengkap
+
+Naik satu tingkat ke folder induk pakai jalur relatif:
+
+```bash
+cd ..
+```
+
+- Analoginya: keluar ruangan, balik ke lorong
+
+Capek jalan-jalan, mau langsung pulang ke home? Ketik `cd` doang, atau `cd ~`:
+
+```bash
+cd ~
+```
+
+- `~` = direktori home-mu; `cd` tanpa argumen juga langsung pulang
+- Analoginya: teleportasi langsung ke rumah
+
+Balik ke folder tempat kamu tadi berdiri:
+
+```bash
+cd -
+```
+
+- `cd -` = kembali ke direktori kerja sebelumnya
+- Analoginya: tombol "back" di browser, tapi buat lokasi
+
+**Kapan ini kepakai:**
+
+- Baru SSH ke server, bingung ada di mana → `pwd` dulu
+- Nyari file konfigurasi Nginx di `/etc/nginx` → `cd /etc/nginx` lalu `ls`
+- Bolak-balik antar dua folder saat kerja → `cd -`
+
+Catatan penting: nama file/folder di Linux **peka huruf besar-kecil** (`Folder1` beda dari
+`folder1`) — beda dari Windows.
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "pwd", output: "/home/student" },
+    { cmd: "ls", output: "Documents  Downloads  project" },
+    { cmd: "cd /var/www/html" },
+    { cmd: "pwd", output: "/var/www/html" },
+    { cmd: "cd .." },
+    { cmd: "pwd", output: "/var/www" },
+    { cmd: "cd ~" },
+    { cmd: "pwd", output: "/home/student" },
+    { cmd: "cd -", output: "/var/www" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Salah ketik huruf besar-kecil nama folder (`Documents` vs `documents`) — di Linux nama file peka
+  huruf, jadi `cd documents` gagal padahal foldernya `Documents` ada; beda dari Windows
+- Bingung kenapa jalur relatif "gak ketemu" padahal filenya ada — biasanya karena kamu lagi berdiri
+  di folder yang salah; `pwd` dulu buat pastikan posisi sebelum menyalahkan jalurnya
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 2 (Navigasi): `pwd`, `cd`, `ls`,
+jalur absolut vs relatif, serta pintasan `.`/`..`/`~`/`-`.
+
+Selanjutnya: **Jelajah Ruangan** — setelah bisa berpindah folder, kamu akan pakai `ls` yang lebih
+dalam buat mengintip detail isi tiap ruangan (ukuran, izin, tipe file).

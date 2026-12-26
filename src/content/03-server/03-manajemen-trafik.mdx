@@ -1,0 +1,118 @@
+## Konteks Masalah
+
+Kamu mau rilis fitur besar tapi takut ada bug yang meledak ke semua pengguna sekaligus. Atau API
+publikmu kena scraping/abuse dari satu klien yang membanjiri server dengan ribuan request. Melempar
+versi baru ke 100% pengguna langsung itu berisiko, dan membiarkan satu klien menghabiskan semua
+kapasitas bikin pengguna lain kena getahnya. Kamu butuh mengatur ATURAN lalu lintas: rilis bertahap,
+dan batasi laju per klien.
+
+## Cerita
+
+Gerbang kastilmu udah bisa bagi tamu ke banyak penjaga. Sekarang saatnya atur ATURAN lalu
+lintasnya: sebagian tamu diarahkan ke sayap baru kastil buat dicoba dulu (versi baru aplikasi), dan
+tamu yang kebanyakan minta hal yang sama dalam waktu singkat harus ditahan dulu biar gerbang
+gak kolaps.
+
+## Konsep
+
+- **`split_clients`** = bagi persentase klien ke tujuan berbeda — dasar dari *A/B testing* dan
+  *canary release* (rilis bertahap, geser persentase makin besar seiring waktu makin yakin).
+- **`limit_conn`** = batasi jumlah KONEKSI simultan per klien.
+- **`limit_req`** = batasi LAJU request per klien (mis. 3 request/detik).
+- Keduanya butuh **zona memori bersama** (`zone=nama:ukuran`) buat nyimpen data pelacakan tiap
+  klien.
+
+## Mekanisme
+
+`split_clients` mengambil sesuatu yang identik per klien (mis. alamat IP), meng-hash-nya jadi angka,
+lalu memetakan ke tujuan sesuai persentase — jadi klien yang sama selalu dapat versi yang sama
+(konsisten). Rate limiting bekerja beda: Nginx menyimpan penghitung per klien di "zona memori bersama"
+(`zone=nama:ukuran`) — tiap request menambah hitungan, dan kalau melewati batas (`rate`/jumlah koneksi),
+request ditolak. Zona memori inilah yang bikin Nginx bisa mengingat perilaku tiap klien tanpa database.
+
+## Command
+
+Bagi persentase klien ke dua versi aplikasi (canary release):
+
+```nginx
+split_clients "${remote_addr}AAA" $variant {
+    20.0%    "backendv2";
+    *        "backendv1";
+}
+server {
+    location / {
+        proxy_pass http://$variant;
+    }
+}
+```
+
+- `split_clients` hash alamat IP klien, lalu petakan ke `$variant` sesuai persentase
+- `*` = sisa persentase yang gak kesebut eksplisit (di sini 80% otomatis ke `backendv1`)
+- Analoginya: undi 20 dari 100 tamu buat coba sayap kastil baru, sisanya tetap ke sayap lama
+
+Batasi jumlah koneksi simultan per klien:
+
+```nginx
+limit_conn_zone $binary_remote_addr zone=limitbyaddr:10m;
+limit_conn_status 429;
+server {
+    location / {
+        limit_conn limitbyaddr 40;
+    }
+}
+```
+
+- Zona memori `limitbyaddr` (10MB) nyimpen data koneksi per alamat IP
+- Klien yang buka lebih dari 40 koneksi simultan ditolak dengan kode `429`
+- Analoginya: satu tamu maksimal boleh bawa 40 rombongan sekaligus lewat gerbang
+
+Batasi laju request per klien (rate limiting):
+
+```nginx
+limit_req_zone $binary_remote_addr zone=limitbyaddr:10m rate=3r/s;
+limit_req_status 429;
+server {
+    location / {
+        limit_req zone=limitbyaddr;
+    }
+}
+```
+
+- `rate=3r/s` = maksimal 3 request per detik per klien (dilacak dari alamat IP-nya)
+- Selalu set `limit_req_status` ke rentang `4xx` (bukan default `503`) — masalahnya di klien, bukan
+  server
+- Analoginya: satu tamu cuma boleh ketuk gerbang 3 kali per detik, lebih dari itu diusir sementara
+
+**Kapan ini kepakai:**
+
+- Rilis fitur besar tapi takut ada bug → `split_clients` buat canary release, geser persentase
+  bertahap sambil pantau error
+- API publik kena abuse/scraping berlebihan → `limit_req` buat batasi laju per IP
+- Satu klien buka ratusan koneksi bersamaan (bug client atau serangan) → `limit_conn` buat batasi
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "sudo nginx -t", output: "nginx: configuration file /etc/nginx/nginx.conf test is successful" },
+    { cmd: "curl -I http://kastil.example.com/", output: "HTTP/1.1 200 OK" },
+    { cmd: "for i in $(seq 1 10); do curl -o /dev/null -s -w '%{http_code}\\n' http://kastil.example.com/; done", output: [
+      "200", "200", "200", "429", "429",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Biarkan status penolakan default `503` untuk rate limit — `503` berarti "server error", padahal
+  masalahnya di klien yang kebanyakan request; set `limit_req_status 429` (kode 4xx) biar jujur
+- Set zona memori terlalu kecil untuk jumlah klien yang banyak — kalau penuh, pelacakan gagal; sesuaikan
+  ukuran zona (`:10m` dst) dengan perkiraan jumlah klien unik
+
+## Referensi
+
+Sumber: **NGINX Cookbook** (Derek DeJonghe) — Bab 3 (Traffic Management): `split_clients`
+(A/B testing & canary release), `limit_conn` (batas koneksi), `limit_req` (rate limiting).
+
+Selanjutnya: **Aula Utama** — setelah mengatur trafik, kamu akan mempercepat situs dengan caching
+konten skala besar.

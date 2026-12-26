@@ -1,0 +1,130 @@
+## Konteks Masalah
+
+Di awal belajar, semua orang di tim sering diberi akses admin penuh ke kluster — praktis, tapi bencana
+menunggu: satu perintah salah dari satu orang bisa menghapus objek produksi, dan kamu tak punya batas
+siapa boleh apa. Saat tim & kluster bertambah, kamu butuh memberi tiap orang/komponen wewenang seminimal
+yang mereka perlukan — dev cuma di namespace-nya, agen cuma membaca yang ia butuh. RBAC adalah sistem
+pangkat resmi Kubernetes untuk menegakkan batas itu.
+
+## Cerita
+
+Gak semua awak boleh perintahkan hal yang sama — kapten beda wewenang dari kelasi. Kubernetes
+punya sistem pangkat resmi buat itu: **RBAC** (Role-Based Access Control), buku pangkat yang
+nentuin siapa boleh ngapain.
+
+## Konsep
+
+- Tiap request ke Kubernetes MELALUI 2 fase: **otentikasi** (siapa kamu?) lalu **otorisasi**
+  (kamu boleh lakuin ini gak?). Gagal otorisasi = HTTP 403.
+- **2 jenis identitas**: **user account** (manusia/otomasi luar kluster) dan **service account**
+  (dikelola Kubernetes sendiri, biasanya buat komponen DI DALAM kluster).
+- **Role** = sekumpulan KEMAMPUAN abstrak (mis. "boleh bikin Pod & Service"). **RoleBinding** =
+  penugasan role itu ke identitas tertentu.
+- **Scope namespace vs cluster**: **Role**+**RoleBinding** cuma berlaku SATU namespace;
+  **ClusterRole**+**ClusterRoleBinding** berlaku SELURUH kluster.
+- **Kata kerja (verbs)** RBAC = aksi yang diizinkan: `create`, `delete`, `get`, `list`, `patch`,
+  `update`, `watch`, `proxy` — mirip metode HTTP (POST/DELETE/GET/dst).
+- **PENTING**: siapa pun yang bisa jalanin kode SEMBARANGAN di kluster efektif punya akses
+  ROOT ke seluruh kluster — RBAC penting tapi BUKAN satu-satunya lapisan keamanan.
+
+## Mekanisme
+
+Tiap request ke API server melewati dua fase berurutan: **otentikasi** (membuktikan siapa kamu —
+user account atau service account) lalu **otorisasi** (apakah identitas itu boleh melakukan aksi ini).
+RBAC menjawab fase kedua dengan menggabungkan tiga hal: **Role** mendaftar aksi yang diizinkan (verbs
+seperti `get`/`create`/`delete` pada resource tertentu), dan **RoleBinding** menempelkan role itu ke
+identitas. Cakupannya ditentukan jenisnya: Role/RoleBinding hanya berlaku di satu namespace, sedangkan
+ClusterRole/ClusterRoleBinding se-kluster. Kalau tak ada binding yang mengizinkan aksimu, API server menolak dengan HTTP 403.
+
+## Command
+
+Definisikan Role — kemampuan bikin/ubah Pod & Service DI SATU namespace:
+
+```yaml
+kind: Role
+apiVersion: rbac.authorization.k8s.io/v1
+metadata:
+  namespace: default
+  name: pod-and-services
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "services"]
+    verbs: ["create", "delete", "get", "list", "patch", "update", "watch"]
+```
+
+- Analoginya: daftar wewenang tertulis — "boleh perintah kapal & layanan di pelabuhan ini"
+
+Ikat Role ke user & group pakai RoleBinding:
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  namespace: default
+  name: pods-and-services
+subjects:
+  - kind: User
+    name: alice
+    apiGroup: rbac.authorization.k8s.io
+  - kind: Group
+    name: mydevs
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: Role
+  name: pod-and-services
+  apiGroup: rbac.authorization.k8s.io
+```
+
+- `subjects` = siapa yang dapet wewenang; `roleRef` = wewenang yang mana
+- Analoginya: surat pengangkatan pangkat — "Alice dan grup mydevs resmi dapet wewenang ini"
+
+Terapkan Role & RoleBinding:
+
+```bash
+kubectl apply -f role.yaml
+kubectl apply -f rolebinding.yaml
+```
+
+- Analoginya: sahkan buku pangkat, resmi berlaku
+
+Cek apakah IDENTITASMU SENDIRI boleh lakukan aksi tertentu:
+
+```bash
+kubectl auth can-i create pods
+kubectl auth can-i get pods --subresource=logs
+```
+
+- Cara cepat verifikasi wewenang tanpa coba-coba dan gagal
+- Analoginya: tanya langsung ke buku pangkat — "aku boleh perintah ini gak?"
+
+**Kapan ini kepakai:**
+
+- Tim dev butuh akses TERBATAS cuma ke namespace mereka → Role + RoleBinding (namespace-scoped)
+- Ada peran yang harus berlaku LINTAS namespace (mis. admin kluster) → ClusterRole +
+  ClusterRoleBinding
+- Sebelum kasih akses ke seseorang, mau tes dulu → `kubectl auth can-i`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "kubectl apply -f role.yaml", output: "role.rbac.authorization.k8s.io/pod-and-services created" },
+    { cmd: "kubectl auth can-i create pods", output: "yes" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Memberi ClusterRole `cluster-admin` ke user/service account demi cepat — itu akses root ke seluruh
+  kluster; beri wewenang paling sempit yang cukup (least privilege), pakai Role namespace bila memungkinkan
+- Mengira RBAC saja mengamankan kluster — siapa pun yang bisa menjalankan kode sembarangan di kluster
+  praktis punya akses root; RBAC satu lapisan, bukan satu-satunya (butuh juga isolasi node, policy, dll)
+
+## Referensi
+
+Sumber: **Kubernetes: Up & Running** (Burns, Beda, Hightower, Evenson) — Bab 14 (Kontrol Akses
+Berbasis Peran untuk Kubernetes): otentikasi vs otorisasi, identitas user/service account,
+Role/RoleBinding vs ClusterRole/ClusterRoleBinding, kata kerja RBAC, dan `kubectl auth can-i`.
+
+Selanjutnya: **Jaring Komunikasi Armada** — setelah akses diatur, kamu akan mengenal service mesh
+untuk mengelola komunikasi antar-layanan.

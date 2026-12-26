@@ -1,0 +1,73 @@
+## Konteks Masalah
+
+Teori GDPR terdengar jelas sampai kamu harus benar-benar menerapkannya — lalu muncul pertanyaan sulit:
+di mana SAJA data pribadi seorang pengguna tersimpan? Bagaimana memakai data produksi untuk testing tanpa
+melanggar privasi? Bagaimana membuktikan kepatuhan ke auditor? Banyak tim mengira "hapus nama = anonim"
+atau lupa data pribadi juga nyangkut di log, cache, dan backup — kesalahan yang bisa berujung denda besar.
+Bab ini menutup teori GDPR dengan lima studi kasus praktis penerapan kepatuhan di sistem nyata.
+
+## Cerita
+
+Sidang kepatuhan itu nyata — regulasi privasi Eropa (GDPR) punya gigi tajam kalau dilanggar.
+Bab ini nutup teori GDPR dari bab-bab sebelumnya dengan 5 studi kasus PRAKTIS: gimana
+benar-benar menerapkan kepatuhan itu di sistem nyata.
+
+## Konsep
+
+- **Persyaratan Keamanan GDPR** — rekap syarat inti dari Bab 4: PIA, atribut data privasi,
+  dan tanggung jawab pengolah vs pengendali data.
+- **Studi Kasus 1 — Penelusuran data pribadi** — cara melacak KEMANA saja data pribadi
+  seorang pengguna tersebar di sistem (database, log, cache, backup).
+- **Studi Kasus 2 — Anonimisasi basis data** — teknik menyamarkan data pribadi di database
+  supaya gak bisa dilacak balik ke individu aslinya, tapi data tetap berguna buat analisis.
+- **Studi Kasus 3 — Persetujuan cookie** — implementasi consent (persetujuan) pengguna
+  sebelum cookie/tracking dipasang di browser mereka.
+- **Studi Kasus 4 — Pustaka penyamaran data** — pakai library siap pakai buat masking data
+  sensitif secara konsisten di seluruh sistem, gak perlu bikin logic masking sendiri
+  berulang-ulang.
+- **Studi Kasus 5 — Evaluasi status privasi situs web** — cara AUDIT sebuah situs web buat
+  menilai seberapa patuh dia terhadap prinsip privasi GDPR.
+
+## Mekanisme
+
+Kelima studi kasus menerapkan satu prinsip: kamu tak bisa melindungi data yang alirannya tak kamu pahami.
+Karena itu langkah pertama (penelusuran) memetakan ke mana data pribadi tersebar — bukan cuma database
+utama, tapi juga log, cache, dan backup tempat data diam-diam menumpuk. Anonimisasi bekerja dengan
+menyamarkan data agar tak bisa ditarik balik ke individu — tapi menghapus nama saja tak cukup, karena
+KOMBINASI atribut lain masih bisa menunjuk orang yang sama (re-identification), jadi anonimisasi yang baik
+harus tahan terhadap penyilangan data. Persetujuan cookie menegakkan bahwa tracking hanya dipasang setelah
+pengguna setuju, pustaka masking menjaga penyamaran konsisten di seluruh sistem, dan audit privasi menilai kepatuhan secara menyeluruh.
+
+## Command
+
+Bab ini adalah kumpulan studi kasus penerapan, tanpa satu tool CLI tunggal yang jadi fokus.
+Yang perlu kamu bawa:
+
+- Penelusuran data pribadi harus mencakup SEMUA tempat data itu bisa nyangkut — bukan cuma
+  database utama, tapi juga log, cache, dan backup
+- Anonimisasi yang baik harus tahan terhadap USAHA PENARIKAN KEMBALI (re-identification) —
+  sekadar hapus nama aja gak cukup kalau kombinasi data lain masih bisa nunjuk ke orang yang
+  sama
+
+**Kapan ini kepakai:**
+
+- Diminta buktikan kepatuhan GDPR ke auditor → mulai dari studi kasus 1 (penelusuran data)
+  buat petakan semua tempat data pribadi tersimpan
+- Butuh data produksi buat testing tapi gak boleh pakai data pribadi asli → terapkan
+  anonimisasi database dari studi kasus 2
+
+## Jebakan Umum
+
+- Menelusuri data pribadi hanya di database utama — data juga nyangkut di log, cache, dan backup, jadi
+  penghapusan/perlindungan yang tak mencakup semuanya tetap melanggar; petakan seluruh tempat data mengalir
+- Mengira menghapus nama = anonim — kombinasi atribut lain masih bisa me-re-identifikasi individu;
+  anonimisasi harus tahan penyilangan data, bukan sekadar mencabut satu kolom
+
+## Referensi
+
+Sumber: **Hands-On Security in DevOps** (Tony Hsu) — Bab 19 (Studi Kasus Kepatuhan GDPR):
+persyaratan keamanan GDPR, dan 5 studi kasus (penelusuran data pribadi, anonimisasi basis
+data, persetujuan cookie, pustaka penyamaran data, evaluasi status privasi situs web).
+
+Selanjutnya: **Wejangan Sang Jenderal** — misi penutup Markas Keamanan: rangkuman tantangan &
+tips DevSecOps per peran sebelum menghadapi Boss Fight.

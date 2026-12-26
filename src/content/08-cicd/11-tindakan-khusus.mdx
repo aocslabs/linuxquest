@@ -1,0 +1,110 @@
+## Konteks Masalah
+
+Setelah beberapa workflow, kamu akan sadar menyalin urutan langkah yang sama berulang — setup, lint,
+build, upload — di banyak repo. Tiap kali logikanya berubah, kamu harus menambal di semua tempat, dan
+mereka perlahan lepas sinkron. Kadang juga tak ada action Marketplace yang pas persis kebutuhanmu. Kamu
+butuh cara membungkus langkah-langkahmu sendiri jadi satu action yang bisa dipanggil satu baris dan
+dipelihara di satu tempat. Bab ini mengajarkan membuat action-mu sendiri.
+
+## Cerita
+
+Selama ini kamu pakai action bikinan orang lain. Sekarang giliranmu jadi tukang bikin mesin di
+**bengkel custom** — packing sekumpulan langkah jadi action-mu sendiri, siap dipakai ulang atau
+bahkan dipublikasikan.
+
+## Konsep
+
+- **Anatomi wajib sebuah action**: repo GitHub sendiri, nama unik, versi (tag/release), file
+  README, dan file **`action.yml`**/`action.yaml` — yang terakhir ini yang bikin repo BISA
+  dipakai sebagai action.
+- File `action.yml` berisi: `name`, `description`, `author` (opsional tapi disarankan), `inputs`,
+  `outputs`, `runs` (cara eksekusi), dan `branding` (ikon+warna, opsional).
+- **Tiga jenis action**:
+  1. **Composite** — gabungan beberapa step (mirip step biasa di workflow), paling gampang dibuat
+  2. **Docker container** — jalan di dalam kontainer Docker, isolasi penuh
+  3. **JavaScript** — jalan langsung di runner pakai Node.js, paling cepat startup-nya
+- Action bisa dijalankan langsung di runner ATAU di dalam kontainer Docker — fleksibel sesuai
+  kebutuhan isolasi.
+
+## Mekanisme
+
+Yang mengubah repo biasa jadi action adalah `action.yml` di root-nya: file itu mendeklarasikan `inputs`,
+`outputs`, dan `runs` (bagaimana action dijalankan). Bidang `runs.using` menentukan jenisnya — `composite`
+merangkai beberapa step seperti mini-workflow, `docker` menjalankan langkah di dalam kontainer untuk
+isolasi penuh, `node`/JavaScript berjalan langsung di runner untuk startup tercepat. Saat workflow lain
+menulis `uses: kamu/action@v1`, GitHub mengambil repo action pada versi itu, membaca `action.yml`, lalu
+menjalankan sesuai `runs`. Karena logikanya kini hidup di satu repo berversi, perbaikan cukup dilakukan
+sekali dan semua pemakai tinggal menaikkan versinya — bukan menambal salinan di banyak workflow.
+
+## Command
+
+Contoh struktur `action.yml` untuk sebuah composite action:
+
+```yaml
+name: 'Cache'
+description: 'Menyimpan artefak seperti dependensi ke dalam cache'
+author: 'GitHub'
+inputs:
+  path:
+    description: 'Daftar berkas/direktori yang disimpan'
+    required: true
+  key:
+    description: 'Kunci untuk memulihkan dan menyimpan cache'
+    required: true
+outputs:
+  cache-hit:
+    description: 'Boolean, true kalau ada kecocokan cache'
+runs:
+  using: 'composite'
+  steps:
+    - run: echo "Menyimpan cache..."
+      shell: bash
+branding:
+  icon: 'archive'
+  color: 'gray-dark'
+```
+
+- `runs.using: 'composite'` = jenis action gabungan; `steps` di dalamnya mirip persis `steps`
+  workflow biasa
+- `inputs`/`outputs` = kontrak antarmuka — apa yang bisa diterima & dikembalikan action ini
+- Analoginya: cetak biru mesin custom — bahan masuk (input), hasil keluar (output), dan cara
+  kerjanya (runs)
+
+Gabungkan beberapa step jadi satu action reusable (pola composite):
+
+```yaml
+runs:
+  using: "composite"
+  steps:
+    - run: echo "Langkah 1"
+      shell: bash
+    - run: echo "Langkah 2"
+      shell: bash
+```
+
+- Setiap step composite WAJIB sebutkan `shell:` secara eksplisit
+- Analoginya: rakit beberapa alat kecil jadi satu mesin gabungan yang bisa dipanggil sekali saja
+
+**Kapan ini kepakai:**
+
+- Beberapa step sering diulang di banyak workflow → bungkus jadi composite action, panggil
+  sekali lewat `uses`
+- Butuh isolasi lingkungan penuh (dependency sistem spesifik) → pilih Docker container action
+- Butuh startup cepat & akses langsung ke toolkit Actions → pilih JavaScript action
+- Sebelum bikin dari nol → cek dulu Actions Marketplace, mungkin sudah ada yang cocok
+
+## Jebakan Umum
+
+- Lupa `shell:` di tiap step composite action — step-nya gagal karena composite mewajibkan shell
+  disebut eksplisit (tidak seperti workflow biasa)
+- Merilis action tanpa tag versi yang jelas dan menyuruh orang pakai `@main` — tiap perubahanmu
+  langsung mengubah workflow semua pemakai; rilis tag versi (mis. `@v1`) supaya mereka bisa memilih kapan naik
+
+## Referensi
+
+Sumber: **Learning GitHub Actions** (Brent Laster) — Bab 11 (Membuat Tindakan Kustom):
+anatomi action (`action.yml`, README, versi), tiga jenis action (composite/Docker/JavaScript),
+struktur `inputs`/`outputs`/`runs`/`branding`, dan contoh composite action.
+
+Selanjutnya: **Jalur Perakitan Lanjutan** — kamu akan menyusun workflow yang lebih kompleks:
+reusable workflow, job bergantung, dan environment.

@@ -1,0 +1,110 @@
+## Konteks Masalah
+
+Setelah semua yang kamu pelajari, muncul pertanyaan wajar: apakah Docker masih relevan? Banyak orang
+salah kaprah saat Kubernetes menghentikan `dockershim` dan mengira "Docker mati". Selain itu, mesin
+dev-mu kini penuh sisa kontainer & image latihan yang diam-diam memakan puluhan gigabyte. Misi penutup
+ini merangkum mengapa Docker tetap penting sebagai alat pengembang dan memberi cara membersihkan
+dermaga sebelum kamu berlayar ke Kubernetes.
+
+## Cerita
+
+Pelayaran terakhir di Pelabuhan Container. Kamu udah jelajahi seluruh ekosistem Docker — dari
+konsep dasar, install, jalanin kontainer, bangun image sendiri, sampai klaster skala besar. Sebelum
+lanjut ke pelabuhan berikutnya (Kubernetes), mari rangkum kenapa semua ini penting, dan kenapa
+Docker tetap relevan meski ekosistem kontainer terus berkembang.
+
+## Konsep
+
+- **Docker gak "mati" waktu Kubernetes hentikan `dockershim` (2020-2022).** Itu cuma soal
+  Kubernetes ganti cara bicara ke runtime kontainer (CRI) — Docker tetap alat pengembang yang kuat,
+  cuma gak lagi jadi runtime LANGSUNG di node Kubernetes produksi.
+- **Docker itu alat pengembang, bukan cuma komponen produksi.** Kekuatan sejatinya ada di
+  penyederhanaan seluruh alur kerja: kemas, uji, kirim — dalam satu ekosistem alat yang konsisten.
+- **Masalah yang diselesaikan Docker**: environment yang beda-beda antar deploy, proses build
+  usang yang butuh banyak serah-terima tim, kelola versi dependensi bentrok di satu mesin, kelola
+  banyak distro Linux, proses deploy custom per aplikasi.
+- **Registry sebagai titik serah-terima** menyederhanakan komunikasi dev↔ops — image yang
+  sudah jadi TIDAK PERLU tahu siapa yang akan menjalankannya nanti.
+
+## Mekanisme
+
+Docker menyimpan semua yang pernah kamu buat — kontainer berhenti, image lama, jaringan, dan cache
+build — dan tidak membersihkannya otomatis, karena mengasumsikan kamu mungkin masih membutuhkannya.
+Itu sebabnya disk perlahan penuh. `docker system prune` menyapu yang jelas-jelas tak terpakai (kontainer
+berhenti, image *dangling*, cache), sedangkan `prune -a` lebih agresif menghapus semua image yang tak
+sedang dipakai kontainer mana pun. Soal `dockershim`: yang dihentikan cuma jembatan agar Kubernetes
+memakai Docker sebagai runtime node — Docker sendiri tetap utuh sebagai alat build/uji/kirim, karena
+image OCI yang ia hasilkan tetap dijalankan runtime apa pun.
+
+## Command
+
+Pastikan seluruh setup Docker-mu masih sehat sebelum lanjut ke area berikutnya:
+
+```bash
+docker version && docker system info
+```
+
+- Kombo penutup: cek versi komponen + kondisi server, sama kayak langkah pertama waktu kamu
+  baru mulai bab 1
+- Analoginya: cek ulang seluruh instrumen kapal sebelum berlayar ke pelabuhan berikutnya
+
+Bersihkan sisa-sisa latihan sebelum lanjut (cara termudah, satu perintah):
+
+```bash
+docker system prune
+```
+
+- Menghapus SEMUA kontainer yang sudah berhenti, jaringan yang gak dipakai kontainer manapun,
+  image yang *dangling* (terputus), dan cache build — minta konfirmasi `y/N` dulu sebelum jalan
+- Buat hapus SEMUA image yang gak terpakai (bukan cuma yang dangling), tambahkan `-a`:
+  `docker system prune -a`
+- Analoginya: bersih-bersih dermaga sebelum kapal baru datang
+
+Kalau butuh lebih presisi, hapus kontainer/image secara spesifik:
+
+```bash
+docker container rm $(docker container ls -a -q)
+docker image rm $(docker images -q)
+```
+
+- Baris pertama hapus SEMUA kontainer di host-mu; baris kedua hapus SEMUA image — keduanya
+  pakai `-q` (quiet, cuma ID) buat nyuplai daftar ID ke perintah `rm`
+- Bisa juga disaring lebih spesifik, mis. `docker container ls -a -q --filter 'exited!=0'`
+  buat kontainer yang keluar dengan status error saja
+- Analoginya: daripada bongkar seluruh gudang, pilih rak mana saja yang mau dikosongkan
+
+**Kapan ini kepakai:**
+
+- Rutin bersihin mesin dev yang penuh kontainer/image latihan lama → `docker system prune`
+- Mesin CI yang harus bersih total tiap build → `docker system prune -a` (lebih agresif)
+- Cuma mau bersihin kontainer yang gagal/error, bukan semuanya → filter `exited!=0`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "docker system prune", output: [
+      "PERINGATAN! Perintah ini akan menghapus:",
+      "  - semua kontainer yang telah dihentikan",
+      "  - semua gambar yang terputus",
+      "Apakah Anda yakin ingin melanjutkan? [y/N] y",
+      "Total ruang yang dipulihkan: 1.385GB",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Menjalankan `docker system prune -a` di mesin yang juga menjalankan kontainer penting — ia menghapus
+  semua image yang tak sedang dipakai, dan build/pull ulang bisa lama; pastikan tahu apa yang hilang sebelum menjalankannya
+- Mengira "Docker mati" karena `dockershim` dihentikan — yang berhenti cuma cara Kubernetes memakai
+  Docker sebagai runtime node; Docker tetap alat build/uji/kirim yang relevan
+
+## Referensi
+
+Sumber: **Docker: Up & Running** (Kane & Matthias) — Bab 5 (Bekerja dengan Kontainer):
+`docker system prune`/`prune -a`, dan menghapus kontainer/image secara spesifik lewat
+`docker container rm $(docker container ls -a -q)` / `docker image rm $(docker images -q)`.
+
+Selanjutnya: **BOSS FIGHT — Pelabuhan Container** — uji seluruh ilmu Docker-mu (14 bab) di boss
+untuk membuka Area 7 (Armada Kubernetes).

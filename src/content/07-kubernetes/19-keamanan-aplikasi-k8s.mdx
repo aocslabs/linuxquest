@@ -1,0 +1,120 @@
+## Konteks Masalah
+
+Secara default banyak kontainer berjalan sebagai root dengan filesystem yang bisa ditulis — dan itu
+berbahaya: kalau penyerang berhasil menembus aplikasimu, mereka mewarisi hak itu dan bisa mencoba
+"kabur" dari kontainer untuk menguasai node. Satu image yang disusupi tanpa pembatasan bisa jadi pintu
+masuk ke seluruh kluster. Kamu butuh cara membatasi apa yang boleh dilakukan proses di dalam Pod —
+menolak root, mengunci filesystem, mencegah eskalasi privilege. Itulah SecurityContext.
+
+## Cerita
+
+Kapal butuh **baju zirah** sebelum ke medan perang. Kubernetes punya banyak API keamanan
+buat itu, dan intinya ada di satu tempat: **SecurityContext** — pengaturan yang batasin apa yang
+BOLEH dan GAK BOLEH dilakuin proses di dalam Pod-mu.
+
+## Konsep
+
+- **2 konsep kunci**: **pertahanan berlapis** (defense in depth — banyak lapisan kontrol
+  keamanan, bukan satu) dan **prinsip hak akses minimal** (kasih beban kerja HANYA akses yang
+  dia BENERAN butuh).
+- **SecurityContext** bisa diatur di level **Pod** ATAU **kontainer** — kalau DUA-duanya diatur,
+  level KONTAINER menang (prioritas lebih tinggi).
+- Kontrol utama: `runAsNonRoot` (TOLAK jalan sebagai root), `runAsUser`/`runAsGroup` (paksa
+  UID/GID tertentu), `allowPrivilegeEscalation: false` (cegah proses dapet privilege LEBIH
+  BESAR dari induknya), `readOnlyRootFilesystem: true` (filesystem cuma bisa DIBACA, gak bisa
+  ditulis).
+- **Kontrol tingkat OS** (khusus Linux): **Capabilities** (izin granular, mis. `NET_ADMIN`,
+  daripada `privileged: true` yang setara akses root PENUH), **AppArmor**, **Seccomp** (filter
+  syscall), **SELinux**.
+
+## Mekanisme
+
+SecurityContext menerjemahkan pengaturan YAML-mu jadi batasan yang dipaksakan kernel Linux saat
+kontainer dijalankan: `runAsUser` menyetel UID proses, `readOnlyRootFilesystem` me-mount root sebagai
+read-only, `allowPrivilegeEscalation: false` mengaktifkan bit `no_new_privs` agar proses tak bisa
+mendapat privilege lebih dari induknya. Kontrol OS lain (Capabilities, Seccomp, AppArmor, SELinux)
+menambah lapisan: Capabilities memberi izin granular (mis. `NET_ADMIN`) alih-alih `privileged` yang
+setara root penuh, Seccomp memfilter syscall yang boleh dipanggil. Karena bisa diatur di level Pod
+maupun kontainer, dan level kontainer menang saat konflik, kamu bisa menetapkan baseline lalu memperketat per-kontainer.
+
+## Command
+
+Manifest Pod dengan SecurityContext lengkap:
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: kuard
+spec:
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 3000
+    fsGroup: 2000
+  containers:
+    - image: gcr.io/kuar-demo/kuard-amd64:blue
+      name: kuard
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        privileged: false
+```
+
+- SecurityContext level Pod (`runAsNonRoot`, dll) berlaku default; level kontainer (`allowPrivilegeEscalation`, dll) OVERRIDE kalau ada konflik
+- Analoginya: baju zirah standar armada (level Pod) + zirah tambahan spesifik tiap prajurit
+  (level kontainer)
+
+Terapkan Pod, lalu cek DARI DALAM kontainer apakah pengaturan beneran berlaku:
+
+```bash
+kubectl create -f kuard-pod-securitycontext.yaml
+kubectl exec -it kuard -- ash
+```
+
+Di dalam shell:
+
+```bash
+id            # uid=1000 gid=3000 groups=2000
+touch file    # touch: file: Sistem berkas hanya baca
+```
+
+- `id` buktiin proses BENERAN jalan dengan UID/GID yang diatur; `touch file` GAGAL karena
+  filesystem read-only
+- Analoginya: cek langsung ke prajurit — beneran pakai zirah yang diperintahkan atau enggak
+
+**Kapan ini kepakai:**
+
+- SEMUA Pod produksi → minimal `runAsNonRoot: true` + `allowPrivilegeEscalation: false` +
+  `readOnlyRootFilesystem: true` sebagai baseline
+- Butuh izin OS spesifik (mis. atur network) TANPA privileged penuh → pakai `capabilities`
+  granular (mis. `NET_ADMIN`), BUKAN `privileged: true`
+- Verifikasi kebijakan security beneran diterapkan, bukan cuma di YAML → `kubectl exec` masuk
+  dan cek `id`/coba operasi terlarang
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "kubectl exec -it kuard -- ash", output: "/ $" },
+    { cmd: "id", output: "uid=1000 gid=3000 groups=2000" },
+    { cmd: "touch file", output: "touch: file: Read-only file system" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Memakai `privileged: true` demi cepat saat butuh satu izin OS kecil — itu memberi akses setara root
+  penuh ke node; berikan `capabilities` granular (mis. `NET_ADMIN`) yang benar-benar dibutuhkan saja
+- Menganggap SecurityContext di YAML pasti berlaku tanpa memverifikasi — kesalahan bisa membuatnya
+  diabaikan; buktikan dengan `kubectl exec` lalu cek `id`/coba operasi terlarang di dalam kontainer
+
+## Referensi
+
+Sumber: **Kubernetes: Up & Running** (Burns, Beda, Hightower, Evenson) — Bab 19 (Mengamankan
+Aplikasi di Kubernetes): pertahanan berlapis, hak akses minimal, SecurityContext
+(`runAsNonRoot`/`runAsUser`/`allowPrivilegeEscalation`/`readOnlyRootFilesystem`), dan kontrol OS
+(Capabilities/AppArmor/Seccomp/SELinux).
+
+Selanjutnya: **Hukum Laut** — setelah mengamankan Pod, kamu akan menegakkan kebijakan & tata kelola
+di seluruh kluster.

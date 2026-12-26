@@ -1,0 +1,91 @@
+## Konteks Masalah
+
+Kamu baru setup sebuah server tapi gak bisa diakses dari luar sama sekali. Masalahnya di mana? Kartu
+jaringannya mati? IP-nya salah? Atau gateway-nya keliru? Tanpa tahu identitas jaringan mesinmu
+sendiri — alamat IP apa, pintu mana yang aktif, jalur keluarnya ke mana — kamu cuma bisa menebak-nebak.
+Langkah pertama debug jaringan selalu: kenali dulu konfigurasi mesinmu sendiri.
+
+## Cerita
+
+Sebelum berlayar lebih jauh, kamu harus tahu identitas kapalmu sendiri: di koordinat mana kamu
+berlabuh sekarang, dan lewat jalur mana kapalmu keluar menuju laut lepas. Alat buat itu namanya
+**`ip`** — pengganti modern `ifconfig` yang sudah lama pensiun.
+
+## Konsep
+
+- **`ip`** = alat konfigurasi jaringan serbaguna, memanfaatkan fitur jaringan kernel Linux modern.
+- Sintaksnya: `ip [opsi] objek [perintah]` — objek yang sering dipakai: `address` (disingkat `a`)
+  dan `route` (disingkat `r`).
+- **Antarmuka** (*interface*) = "pintu" jaringan fisik/virtual di komputermu (`lo`, `eth0`, dll).
+- **Gateway/rute default** = alamat yang jadi tujuan semua paket yang gak tahu harus ke mana.
+
+## Mekanisme
+
+Kernel Linux menyimpan konfigurasi jaringan dalam dua tabel: daftar antarmuka (pintu jaringan) beserta
+alamat IP-nya, dan tabel rute (aturan "paket ke tujuan X keluar lewat pintu mana"). `ip a` cuma membaca
+tabel pertama, `ip route` membaca yang kedua. Saat kamu kirim paket ke suatu alamat, kernel mengecek
+tabel rute buat memilih pintu keluar; kalau gak ada rute cocok, paket dikirim ke gateway default.
+
+## Command
+
+Lihat semua antarmuka jaringan + alamat IP-nya:
+
+```bash
+ip address show
+```
+
+- Bisa disingkat `ip a` — perintah `show` adalah default kalau tidak ditulis
+- `lo` = *loopback*, antarmuka virtual buat komputer "ngobrol dengan dirinya sendiri"
+- `eth0`/`enp1s0` (awalan `en` = Ethernet) = antarmuka kabel; `wlp2s0` (awalan `wl` = wireless) = WiFi
+- Baris `inet ...` di tiap antarmuka adalah alamat IPv4-nya — cari `state UP` + `inet` valid untuk
+  konfirmasi kartu jaringan aktif dan dapat alamat
+- Analoginya: cek koordinat GPS kapalmu sendiri, dan lihat pintu mana yang lagi kebuka
+
+Lihat tabel rute (jalur keluar paket):
+
+```bash
+ip route show
+```
+
+- Baris `default via ...` = gateway default, tujuan semua lalu lintas yang tidak cocok rute lain
+- Alamat jaringan yang berakhiran `.0` (mis. `192.168.1.0/24`) mewakili seluruh jaringan lokal, bukan
+  satu host
+- Analoginya: peta jalur keluar dari pelabuhan rumahmu menuju laut lepas
+
+**Kapan ini kepakai:**
+
+- Server baru gak bisa diakses dari luar → cek `ip a` dulu, pastikan antarmuka `state UP` dan punya
+  alamat IP yang benar
+- Salah gateway sering bikin koneksi keluar gagal padahal kartu jaringan hidup → cek `ip route show`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "ip a", output: [
+      "1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536",
+      "    inet 127.0.0.1/8 scope host lo",
+      "2: enp1s0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500",
+      "    inet 192.168.1.223/24 brd 192.168.1.255 scope global enp1s0",
+    ] },
+    { cmd: "ip route show", output: [
+      "default via 192.168.1.1 dev enp1s0 proto dhcp metric 100",
+      "192.168.1.0/24 dev enp1s0 proto kernel scope link src 192.168.1.223",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Masih pakai `ifconfig` di sistem baru — perintah itu sudah pensiun dan sering gak terpasang lagi;
+  `ip a` adalah penggantinya yang standar sekarang
+- Lihat antarmuka punya IP lalu kira jaringan pasti beres — kalau gateway default (`ip route`) salah,
+  koneksi keluar tetap gagal walau kartu jaringan hidup; cek KEDUA tabel, bukan cuma alamatnya
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 16 (Jaringan): `ip address show` dan
+`ip route show`, termasuk penjelasan antarmuka `lo`/Ethernet/wireless dan gateway default.
+
+Selanjutnya: **Peta Lalu Lintas** — setelah tahu alamatmu sendiri, kamu akan menelusuri jalur yang
+dilewati paket sampai ke tujuan (traceroute).

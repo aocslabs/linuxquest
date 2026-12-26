@@ -1,0 +1,79 @@
+## Konteks Masalah
+
+Menguji keamanan manual tak bisa mengejar kecepatan rilis DevOps — dan tak ada satu alat pun yang
+menangkap semua jenis celah. Kerentanan bisa bersembunyi di banyak lapisan sekaligus: konfigurasi Docker
+yang tak sesuai best practice, image yang mengandung CVE dikenal, atau perilaku mencurigakan yang baru
+muncul saat kontainer berjalan. Kalau kamu cuma memakai satu alat, kamu buta di lapisan lainnya. Bab ini
+adalah katalog "gudang senjata" — jenis-jenis alat pengujian keamanan dan kapan tiap jenis dipakai.
+
+## Cerita
+
+Mata-mata butuh GUDANG SENJATA — beragam alat buat beragam target. Bab ini adalah katalog
+gudang senjata pengujian keamanan: dari framework pengujian otomatis, keamanan Android,
+sampai alat khusus buat scan kontainer Docker.
+
+## Konsep
+
+- **Kriteria pengujian otomatis** — gak semua alat cocok buat semua situasi; pilih berdasarkan
+  cakupan, akurasi, dan seberapa gampang diintegrasikan ke pipeline.
+- **Kerangka kerja pengujian keamanan berbasis perilaku (BDD)** — pengujian keamanan ditulis
+  dalam format "Given-When-Then" yang gampang dibaca tim non-security juga.
+- **Pengujian keamanan Android** — kebutuhan khusus buat aplikasi mobile, beda dari web app.
+- **Mengamankan konfigurasi infrastruktur** — alat buat memastikan konfigurasi server/cloud
+  sesuai best practice, bukan cuma kode aplikasinya.
+- **Pemindaian keamanan Docker** — 3 jenis alat: (1) scan praktik terbaik CIS Docker Benchmark
+  (contoh: **Docker Bench**, **Actuary**), (2) scan kerentanan CVE pada image (contoh:
+  **Clair**, **Anchore Engine/Cloud**), (3) keamanan runtime kontainer (contoh: **Falco**,
+  **Dagda**).
+- **Ringkasan alat keamanan terintegrasi** — bab ini nutup dengan gagasan: alat-alat ini
+  paling efektif kalau DIINTEGRASIKAN jadi satu kerangka kerja, bukan dipakai terpisah-pisah.
+
+## Mekanisme
+
+Kunci memilih alat adalah memahami bahwa masing-masing menjaga LAPISAN berbeda pada waktu berbeda.
+Untuk Docker saja ada tiga jenis: scan kepatuhan (Docker Bench/Actuary) memeriksa apakah konfigurasimu
+mengikuti CIS Benchmark; scan CVE (Clair/Anchore) menganalisis image STATIS untuk kerentanan dikenal
+SEBELUM jalan; dan keamanan runtime (Falco/Dagda) memantau perilaku SAAT kontainer berjalan untuk
+menangkap serangan yang lolos build. Karena celah bisa muncul di lapisan mana pun, tak ada satu alat
+yang cukup — itulah kenapa buku menekankan mengintegrasikan alat-alat ini jadi satu kerangka kerja yang
+menjalankannya otomatis di pipeline, sehingga tiap lapisan tertutup tanpa memperlambat rilis.
+
+## Command
+
+Bab ini adalah katalog nama alat & repositorinya (tanpa sintaks perintah eksekusi
+spesifik di buku) — sebutkan alatnya, bukan cara jalaninnya:
+
+- **Docker Bench for Security** — skrip otomatis cek kepatuhan CIS Docker Benchmark
+  (`github.com/docker/docker-bench-security`)
+- **Clair** — analisis statis image kontainer buat CVE (`github.com/coreos/clair`)
+- **Anchore Engine** — alat hosted buat scan CVE pada image Docker
+  (`github.com/anchore/anchore-engine`)
+- **Actuary** — mirip Docker Bench, bisa scan pakai profil keamanan custom dari komunitas
+  (`github.com/diogomonica/actuary`)
+
+Analoginya: tiap senjata di gudang punya fungsi beda — Docker Bench cek "apakah kamu ikuti
+aturan standar", Clair/Anchore cek "apakah ada musuh (CVE) yang nyelip masuk", Falco/Dagda
+jaga "apakah ada yang mencurigakan SAAT kontainer lagi jalan".
+
+**Kapan ini kepakai:**
+
+- Mau audit kepatuhan konfigurasi Docker terhadap best practice → Docker Bench atau Actuary
+- Mau cek image Docker ada kerentanan CVE dikenal atau enggak → Clair atau Anchore Engine
+- Butuh deteksi aktivitas mencurigakan SAAT kontainer berjalan (bukan cuma pas build) → Falco
+
+## Jebakan Umum
+
+- Mengandalkan satu jenis alat saja (mis. cuma scan CVE image) — kamu buta pada lapisan lain seperti
+  salah konfigurasi atau serangan runtime; gabungkan scan kepatuhan + CVE + runtime untuk cakupan penuh
+- Menganggap image "bersih" saat build berarti aman selamanya — CVE baru bisa muncul untuk komponen
+  lama dan serangan bisa terjadi saat runtime; pindai berkala dan pantau kontainer yang sedang berjalan
+
+## Referensi
+
+Sumber: **Hands-On Security in DevOps** (Tony Hsu) — Bab 12 (Perangkat Pengujian Keamanan):
+kriteria pengujian otomatis, BDD security testing, pengujian Android, keamanan konfigurasi
+infrastruktur, dan 3 jenis alat pemindaian keamanan Docker (Docker Bench/Actuary, Clair/Anchore,
+Falco/Dagda).
+
+Selanjutnya: **Jalur Perakitan Aman** — kamu akan mengotomatiskan keamanan ke dalam pipeline CI
+sehingga scan berjalan tiap rilis.

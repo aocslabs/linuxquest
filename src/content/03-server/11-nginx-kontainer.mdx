@@ -1,0 +1,117 @@
+## Konteks Masalah
+
+Aplikasimu dipecah jadi banyak microservice, masing-masing di kontainer sendiri dengan alamat berbeda-
+beda. Kalau tiap klien harus tahu alamat tiap service, dan tiap service menangani auth + format error
+sendiri-sendiri, itu berantakan dan gak konsisten. Kamu butuh SATU pintu masuk di depan semuanya yang
+menerima semua request, memvalidasi, dan mengarahkan ke service yang tepat — dengan format error dan aturan seragam.
+
+## Cerita
+
+Kastilmu sekarang gak cuma satu bangunan besar — dipecah jadi banyak menara kecil
+(*microservices*), tiap satu ngurusin satu tugas spesifik. Butuh satu **gerbang utama** yang
+nerima semua tamu, verifikasi mereka, terus arahin ke menara yang tepat. Nginx cocok banget jadi
+**API gateway** ini.
+
+## Konsep
+
+- **API gateway** = satu pintu masuk buat banyak service backend — validasi, autentikasi, dan
+  routing request ke service yang tepat.
+- Saat Nginx jalan di kontainer, log HARUS diarahkan ke `/dev/stdout`/`/dev/stderr` (bukan file
+  biasa) biar kepakai sama Docker log driver.
+- **`least_time`** (NGINX Plus) = metode load balancing yang didesain khusus buat jaringan overlay
+  kontainer — pilih server dengan waktu respons rata-rata tercepat.
+
+## Mekanisme
+
+Nginx jadi gateway dengan mendaftarkan tiap microservice sebagai `upstream`, lalu memetakan path API
+ke service yang tepat lewat `location` + `rewrite`. `proxy_intercept_errors` menangkap error mentah
+dari backend dan menggantinya dengan JSON seragam, jadi klien selalu dapat format yang sama. `limit_except`
+menyaring method HTTP per endpoint. Saat Nginx jalan di kontainer, log-nya diarahkan ke `/dev/stdout`/
+`/dev/stderr` (bukan file) supaya bisa ditangkap Docker log driver — pola standar aplikasi kontainer.
+
+## Command
+
+Definisikan server block khusus API gateway dengan error JSON yang rapi:
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name api.company.com;
+    default_type application/json;
+
+    proxy_intercept_errors on;
+    error_page 404 = @404;
+    location @404 { return 404 '{"status":404,"message":"Resource not found"}\n'; }
+}
+```
+
+- `proxy_intercept_errors on` = tangkap error dari backend, ganti jadi response JSON yang konsisten
+- Klien API selalu dapat format error yang seragam, gak peduli backend mana yang error
+- Analoginya: gerbang kastil punya SATU gaya surat penolakan resmi, bukan beda-beda tiap menara
+
+Daftarkan service backend sebagai upstream:
+
+```nginx
+upstream service_1 {
+    server 10.0.0.12:80;
+    server 10.0.0.13:80;
+}
+location = /_service_1 {
+    internal;
+    proxy_pass http://service_1/$request_uri;
+}
+```
+
+- `internal` = location ini cuma bisa dipanggil dari dalam Nginx (lewat `rewrite`), bukan diakses
+  langsung klien
+- Config yang sama buat satu service didefinisikan SEKALI di sini, dipakai berkali-kali
+- Analoginya: pintu belakang khusus staf menuju satu menara tertentu
+
+Rutekan path API spesifik ke service yang tepat, dengan pembatasan method HTTP:
+
+```nginx
+location /api/service_1/object {
+    limit_except GET PUT { deny all; }
+    rewrite ^ /_service_1 last;
+}
+```
+
+- `limit_except GET PUT { deny all; }` = cuma izinkan `GET`/`PUT`, method lain ditolak
+- `rewrite ^ /_service_1 last;` = lempar request ke location internal `_service_1` yang udah
+  didefinisikan
+- Analoginya: papan penunjuk jalan yang juga ngecek "kamu boleh masuk sini apa nggak" sebelum
+  ngarahin ke menara tujuan
+
+**Kapan ini kepakai:**
+
+- Microservices yang tiap service-nya punya endpoint sendiri → satu gateway Nginx di depan
+  semuanya, klien cuma kenal satu domain
+- API publik butuh format error konsisten → `proxy_intercept_errors` + `error_page` custom
+- Batasi method HTTP per endpoint (mis. resource cuma boleh dibaca, gak boleh dihapus lewat API
+  publik) → `limit_except`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "sudo nginx -t", output: "nginx: configuration file /etc/nginx/nginx.conf test is successful" },
+    { cmd: "curl -X DELETE https://api.company.com/api/service_1/object", output: "HTTP/1.1 403 Forbidden" },
+    { cmd: "curl https://api.company.com/api/tidak-ada", output: "{\"status\":404,\"message\":\"Resource not found\"}" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Tulis log Nginx ke file biasa saat jalan di kontainer — Docker log driver gak menangkapnya dan log
+  hilang saat kontainer mati; arahkan ke `/dev/stdout`/`/dev/stderr`
+- Lupa `internal` di location upstream service — endpoint internal bisa diakses langsung klien,
+  melewati aturan routing/auth-mu; `internal` mengunci supaya cuma bisa dipanggil dari dalam Nginx
+
+## Referensi
+
+Sumber: **NGINX Cookbook** (Derek DeJonghe) — Bab 11 (Containers/Microservices): Nginx sebagai
+API gateway — `proxy_intercept_errors`/`error_page`, `upstream`+`internal` location, `limit_except`
++`rewrite`. Log kontainer ke `/dev/stdout`/`/dev/stderr`, dan `least_time` load balancing.
+
+Selanjutnya: **Balkon Raja** — setelah gateway, kamu akan menyusun Nginx agar tahan gagal
+(high-availability).

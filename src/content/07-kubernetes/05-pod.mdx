@@ -1,0 +1,125 @@
+## Konteks Masalah
+
+Kadang dua kontainer benar-benar harus hidup berdampingan: server web dan agen kecil yang menyinkron
+file dari Git untuknya, misalnya. Menggabungkannya jadi satu kontainer melanggar "satu kontainer, satu
+program" dan menyulitkan skala; tapi menjalankannya sebagai dua unit terpisah bikin mereka bisa
+mendarat di mesin berbeda dan gagal berkomunikasi. Kubernetes butuh unit yang lebih besar dari
+kontainer tapi lebih kecil dari aplikasi — sekelompok kontainer yang dijamin selalu bersama. Itulah Pod.
+
+## Cerita
+
+Satu kontainer aja kadang gak cukup — server web butuh temen kecil yang sinkronisasi file dari
+Git. Tapi gabungin keduanya jadi SATU kontainer itu ide buruk (beda kebutuhan resource!).
+Solusinya: **Pod** — unit terkecil yang bisa di-deploy di Kubernetes, isinya BISA lebih dari satu
+kontainer yang emang HARUS nempel bareng.
+
+## Konsep
+
+- **Pod** = kumpulan kontainer (+ volume) yang jalan di lingkungan eksekusi SAMA. Pod, BUKAN
+  kontainer, adalah artefak terkecil yang bisa di-deploy Kubernetes.
+- Semua kontainer dalam SATU Pod: SELALU di mesin yang sama, berbagi IP & port space
+  (network namespace), nama host sama (UTS namespace), bisa komunikasi lewat IPC lokal.
+- **Pertanyaan kunci desain Pod**: "Apakah kontainer-kontainer ini akan berfungsi benar kalau
+  ditempatkan di mesin BERBEDA?" Kalau JAWABANNYA TIDAK → satu Pod. Kalau YA → pisah
+  jadi beberapa Pod (contoh: WordPress + MySQL SEHARUSNYA beda Pod, karena skalanya beda).
+- **Manifest Pod** = file YAML/JSON deklaratif, dikirim ke API server, disimpan di `etcd`, lalu
+  **scheduler** nempatinnya ke node yang sehat. Sekali dijadwalkan, Pod GAK PINDAH-PINDAH —
+  kalau perlu pindah, harus dihancurkan & dijadwalkan ulang.
+
+## Mekanisme
+
+Semua kontainer dalam satu Pod berbagi "amplop" yang sama: satu network namespace (jadi mereka punya
+IP & port space bersama dan bisa saling memanggil lewat `localhost`), nama host sama, dan bisa berbagi
+volume. Itulah kenapa mereka dijamin selalu di mesin yang sama — Kubernetes menjadwalkan Pod sebagai
+satu unit utuh, bukan per kontainer. Saat kamu kirim manifest, API server menyimpannya di etcd, lalu
+**scheduler** memilih node sehat dan `kubelet` di node itu yang benar-benar menjalankan kontainernya.
+Sekali dijadwalkan, Pod tak berpindah node; untuk "memindahkan" ia harus dihancurkan dan dibuat ulang.
+
+## Command
+
+Cara PALING cepat bikin Pod (imperatif, buat eksperimen cepat):
+
+```bash
+kubectl run kuard --image=gcr.io/kuar-demo/kuard-amd64:blue
+```
+
+- Langsung bikin & jalankan satu Pod dari image
+- Analoginya: turunkan satu kapal ke laut tanpa gambar blueprint dulu
+
+Manifest Pod deklaratif (`kuard-pod.yaml`) — cara yang DIREKOMENDASIKAN:
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: kuard
+spec:
+  containers:
+    - image: gcr.io/kuar-demo/kuard-amd64:blue
+      name: kuard
+      ports:
+        - containerPort: 8080
+          name: http
+          protocol: TCP
+```
+
+- `metadata` = nama & label Pod; `spec.containers` = daftar kontainer di dalamnya
+- Analoginya: gambar blueprint kapal lengkap sebelum dibangun
+
+Terapkan manifest buat menjalankan Pod:
+
+```bash
+kubectl apply -f kuard-pod.yaml
+```
+
+- Manifest dikirim ke API server → scheduler nempatin ke node sehat → `kubelet` yang pantau
+- Analoginya: kirim blueprint ke galangan, kapal dibangun & diturunkan otomatis
+
+Lihat daftar Pod yang berjalan:
+
+```bash
+kubectl get pods
+```
+
+- Status `Pending` = belum dijadwal; `Running` = Pod & kontainernya sudah berhasil dibuat
+- Analoginya: cek papan status — kapal masih di galangan atau sudah berlayar
+
+Hapus Pod:
+
+```bash
+kubectl delete pods/kuard
+```
+
+- Analoginya: perintah tenggelamkan kapal, langsung tanpa konfirmasi
+
+**Kapan ini kepakai:**
+
+- Eksperimen cepat, gak perlu simpan konfigurasi → `kubectl run`
+- Produksi / kerja tim → SELALU pakai manifest YAML + `kubectl apply`, bukan `kubectl run`
+- Dua kontainer WAJIB share filesystem/network lokal (mis. web server + sync agent) → satu Pod
+- Dua komponen independen dengan kebutuhan skala beda (mis. app + database) → Pod TERPISAH
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "kubectl apply -f kuard-pod.yaml", output: "pod/kuard created" },
+    { cmd: "kubectl get pods", output: "NAME    READY   STATUS    RESTARTS   AGE\nkuard   1/1     Running   0          4s" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Menjejalkan komponen berskala beda ke satu Pod (mis. app + database) — keduanya jadi terpaksa
+  naik/turun bersama padahal kebutuhannya beda; pisah jadi Pod berbeda jika mereka bisa jalan di mesin berbeda
+- Membuat Pod telanjang langsung (bukan lewat Deployment/ReplicaSet) untuk produksi — kalau node-nya
+  mati, Pod itu hilang dan tak ada yang menghidupkannya kembali; bungkus dengan controller agar self-healing
+
+## Referensi
+
+Sumber: **Kubernetes: Up & Running** (Burns, Beda, Hightower, Evenson) — Bab 5 (Pod): Pod
+sebagai unit terkecil, kapan menggabung/memisah kontainer, manifest Pod (`apiVersion`, `kind`,
+`metadata`, `spec.containers`), `kubectl run`, `apply`, `get pods`, `delete`.
+
+Selanjutnya: **Bendera Sinyal** — kamu akan menandai Pod dengan label & anotasi agar bisa
+dikelompokkan dan ditemukan.

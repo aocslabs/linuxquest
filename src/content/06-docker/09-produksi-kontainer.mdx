@@ -1,0 +1,119 @@
+## Konteks Masalah
+
+Image yang kamu build cuma ada di mesinmu — server produksi dan rekan tim tidak bisa memakainya.
+Mengirim file image raksasa lewat email atau flashdisk itu konyol dan gampang jadi versi yang tak
+sinkron. Kamu butuh "gudang pusat" tempat menaruh image sekali, lalu server mana pun tinggal menariknya
+dengan nama+versi yang pasti. Registry (seperti Docker Hub) adalah jembatan dari "jalan di laptopku"
+menjadi "jalan di mana saja".
+
+## Cerita
+
+Kotak buatanmu masih tersimpan di dermaga sendiri. Biar server lain (atau rekan tim) bisa
+memakainya, kamu titipkan ke **gudang pusat** — sebuah **registry** seperti **Docker Hub**.
+
+Kamu **dorong** (push) kotak ke gudang, lalu server produksi tinggal **tarik** (pull) dan
+menjalankannya. Inilah jembatan dari "jalan di laptopku" menuju "jalan di seluruh dunia".
+
+## Konsep
+
+- **Registry** = gudang penyimpanan image (mis. Docker Hub, GitHub Container Registry).
+- **Repository** = kumpulan versi (tag) dari satu image di registry.
+- **push** = unggah image ke registry; **pull** = unduh image dari registry.
+- Nama image untuk registry: `username/nama:tag`.
+
+## Mekanisme
+
+Nama image sebenarnya adalah alamat: `registry/username/nama:tag`. Karena itu sebelum push kamu
+`tag` image lokalmu agar prefiksnya menunjuk ke akun & registry tujuan — Docker memakai nama itu untuk
+tahu ke mana mengunggah. Saat `push`, hanya lapisan yang belum ada di registry yang benar-benar
+diunggah (registry menyimpan per-lapisan berdasarkan hash), jadi push ulang versi yang mirip jauh
+lebih ringan. Di sisi lain, `pull` di server produksi mengambil lapisan-lapisan itu dan menyusunnya
+kembali jadi image yang identik byte-per-byte — itulah yang menjamin "sama persis" di mana pun dijalankan.
+
+## Command
+
+Login ke registry:
+
+```bash
+docker login
+```
+
+- Memasukkan kredensial agar bisa push ke akunmu
+- Analoginya: tunjukkan kartu anggota ke penjaga gudang
+
+Beri tag image sesuai akun registry:
+
+```bash
+docker image tag example/docker-node-hello:latest \
+  docker.io/adam/docker-node-hello:latest
+```
+
+- Menamai ulang image dengan prefix username/registry agar cocok tujuan gudang
+- Analoginya: tempel label alamat gudang pada kotak
+
+Lihat image lokal sebelum push (bisa disaring per nama):
+
+```bash
+docker image ls adam/docker-node-hello
+```
+
+- Pastikan nama dan tag image sudah benar sebelum dikirim ke registry
+- Bisa juga diformat: `docker image ls --format="table {{.ID}}\t{{.Repository}}"`
+- Analoginya: cek label alamat kotak sebelum dikirim ke gudang pusat
+
+Dorong image ke registry:
+
+```bash
+docker image push adam/docker-node-hello:latest
+```
+
+- Mengunggah image ke Docker Hub di bawah akunmu
+- Server lain butuh `docker login` dulu sebelum bisa mengunduhnya (kalau repository-nya privat)
+- Analoginya: kirim kotak ke gudang pusat
+
+Tarik image di server lain:
+
+```bash
+docker image pull adam/docker-node-hello:latest
+```
+
+- Server produksi mengunduh image yang sama persis, siap dijalankan
+- Analoginya: ambil kotak dari gudang, siap dinyalakan di mana pun
+
+**Kapan ini kepakai:**
+
+- Deploy: build lokal/CI → push ke registry → server pull & run
+- Berbagi image ke seluruh tim tanpa kirim file besar manual
+- Menyimpan versi rilis (tag) aplikasimu
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "docker image tag example/docker-node-hello:latest docker.io/adam/docker-node-hello:latest", output: [] },
+    { cmd: "docker image push adam/docker-node-hello:latest", output: [
+      "The push refers to repository [docker.io/adam/docker-node-hello]",
+      "latest: digest: sha256:9f8e7d6c... size: 1782",
+    ] },
+    { cmd: "docker image pull adam/docker-node-hello:latest", output: [
+      "latest: Pulling from adam/docker-node-hello",
+      "Status: Downloaded newer image for adam/docker-node-hello:latest",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Push image tanpa `docker login` atau dengan prefix nama yang salah — push ditolak/masuk ke tempat
+  yang keliru; pastikan sudah login dan image di-`tag` dengan `username/nama:tag` yang benar
+- Menandai setiap rilis sebagai `latest` saja tanpa versi tetap — server bisa menarik build berbeda
+  dari yang kamu kira dan rollback jadi mustahil; beri tag versi eksplisit (mis. `:1.4.0`) untuk rilis
+
+## Referensi
+
+Sumber: **Docker: Up & Running** (Kane & Matthias) — Bab 9 (Jalan Menuju Kontainer Produksi):
+registry & distribusi image — `docker login`, `docker image tag`, `docker image ls`,
+`docker image push`, `docker image pull`, konsep repository/tag.
+
+Selanjutnya: **Pelabuhan Raksasa** — image sudah bisa didistribusi; kamu akan menjalankan kontainer
+dalam skala besar di banyak mesin.

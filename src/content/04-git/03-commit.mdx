@@ -1,0 +1,117 @@
+## Konteks Masalah
+
+Kamu sudah menulis kode, dan sekarang mau "menyimpan" kondisi ini supaya bisa kembali ke sini kalau
+percobaan berikutnya gagal. Tanpa Git, kamu menyalin folder — berantakan dan gak melacak APA yang
+berubah atau KENAPA. Kamu butuh cara mengambil "foto" kondisi proyek pada satu titik, lengkap dengan
+catatan penjelas, supaya riwayat perubahanmu terekam rapi dan bisa ditelusuri.
+
+## Cerita
+
+Repo kosong itu buku sejarah kosong. Sekarang saatnya isi halaman pertama. Bayangin kamu nulis
+naskah, ambil **foto** tiap kali satu bagian penting selesai — kalau nanti nyesel, tinggal balik
+ke foto lama. Foto itu namanya **commit**.
+
+## Konsep
+
+- **Commit** = snapshot (foto) kondisi proyek pada satu titik waktu, dengan pesan penjelas.
+- **Staging area** = "meja siapkan" — kamu pilih perubahan mana yang ikut di foto berikutnya
+  sebelum benar-benar difoto.
+- Alur kerja: ubah file → `git add` (taruh ke meja) → `git commit` (jepret foto) → `git log`
+  (lihat daftar foto).
+
+## Mekanisme
+
+Git punya dua tahap sebelum sebuah perubahan jadi commit permanen. Pertama `git add` memindahkan
+perubahan ke "staging area" — semacam meja siapkan tempat kamu MEMILIH perubahan mana yang mau ikut di
+foto berikutnya. Lalu `git commit` mengambil semua yang ada di meja itu, membekukannya jadi satu snapshot
+dengan pesan penjelas, dan menyimpannya ke riwayat. Pemisahan dua tahap ini bikin kamu bisa mengelompokkan
+perubahan jadi commit yang rapi dan bermakna, bukan asal semua sekaligus.
+
+## Command
+
+Lihat perubahan apa saja yang belum tersimpan:
+
+```bash
+git status
+```
+
+- Nampilin file yang berubah, yang sudah di-stage (siap difoto), dan yang belum
+- Analoginya: cek meja kerja — mana yang baru, mana yang siap difoto
+
+Pilih perubahan untuk foto berikutnya:
+
+```bash
+git add <file>
+git add <file> <file> ...
+git add -A
+```
+
+- `git add <file>` = stage satu file tertentu; bisa sebut banyak file sekaligus
+- `git add -A` = stage SEMUA perubahan di seluruh repo (file baru, diubah, dihapus)
+- Analoginya: taruh naskah ke meja siapkan, satu-satu atau semuanya sekaligus
+
+Ambil foto (simpan permanen ke riwayat):
+
+```bash
+git commit -m "Tambah fitur login"
+```
+
+- `-m` = pesan yang menjelaskan apa yang berubah (tulis yang jelas, calon-kamu di masa depan
+  bakal berterima kasih)
+- Cuma file yang sudah di-stage yang ikut masuk foto ini
+- Analoginya: jepret foto naskah yang ada di meja siapkan + tempel keterangan
+
+Lihat riwayat foto:
+
+```bash
+git log
+```
+
+- Menampilkan daftar commit lengkap: hash, penulis, tanggal, dan pesan
+- Analoginya: buka buku catatan sejarah, baca tiap halaman berurutan dari yang terbaru
+
+**Kapan ini kepakai:**
+
+- Selesai satu bagian kerjaan → `git status` cek dulu, `git add` pilih file, `git commit -m` foto
+- Sebelum ubah besar → commit dulu biar ada titik aman buat balik kalau salah
+- Lupa sudah ngapain minggu lalu → `git log` buat lihat jejaknya
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "git status", output: [
+      "On branch main",
+      "Untracked files:",
+      "        app.js",
+      "        README.md",
+    ] },
+    { cmd: "git add -A", output: "" },
+    { cmd: "git commit -m \"Commit pertama\"", output: [
+      "[main (root-commit) a1b2c3d] Commit pertama",
+      " 2 files changed, 40 insertions(+)",
+    ] },
+    { cmd: "git log", output: [
+      "commit a1b2c3d4e5f6...",
+      "Author: Adam <adam@email.com>",
+      "Date:   Sun Jul 12 10:00:00 2026",
+      "",
+      "    Commit pertama",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Lupa `git add` sebelum `git commit` — perubahan yang belum di-stage TIDAK ikut ke commit; `git status`
+  dulu buat memastikan apa yang bakal terfoto
+- Tulis pesan commit asal (`"update"`, `"fix"`) — dirimu di masa depan gak akan paham apa yang berubah;
+  tulis pesan yang menjelaskan APA dan KENAPA
+
+## Referensi
+
+Sumber: **Learning Git** (Anna Skoulikari) — Bab 3 (Melakukan Komit): `git status`, `git add`
+(satu file, banyak file, `-A`), `git commit -m`, dan `git log`.
+
+Selanjutnya: **Jalur Cerita** — setelah bisa menyimpan foto, kamu akan bercabang ke jalur kerja
+paralel dengan branch.

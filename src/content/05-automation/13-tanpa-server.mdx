@@ -1,0 +1,113 @@
+## Konteks Masalah
+
+Bayangin kamu cuma butuh menjalankan satu fungsi kecil — misalnya kirim notifikasi tiap ada file baru
+masuk. Menyewa server yang nyala 24 jam untuk itu berarti kamu bayar penuh padahal fungsinya jalan
+beberapa detik sehari, plus kamu tetap harus menambal & merawat server itu. Sia-sia. Serverless
+membalik model: kamu cuma menaruh fungsinya, cloud yang menyalakannya saat dipicu event lalu
+mematikannya lagi, dan kamu bayar hanya waktu eksekusi sesungguhnya.
+
+## Cerita
+
+Kubernetes butuh kluster yang harus kamu urus. Kalau kamu cuma punya satu fungsi kecil yang
+dipanggil sesekali, ngapain sewa "mesin tanpa rumah" seukuran itu? Masuk **serverless** — kamu
+tulis fungsi, upload, dan cloud yang urus SEMUA infrastruktur di baliknya.
+
+## Konsep
+
+- **Serverless** BUKAN berarti gak ada server sama sekali — cuma kamu gak perlu MENGELOLA
+  server itu. Ada banyak kerja di balik layar supaya "dunia ajaib tanpa server" ini kelihatan mudah.
+- **FaaS (Function as a Service)** — mis. AWS Lambda — jalankan fungsi tunggal yang dipicu
+  EVENT (file masuk S3, jadwal cron, HTTP request), lalu MENGHILANG setelah selesai.
+- **CaaS (Container as a Service)** — mis. AWS Fargate, Google Cloud Run — jalankan kontainer
+  Docker penuh tanpa kamu siapkan server, cocok untuk proses yang lebih berat/lama dari FaaS.
+- Fungsi FaaS itu **stateless** dan berumur pendek — analogi dari Bab 12: kalau server = "hewan
+  peliharaan/ternak", fungsi FaaS itu "**serangga**" yang muncul sebentar lalu hilang.
+- Pilih FaaS untuk tugas ringan berumur pendek; pilih CaaS untuk proses berat/lama dengan
+  banyak dependency.
+
+## Mekanisme
+
+Di balik FaaS, penyedia cloud menjaga sekumpulan lingkungan eksekusi siap pakai. Saat event datang
+(HTTP request, file masuk, jadwal), platform mengambil satu lingkungan, memuat kodemu, menjalankannya,
+mengembalikan hasilnya, lalu bisa membuang lingkungan itu. Karena tiap panggilan bisa mendarat di
+lingkungan berbeda, fungsi harus **stateless** — tidak boleh mengandalkan data yang tersimpan dari
+panggilan sebelumnya. Itu juga sebabnya ada "cold start" (jeda saat lingkungan baru disiapkan) dan
+batas waktu eksekusi: platform memang mendesainnya untuk kerja singkat, bukan proses yang berjalan lama.
+
+## Command
+
+Install Serverless Framework (alat bantu deploy FaaS lintas provider):
+
+```bash
+npm install -g serverless
+```
+
+- Serverless Framework mengabstraksi pembuatan sumber daya cloud yang rumit di balik FaaS
+- Analoginya: pasang alat bantu universal sebelum mulai kirim fungsi ke mesin tanpa rumah
+
+Deploy fungsi Python ke AWS Lambda:
+
+```bash
+serverless deploy
+```
+
+- Membaca `serverless.yml`, membuat/mengupdate seluruh sumber daya cloud yang diperlukan
+  (Lambda function, API Gateway, IAM role, dsb), sekali perintah
+- Kalau deploy gagal, biasanya karena konfigurasi cloud (mis. billing belum aktif) — cek error-nya
+  baik-baik sebelum coba lagi
+- Analoginya: kirim fungsi ke gudang otomatis, sistem yang urus rak & listriknya
+
+Contoh isi handler function Python untuk endpoint HTTP sederhana:
+
+```python
+import json
+import datetime
+
+def endpoint(event, context):
+    current_time = datetime.datetime.now().time()
+    body = {"message": f"Waktu sekarang: {current_time}"}
+    return {"statusCode": 200, "body": json.dumps(body)}
+```
+
+- `event` = data yang memicu fungsi (mis. isi HTTP request); `context` = info runtime dari
+  platform
+- Fungsi ini gak nyimpan state apa pun — tiap panggilan berdiri sendiri
+- Analoginya: robot sekali pakai yang jawab satu pertanyaan lalu bubar
+
+**Kapan ini kepakai:**
+
+- Endpoint API kecil yang jarang dipanggil, gak mau bayar server nganggur → FaaS (Lambda)
+- Proses ETL dipicu file baru masuk storage → FaaS berbasis event
+- Proses machine learning berat dengan banyak dependency → CaaS (Cloud Run/Fargate), bukan FaaS
+- Batasi waktu eksekusi jadi pertimbangan (mis. Lambda maksimal 15 menit) → kalau lebih lama,
+  pilih CaaS
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "npm install -g serverless", output: "+ serverless@1.60.0" },
+    { cmd: "serverless deploy", output: [
+      "Serverless: Packaging service...",
+      "Serverless: Uploading artifacts...",
+      "endpoints:",
+      "  GET - https://xyz.execute-api.us-east-1.amazonaws.com/dev/hello",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Menulis fungsi FaaS yang menyimpan state di memori antar panggilan — panggilan berikutnya bisa
+  mendarat di lingkungan lain dan state-nya hilang; simpan state di luar (database/storage), jaga fungsi stateless
+- Memaksa proses berat/lama ke FaaS lalu kena batas waktu (mis. Lambda maksimal 15 menit) — kerjaan
+  terpotong di tengah; untuk yang lama/berat pilih CaaS (Fargate/Cloud Run), bukan FaaS
+
+## Referensi
+
+Sumber: **Python for DevOps** (Noah Gift dkk) — Bab 13 (Teknologi Tanpa Server): konsep
+FaaS vs CaaS, sifat stateless & berumur pendek fungsi serverless, Serverless Framework
+(`npm install -g serverless`, `serverless deploy`), contoh handler Lambda Python.
+
+Selanjutnya: **Laboratorium Ramalan** — kamu akan menerapkan semua fondasi ini pada alur kerja
+machine learning (MLOps).

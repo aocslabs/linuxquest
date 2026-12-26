@@ -1,0 +1,131 @@
+## Konteks Masalah
+
+Satu kontainer di satu server mudah: tapi kalau mesin itu mati, aplikasimu ikut mati. Kalau trafik
+melonjak, satu kontainer kewalahan dan kamu harus menyalakan lebih banyak — di mana? Lalu memastikan
+semuanya saling terhubung, dan menghidupkan ulang yang crash, semua secara manual di puluhan mesin?
+Mustahil dilakukan tangan. Kamu butuh "komandan" yang menempatkan, memantau, dan menyembuhkan
+kontainer di banyak mesin secara otomatis — itulah Kubernetes.
+
+## Cerita
+
+Docker Compose oke buat SATU mesin. Tapi begitu kamu butuh BANYAK mesin — demi
+ketersediaan tinggi, demi skala — kamu butuh komandan yang ngatur di mana tiap kontainer
+ditempatkan, kapan direstart, dan gimana mereka saling ngomong. Komandan itu: **Kubernetes**.
+
+## Konsep
+
+- Server dulu diperlakukan sebagai **"hewan peliharaan"** (satu server, satu fungsi, dirawat
+  betul-betul) — sekarang sebagai **"ternak"** (unit yang bisa dibuang & digantikan) — bahkan
+  kontainer/serverless disebut **"serangga"**, hidupnya makin singkat.
+- **Node** = server (fisik/VM) dalam kluster. **Pod** = unit deployment terkecil, kumpulan
+  kontainer yang berbagi jaringan yang sama.
+- **Deployment** = objek yang menjaga jumlah pod yang diinginkan tetap hidup. **Service** =
+  cara pod-pod saling berkomunikasi & diekspos ke klien luar.
+- **Secret** = objek Kubernetes untuk simpan data sensitif (password, API key) secara terpisah
+  dari manifest biasa.
+
+## Mekanisme
+
+Kubernetes bekerja secara **deklaratif**: kamu menyerahkan manifest YAML yang menyatakan "aku mau 3
+pod aplikasi ini hidup", lalu control plane terus-menerus membandingkan keinginan itu dengan kenyataan
+di kluster. Kalau sebuah pod mati atau node-nya jatuh, Deployment melihat jumlahnya kurang dari yang
+diinginkan dan otomatis menjadwalkan pod pengganti di node lain — tanpa kamu campur tangan. Karena pod
+bisa lahir & mati kapan saja dengan IP yang berubah, Service memberi alamat stabil di depannya, jadi
+klien selalu punya "pintu masuk" tetap meski pod di belakangnya terus berganti.
+
+## Command
+
+Nyalakan kluster Kubernetes lokal untuk belajar/testing:
+
+```bash
+minikube start --kubernetes-version v1.15.0
+```
+
+- `minikube` menjalankan kluster Kubernetes mini di komputer lokal
+- Analoginya: bangun markas komando skala kecil buat latihan
+
+Lihat node yang tersedia di kluster:
+
+```bash
+kubectl get nodes
+```
+
+- Analoginya: hitung berapa banyak "gudang" yang siap dipakai komandan
+
+Terapkan (apply) sebuah manifest YAML ke kluster:
+
+```bash
+kubectl apply -f deployment.yaml
+```
+
+- Membuat/mengupdate sumber daya (deployment, service, dll) sesuai isi file YAML
+- Analoginya: serahkan perintah tertulis ke komandan, dia yang eksekusi
+
+Lihat status deployment & pod yang berjalan:
+
+```bash
+kubectl get deployments
+kubectl get pods
+```
+
+- Menampilkan daftar deployment/pod beserta status (Running, Pending, dst)
+- Analoginya: cek papan status pasukan, siapa aktif siapa belum siap
+
+Lihat service yang mengekspos pod ke jaringan:
+
+```bash
+kubectl get services
+```
+
+- Analoginya: lihat daftar "pintu masuk" resmi ke pasukan
+
+Selidiki kenapa sebuah pod bermasalah (detail lengkap + event terakhir):
+
+```bash
+kubectl describe pod worker-7dbf5ff56c-vgs42
+```
+
+- Menampilkan detail lengkap termasuk event terakhir — kunci utama debug pod yang gagal
+- Analoginya: interogasi mendalam satu prajurit yang lagi bermasalah
+
+Hapus sumber daya yang didefinisikan di sebuah file manifest:
+
+```bash
+kubectl delete -f worker-deployment.yaml
+```
+
+- Analoginya: bubarkan satu unit pasukan sesuai daftar yang ditentukan
+
+**Kapan ini kepakai:**
+
+- Aplikasi harus tetap hidup walau satu mesin mati → Kubernetes otomatis reschedule pod ke node
+  lain
+- Perlu debug kenapa pod gagal start/crash → `kubectl describe pod`
+- Deploy versi baru aplikasi → update manifest, `kubectl apply -f`, Kubernetes yang urus rolling
+  update
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "kubectl get nodes", output: "NAME       STATUS   ROLES    AGE\nminikube   Ready    master   2d" },
+    { cmd: "kubectl apply -f deployment.yaml", output: "deployment.apps/flask-app created" },
+    { cmd: "kubectl get pods", output: "NAME                         READY   STATUS    RESTARTS\nflask-app-6d4f9c9b8f-x2z9k   1/1     Running   0" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Menghapus/mematikan pod langsung berharap ia mati untuk selamanya — Deployment justru menyalakan
+  penggantinya karena jumlah pod jadi kurang dari yang diinginkan; ubah manifest/replika, bukan pod-nya
+- Menaruh password/API key langsung di manifest deployment (bukan di `Secret`) — nilai itu ikut ke
+  file YAML yang di-commit & bisa dibaca siapa saja; simpan data sensitif di objek `Secret`
+
+## Referensi
+
+Sumber: **Python for DevOps** (Noah Gift dkk) — Bab 12 (Orkestrasi Kontainer: Kubernetes): konsep
+node/pod/deployment/service/secret, "hewan peliharaan vs ternak", `minikube start`, `kubectl
+get`/`apply`/`describe`/`delete`.
+
+Selanjutnya: **Mesin Tanpa Rumah** — selain mengelola server sendiri, kamu akan menjalankan kode
+tanpa mengurus server sama sekali lewat komputasi tanpa server (serverless).

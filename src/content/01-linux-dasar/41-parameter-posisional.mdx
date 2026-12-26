@@ -1,0 +1,118 @@
+## Konteks Masalah
+
+Kamu punya satu script deploy yang harus bisa dipakai buat banyak server dan versi berbeda. Kalau
+nama server & versi ditulis keras di dalam script, kamu harus bikin salinan script buat tiap
+kombinasi — konyol. Kamu butuh cara mengirim "bekal" ke script saat memanggilnya (`./deploy.sh
+server-01 v2`) supaya satu script yang sama fleksibel dipakai berkali-kali dengan input berbeda.
+
+## Cerita
+
+Robotmu perlu tahu bekal apa yang dibawa saat dipanggil ke medan perang — argumen apa yang
+diberikan saat script dijalankan. Bekal-bekal ini tersimpan rapi dalam **kantong ajaib**
+bernama parameter posisional.
+
+## Konsep
+
+Saat kamu menjalankan `./deploy.sh production v2`, script menerima argumen-argumen itu lewat
+variabel khusus bernama **posisional**: `$1` untuk argumen pertama, `$2` untuk yang kedua, dan
+seterusnya. Beberapa variabel spesial melengkapi ini.
+
+## Mekanisme
+
+Saat kamu jalankan `./deploy.sh production v2`, bash otomatis memecah baris itu berdasarkan spasi dan
+menaruh tiap potongan ke variabel bernomor: nama script ke `$0`, argumen pertama ke `$1`, kedua ke
+`$2`, dst. `$#` menyimpan jumlah argumen, `$@` menyimpan semuanya sekaligus. `shift` menggeser
+antrean — membuang `$1`, menaikkan sisanya — berguna buat memproses argumen satu per satu dalam loop.
+
+## Command
+
+Akses argumen berdasarkan posisi:
+
+```bash
+echo "Argumen pertama: $1"
+echo "Argumen kedua: $2"
+```
+
+- `$1`/`$2`/... = argumen sesuai urutan saat script dipanggil
+- Analoginya: buka kantong ajaib, ambil bekal pertama, lalu bekal kedua
+
+Lihat jumlah total argumen yang diberikan:
+
+```bash
+echo "Jumlah argumen: $#"
+```
+
+- `$#` = jumlah argumen (berguna buat validasi sebelum lanjut)
+- Analoginya: hitung berapa banyak bekal yang dibawa sebelum berangkat
+
+Ambil SEMUA argumen sekaligus:
+
+```bash
+echo "Semua argumen: $@"
+```
+
+- `$@` memperlakukan tiap argumen sebagai item terpisah (paling umum dipakai)
+- Analoginya: tumpahkan seluruh isi kantong ajaib sekaligus
+
+Nama file script itu sendiri:
+
+```bash
+echo "Nama script: $0"
+```
+
+- `$0` = nama file script yang sedang dijalankan
+- Berguna buat pesan `usage` yang menampilkan nama script secara dinamis
+- Analoginya: robot menyebut namanya sendiri
+
+Geser posisi argumen (buang yang pertama, semua naik satu):
+
+```bash
+shift
+echo "Argumen pertama sekarang: $1"
+```
+
+- `shift` membuang `$1` lama, lalu `$2` jadi `$1` baru, dst
+- Berguna buat memproses argumen satu-satu dalam loop
+- Analoginya: konsumsi bekal pertama, sisanya naik urutan
+
+Validasi jumlah argumen sebelum lanjut:
+
+```bash
+if [ $# -lt 2 ]; then
+  echo "Usage: $0 <server> <versi>"
+  exit 1
+fi
+```
+
+- Cegah script jalan dengan argumen kurang, kasih instruksi pemakaian yang jelas
+- Analoginya: cek dulu bekal cukup sebelum berangkat, kalau kurang kasih tahu apa yang perlu dibawa
+
+**Kapan ini kepakai:**
+
+- Script deploy yang butuh nama server & versi → `./deploy.sh server-01 v2.1`
+- Script generik yang harus memvalidasi argumennya dulu sebelum lanjut
+- Loop memproses tiap argumen satu-satu → `shift` di dalam `while`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "./deploy.sh server-01 v2.1", output: "" },
+    { cmd: "echo \"Server: $1, Versi: $2, Total argumen: $#\"", output: "Server: server-01, Versi: v2.1, Total argumen: 2" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Pakai argumen tanpa memvalidasi jumlahnya — kalau user lupa mengisi, `$1` kosong dan script jalan
+  dengan nilai hampa (bisa berbahaya di `rm`); cek `$#` dulu dan tampilkan `usage` kalau kurang
+- Lupa mengutip `$@` saat meneruskan argumen — argumen yang mengandung spasi bisa pecah; pakai
+  `"$@"` dengan kutip ganda supaya tiap argumen tetap utuh
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 32 (Parameter Posisional): `$1`/`$2`,
+`$#`, `$@`, `$0`, dan `shift`.
+
+Selanjutnya: **Barisan Prajurit** — setelah bisa menerima argumen, kamu akan mengulang aksi untuk
+tiap item dalam daftar dengan `for`.

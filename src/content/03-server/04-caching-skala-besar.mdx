@@ -1,0 +1,111 @@
+## Konteks Masalah
+
+Halaman katalog produkmu diakses ribuan kali per menit, dan tiap request memaksa aplikasi backend
+mengambil data dari database, merender ulang, mengirim balik — padahal hasilnya SAMA buat semua orang.
+Backend jadi kewalahan mengerjakan pekerjaan identik berulang-ulang, dan situs melambat. Kamu butuh
+menyimpan hasil response sekali, lalu menyajikan ulang buat request berikutnya tanpa membebani backend.
+
+## Cerita
+
+Kastilmu makin ramai, dan tiap tamu yang minta hal SAMA bikin dapur (backend) masak ulang dari
+nol. Boros. Solusinya: simpan hasil masakan di **lemari saji** (cache) — tamu berikutnya yang
+minta menu sama langsung dilayani tanpa nunggu dapur masak ulang.
+
+## Konsep
+
+- **Content caching** = simpan response lengkap, disajikan ulang buat request berikutnya yang
+  sama persis — ngurangin beban ke server backend drastis.
+- **Cache key** = "nama menu" yang dipakai buat cocokkan request dengan cache yang tersimpan.
+- Aktif hanya di konteks **`http`** (bukan `stream`).
+
+## Mekanisme
+
+Saat request pertama datang, Nginx meneruskannya ke backend, lalu MENYIMPAN response lengkapnya ke
+disk dengan sebuah "cache key" (biasanya dari URL). Request berikutnya yang key-nya sama langsung
+dilayani dari simpanan itu — backend gak disentuh sama sekali (`X-Cache-Status: HIT`). `proxy_cache_lock`
+mencegah pemborosan: kalau banyak request datang bersamaan untuk item yang belum ter-cache, cuma SATU
+yang mengisi cache, sisanya menunggu hasilnya — bukan semua membanjiri backend serentak.
+
+## Command
+
+Definisikan lokasi & zona penyimpanan cache:
+
+```nginx
+proxy_cache_path /var/nginx/cache
+                 keys_zone=CACHE:60m
+                 levels=1:2
+                 inactive=3h
+                 max_size=20g;
+proxy_cache CACHE;
+```
+
+- `keys_zone=CACHE:60m` = ruang memori 60MB buat nyimpen key + metadata cache
+- `inactive=3h` = hapus item yang gak diminta lagi selama 3 jam; `max_size=20g` = batas total cache
+- `proxy_cache CACHE;` aktifkan zona ini di context tertentu (`http`/`server`/`location`)
+- Analoginya: siapkan lemari saji, atur berapa lama makanan boleh nganggur sebelum dibuang
+
+Cegah dapur masak menu yang sama berkali-kali bersamaan:
+
+```nginx
+proxy_cache_lock on;
+proxy_cache_lock_age 10s;
+proxy_cache_lock_timeout 3s;
+```
+
+- Cuma SATU request yang boleh "masak" (isi cache), request lain nunggu hasil jadi
+- `lock_age` = batas waktu sebelum request lain boleh coba masak ulang; `lock_timeout` = batas
+  nunggu sebelum request tambahan dilayani langsung dari backend tanpa nunggu cache
+- Analoginya: satu koki masak menu baru, tamu lain antre nunggu — bukan semua koki masak barang
+  sama serentak dan buang-buang bahan
+
+Tentukan apa yang membedakan satu cache dari cache lainnya:
+
+```nginx
+proxy_cache_key "$host$request_uri $cookie_user";
+```
+
+- Default: `$scheme$proxy_host$request_uri` — cukup buat konten statis
+- Untuk konten dinamis per-user, tambahkan variabel kayak cookie biar gak ada user dapat cache
+  punya user lain
+- Analoginya: label menu yang detail — bukan cuma "nasi goreng", tapi "nasi goreng punya meja 5"
+
+Lewati cache buat request tertentu:
+
+```nginx
+proxy_cache_bypass $http_cache_bypass;
+```
+
+- Kalau header `cache_bypass` diset ke nilai selain `0`, request langsung ke backend, skip cache
+- Analoginya: tamu VIP yang selalu minta masakan segar, gak mau dari lemari saji
+
+**Kapan ini kepakai:**
+
+- Halaman yang sering diakses tapi jarang berubah (blog, katalog produk) → cache agresif, hemat
+  beban backend drastis
+- Dashboard per-user yang isinya beda-beda → cache key yang menyertakan identitas user
+- Debug/testing perlu lihat response TERBARU tanpa cache lama → `proxy_cache_bypass`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "sudo nginx -t", output: "nginx: configuration file /etc/nginx/nginx.conf test is successful" },
+    { cmd: "curl -I http://kastil.example.com/produk/1", output: "HTTP/1.1 200 OK\nX-Cache-Status: MISS" },
+    { cmd: "curl -I http://kastil.example.com/produk/1", output: "HTTP/1.1 200 OK\nX-Cache-Status: HIT" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Cache konten per-user pakai cache key default (cuma URL) — user bisa dapat halaman/data user LAIN;
+  untuk konten dinamis, sertakan identitas (mis. cookie) di `proxy_cache_key`
+- Cache halaman yang sering berubah tanpa strategi invalidasi — pengunjung lihat data basi; cache
+  agresif cuma untuk konten yang jarang berubah, atau atur waktu kedaluwarsa yang wajar
+
+## Referensi
+
+Sumber: **NGINX Cookbook** (Derek DeJonghe) — Bab 4 (Massively Scalable Content Caching):
+`proxy_cache_path`, `proxy_cache_lock`, `proxy_cache_key`, `proxy_cache_bypass`.
+
+Selanjutnya: **Menara Pengawas** — setelah caching, kamu akan mengotomasi & memprogram konfigurasi
+Nginx secara dinamis.

@@ -1,0 +1,96 @@
+## Konteks Masalah
+
+Instance Manager memberimu inventaris server, tapi saat organisasimu mengelola BANYAK aplikasi lintas
+banyak server NGINX Plus, berpikir dalam "config Nginx mentah per server" jadi tidak praktis. Tim
+aplikasi peduli pada aplikasi, environment, dan API mereka — bukan file config satu-satu. Kamu butuh
+control plane yang mengelola dalam istilah APLIKASI, dengan analitik terpusat, dan bisa diotomasi penuh lewat API.
+
+## Cerita
+
+Instance Manager kasih kamu inventaris semua kastil. **NGINX Controller** naik satu level lagi —
+bukan cuma lihat server, tapi kelola **aplikasi**: environment-nya, gateway-nya, API-nya. Fokusnya
+gak lagi di config Nginx mentah, tapi di aplikasi yang dilayani.
+
+## Konsep
+
+- **NGINX Controller** = control plane terpusat buat sekumpulan server NGINX Plus, dipecah jadi 4
+  tampilan: **Platform** (kelola Controller & user), **Infrastructure** (mesin + agent),
+  **Services** (aplikasi, environment, API), **Analytics**.
+- Instalasi Controller 3.x = deploy sebagai **stack Kubernetes**, butuh database PostgreSQL
+  eksternal — bukan sekadar `apt install`.
+- **100% API-driven** — UI-nya sendiri cuma "kulit" di atas API yang sama. Apa pun yang bisa
+  diklik di UI, bisa juga di-otomasi lewat API.
+
+## Mekanisme
+
+Controller adalah "control plane" terpusat: dia duduk di atas sekumpulan server NGINX Plus dan mengelola
+mereka sebagai satu kesatuan, dibagi jadi 4 tampilan (Platform, Infrastructure, Services, Analytics).
+Karena kompleks, Controller 3.x di-deploy sebagai stack Kubernetes dengan database PostgreSQL — bukan
+sekadar `apt install`. Yang penting: dia 100% API-driven — UI-nya cuma "kulit" di atas API yang sama,
+jadi apa pun yang bisa diklik bisa juga diotomasi. Skrip `helper.sh` membantu tahap instalasi & debug.
+
+## Command
+
+Jalankan pengecekan kebutuhan sistem sebelum instalasi:
+
+```bash
+./helper.sh prereqs
+```
+
+- Install paket yang dibutuhkan installer (termasuk `jq`, yang biasanya gak ada bawaan di banyak
+  distro) + siapkan Kubernetes
+- Analoginya: cek dulu semua bahan bangunan lengkap sebelum mulai bangun markas pusat
+
+Lihat log Controller kalau instalasi/jalannya bermasalah:
+
+```bash
+./helper.sh logs
+```
+
+- Cara cepat lihat apa yang terjadi di balik layar tanpa gali manual ke tiap komponen Kubernetes
+- Analoginya: buka buku catatan markas pusat buat cari tau kenapa ada yang gak beres
+
+Bikin paket debug buat dikirim ke support kalau butuh bantuan:
+
+```bash
+./helper.sh supportpkg
+```
+
+- Kumpulin info debug + log jadi satu paket, biar tim support NGINX bisa langsung lihat gambaran
+  situasimu
+- Analoginya: bikin laporan lengkap buat dikirim ke markas besar kalau butuh bantuan ahli
+
+**Kapan ini kepakai:**
+
+- Kelola BANYAK server NGINX Plus sebagai satu kesatuan aplikasi, bukan server individual
+- Instalasi Controller gagal di tengah jalan → `helper.sh logs` buat debug cepat
+- Butuh bantuan resmi dari NGINX support → `helper.sh supportpkg` siapin datanya
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "./helper.sh prereqs", output: [
+      "Checking required tools...",
+      "jq: installed",
+      "Kubernetes prerequisites satisfied.",
+    ] },
+    { cmd: "./helper.sh logs", output: "Streaming NGINX Controller logs..." },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Kira instalasi Controller = `apt install` sederhana — Controller 3.x butuh Kubernetes + PostgreSQL
+  eksternal; jalankan `helper.sh prereqs` dulu buat memastikan semua prasyarat lengkap
+- Lupa Controller itu API-driven — kalau kamu cuma klik-klik di UI untuk perubahan berulang, itu
+  buang waktu; otomasi lewat API-nya (UI dan API memakai endpoint yang sama)
+
+## Referensi
+
+Sumber: **NGINX Cookbook** (Derek DeJonghe) — Bab 17 (Introduction to NGINX Controller):
+instalasi berbasis Kubernetes, skrip `helper.sh` (`prereqs`/`logs`/`supportpkg`), 4 tampilan
+Controller (Platform/Infrastructure/Services/Analytics), dan sifat API-driven-nya.
+
+Selanjutnya: **Pintu Keluar** — misi terakhir Kastil Server: tips operasional praktis dan penutup
+sebelum kamu hadapi Boss.

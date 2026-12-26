@@ -1,0 +1,133 @@
+## Konteks Masalah
+
+Pod itu fana: lahir, mati, dijadwal ulang tiap saat, dan tiap kali IP-nya berubah. Kalau layanan A
+menyimpan IP Pod layanan B lalu Pod itu diganti, koneksi A langsung putus. DNS biasa pun tak cukup —
+cache-nya membuat klien nyangkut menyambung ke IP yang sudah tak valid. Di dunia sedinamis ini kamu
+butuh "alamat tetap" yang selalu menunjuk ke Pod yang benar dan menyeimbangkan beban di antaranya,
+meski Pod di belakangnya terus berganti. Itulah objek Service — mercusuar yang tak pernah pindah.
+
+## Cerita
+
+Kubernetes itu SANGAT dinamis — Pod dibuat, dihapus, dijadwal ulang tiap saat. Gimana caranya
+kapal LAIN nemuin lokasi kapal yang terus berpindah-pindah ini? Kamu butuh **mercusuar** yang
+selalu nunjukin arah yang benar: objek **Service**.
+
+## Konsep
+
+- **Penemuan layanan (service discovery)** = masalah nemuin proses mana yang dengerin di
+  alamat mana. DNS tradisional TERLALU LAMBAT buat dunia Kubernetes yang super dinamis
+  (cache DNS bikin klien connect ke IP yang udah gak valid).
+- **Objek Service** = cara bikin "pemilih label bernama" — dia dapet IP VIRTUAL STABIL
+  (cluster IP) yang otomatis load-balance ke semua Pod yang cocok sama selector-nya.
+- **DNS Service** Kubernetes menyediakan nama DNS STABIL buat tiap Service, format:
+  `<nama-service>.<namespace>.svc.cluster.local` — gak kena masalah cache DNS karena IP-nya
+  emang stabil.
+- **Readiness probe** = pengecekan berkala (mis. HTTP GET) buat tau Pod udah SIAP nerima
+  trafik atau belum. Pod yang GAK siap otomatis DIKELUARKAN dari daftar endpoint Service —
+  gak nerima trafik sampe siap lagi.
+
+## Mekanisme
+
+Service memberi satu **cluster IP** virtual yang stabil; di balik layar, komponen di tiap node
+menulis aturan jaringan yang mengalihkan trafik ke cluster IP itu ke salah satu Pod nyata di belakangnya
+(load-balance). Daftar "Pod nyata" itu disebut **endpoints**, dan Kubernetes memperbaruinya otomatis
+lewat label selector — Pod yang cocok masuk, yang hilang keluar. **Readiness probe** menyempurnakan
+ini: Kubernetes rutin mengecek apakah tiap Pod siap; yang gagal langsung DIKELUARKAN dari daftar
+endpoint sampai sehat lagi, jadi trafik tak pernah dikirim ke Pod yang belum siap. DNS Service memberi
+nama tetap di atas cluster IP yang stabil, jadi tak kena masalah cache DNS.
+
+## Command
+
+Bikin Service dari deployment yang sudah ada:
+
+```bash
+kubectl create deployment alpaca-prod --image=gcr.io/kuar-demo/kuard-amd64:blue --port=8080
+kubectl scale deployment alpaca-prod --replicas 3
+kubectl expose deployment alpaca-prod
+```
+
+- `expose` otomatis ambil label selector & port dari deployment, bikin Service yang sesuai
+- Analoginya: bangun mercusuar otomatis buat armada kapal yang baru diluncurkan
+
+Lihat daftar Service beserta selector & cluster IP-nya:
+
+```bash
+kubectl get services -o wide
+```
+
+- Kolom `SELECTOR` nunjukin Pod mana yang dijangkau; `CLUSTER-IP` = alamat virtual stabil
+- Analoginya: lihat daftar mercusuar, tiap satu nunjuk ke grup kapal tertentu
+
+Akses Service lewat port-forward ke salah satu Pod-nya:
+
+```bash
+ALPACA_POD=$(kubectl get pods -l app=alpaca -o jsonpath='{.items[0].metadata.name}')
+kubectl port-forward $ALPACA_POD 48858:8080
+```
+
+- Analoginya: sambungkan radio langsung ke satu kapal spesifik buat cek sinyal
+
+Pantau perubahan endpoint Service secara live:
+
+```bash
+kubectl get endpoints alpaca-prod --watch
+```
+
+- Endpoint = daftar Pod NYATA yang lagi dituju Service — berubah otomatis pas Pod siap/gak
+  siap
+- Analoginya: papan radar live nunjukin kapal mana yang lagi terhubung ke mercusuar
+
+Tambah readiness probe (edit langsung lewat editor interaktif):
+
+```bash
+kubectl edit deployment/alpaca-prod
+```
+
+Tambahkan di dalam spec kontainer:
+
+```yaml
+readinessProbe:
+  httpGet:
+    path: /ready
+    port: 8080
+  periodSeconds: 2
+  initialDelaySeconds: 0
+  failureThreshold: 3
+  successThreshold: 1
+```
+
+- Cek `/ready` tiap 2 detik; 3 kali gagal berturut = Pod dianggap TIDAK siap; 1 kali sukses =
+  langsung dianggap siap lagi
+- Analoginya: kapal wajib kirim sinyal "aku siap" tiap beberapa detik, kalau diam 3 kali dianggap
+  bermasalah dan ditarik dari jalur
+
+**Kapan ini kepakai:**
+
+- Pod-Pod di belakang service perlu diakses lewat SATU alamat stabil → `kubectl expose`
+- Aplikasi butuh waktu inisialisasi sebelum siap nerima trafik → pasang `readinessProbe`
+- Mau debug kenapa trafik gak sampe ke Pod tertentu → cek `kubectl get endpoints --watch`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "kubectl expose deployment alpaca-prod", output: "service/alpaca-prod exposed" },
+    { cmd: "kubectl get services -o wide", output: "NAME          CLUSTER-IP      PORT(S)    SELECTOR\nalpaca-prod   10.115.245.13   8080/TCP   app=alpaca" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Menyimpan/hardcode IP Pod alih-alih memakai nama Service — IP Pod berubah tiap kali dijadwal ulang
+  dan koneksimu putus; selalu tuju Service lewat cluster IP/nama DNS-nya yang stabil
+- Melupakan readiness probe pada aplikasi yang butuh waktu inisialisasi — Service mengirim trafik ke
+  Pod yang belum siap dan pengguna dapat error; pasang `readinessProbe` agar Pod hanya menerima trafik saat benar-benar siap
+
+## Referensi
+
+Sumber: **Kubernetes: Up & Running** (Burns, Beda, Hightower, Evenson) — Bab 7 (Penemuan
+Layanan): masalah service discovery vs DNS tradisional, objek Service, `kubectl expose`, DNS
+Service (`<nama>.<namespace>.svc.cluster.local`), dan readiness probe.
+
+Selanjutnya: **Pelabuhan Masuk** — Service menjangkau dalam kluster; kamu akan pakai Ingress untuk
+membuka akses HTTP dari luar.

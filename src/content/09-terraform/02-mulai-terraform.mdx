@@ -1,0 +1,190 @@
+## Konteks Masalah
+
+Kamu paham kenapa IaC penting — tapi tanpa alat terpasang dan konfigurasi pertama yang benar-benar
+membuat sesuatu, itu masih teori. Banyak pemula tersandung di awal: memasang binary tapi lupa menaruhnya
+di `PATH`, atau langsung menjalankan `apply` tanpa melihat rencananya lalu kaget resource yang salah
+terbuat (dan tercatat di tagihan cloud). Bab ini memasang Terraform dan mengajarkan siklus inti
+init → plan → apply → destroy supaya kamu membangun infrastruktur dengan sengaja, bukan menebak.
+
+## Cerita
+
+Sekarang kamu pegang alat sihirnya: **Terraform**. Kamu tulis blueprint infrastruktur (server,
+database, jaringan) dalam bahasa **HCL**, lalu suruh Terraform mewujudkannya di cloud —
+lengkap dengan simulasi dulu sebelum benar-benar dibangun.
+
+## Konsep
+
+- Terraform dipasang lewat package manager OS-mu (Homebrew di macOS, Chocolatey di Windows), atau
+  unduh manual binary-nya.
+- **HCL** (HashiCorp Configuration Language) = bahasa deklaratif buat nulis blueprint `.tf`.
+- **Provider** = plugin yang menghubungkan Terraform ke platform (AWS, GCP, Azure, dll).
+- **Resource** = satu objek infrastruktur (server, bucket, database) yang dideklarasikan.
+- Siklus hidup inti: **`init`** (siapkan) → **`plan`** (simulasi) → **`apply`** (wujudkan) →
+  **`destroy`** (bongkar) — SELALU lihat plan dulu sebelum apply.
+
+## Mekanisme
+
+Terraform inti-nya kecil; kemampuan bicara ke platform tertentu datang dari **provider** — plugin yang
+diunduh saat `init` sesuai yang dirujuk blueprint-mu. Kamu mendeklarasikan `resource` (objek yang
+diinginkan) dalam HCL, lalu `plan` membandingkan keadaan yang kamu tulis dengan keadaan nyata (dan
+catatan state-nya) untuk menghitung selisih — apa yang perlu ditambah (`+`), diubah (`~`), atau dihapus
+(`-`) — TANPA menyentuh apa pun. Baru `apply` yang mengeksekusi selisih itu lewat API cloud. Karena
+keputusan diambil dari selisih, menjalankan `apply` dua kali pada kode sama tak membuat resource ganda.
+
+## Command
+
+Pasang Terraform di macOS (lewat Homebrew):
+
+```bash
+brew tap hashicorp/tap
+brew install hashicorp/tap/terraform
+```
+
+- `brew tap` menambahkan repository resmi HashiCorp ke Homebrew; `brew install` memasang
+  Terraform dari repository itu
+- Analoginya: buka toko resmi HashiCorp dulu, baru beli alat sihirnya dari sana
+
+Pasang Terraform di Windows (lewat Chocolatey):
+
+```bash
+choco install terraform
+```
+
+- Cara termudah kalau kamu pengguna Chocolatey di Windows
+- Untuk package manager lain (termasuk berbagai distro Linux), buku ini merujuk ke dokumentasi
+  resmi Terraform
+- Alternatifnya: unduh manual dari halaman resmi Terraform, pilih paket sesuai OS-mu, unzip arsipnya
+  — hasilnya satu binary bernama `terraform` yang perlu kamu tambahkan ke `PATH`
+
+Verifikasi instalasi berhasil:
+
+```bash
+terraform
+```
+
+- Kalau terpasang dengan benar, muncul daftar sub-perintah (`init`, `validate`, `plan`, `apply`,
+  `destroy`, dst) — itu tandanya CLI-nya siap dipakai
+- Analoginya: buka kotak alat sihir, pastikan semua perkakas di dalamnya lengkap
+
+Contoh blueprint sederhana (`main.tf`):
+
+```hcl
+provider "aws" {
+  region = "ap-southeast-1"
+}
+
+resource "aws_instance" "web" {
+  ami           = "ami-123456"
+  instance_type = "t2.micro"
+}
+```
+
+- `provider` menentukan platform; `resource` mendeklarasikan objek yang mau dibangun
+- Analoginya: pilih lokasi dunia, lalu gambar satu bangunan
+
+Siapkan folder kerja Terraform (unduh provider):
+
+```bash
+terraform init
+```
+
+- Mengunduh plugin provider yang dibutuhkan blueprint
+- Analoginya: siapkan meja gambar + alat sesuai proyek
+
+Lihat rencana perubahan sebelum benar-benar dieksekusi:
+
+```bash
+terraform plan
+```
+
+- Menampilkan apa yang akan ditambah (`+`), diubah (`~`), atau dihapus (`-`)
+- Analoginya: simulasi pembangunan sebelum kuli bergerak
+
+Wujudkan blueprint (dengan konfirmasi):
+
+```bash
+terraform apply
+```
+
+- Menampilkan plan lagi lalu minta ketik `yes` untuk mengeksekusi
+- Analoginya: setujui gambar, pembangunan dimulai
+
+Bongkar seluruh infrastruktur blueprint ini:
+
+```bash
+terraform destroy
+```
+
+- Menghapus semua resource yang dikelola (juga minta konfirmasi)
+- Analoginya: robohkan bangunan dengan rapi saat proyek selesai
+
+Rapikan format & cek validitas blueprint:
+
+```bash
+terraform fmt
+terraform validate
+```
+
+- `fmt` merapikan indentasi & gaya file `.tf` otomatis; `validate` mengecek kesalahan sintaks
+  SEBELUM membangun
+- Analoginya: pertegas garis blueprint, lalu cek gak ada garis yang salah
+
+**Kapan ini kepakai:**
+
+- Membangun infrastruktur cloud yang bisa diulang & di-review lewat kode
+- Mengganti klik-klik manual di console cloud dengan blueprint tertulis
+- Sebelum apply apa pun → selalu `plan` dan baca dampaknya dulu
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "brew install hashicorp/tap/terraform", output: [
+      "==> Installing terraform from hashicorp/tap",
+      "🍺  terraform was successfully installed!",
+    ] },
+    { cmd: "terraform", output: [
+      "Usage: terraform [global options] <subcommand> [args]",
+      "Main commands:",
+      "  init          Prepare your working directory for other commands",
+      "  plan          Show changes required by the current configuration",
+      "  apply         Create or update infrastructure",
+    ] },
+  ]}
+/>
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "terraform init", output: [
+      "Initializing provider plugins...",
+      "- Installing hashicorp/aws v5.31.0...",
+      "Terraform has been successfully initialized!",
+    ] },
+    { cmd: "terraform plan", output: [
+      "Terraform will perform the following actions:",
+      "  + aws_instance.web",
+      "Plan: 1 to add, 0 to change, 0 to destroy.",
+    ] },
+    { cmd: "terraform apply", output: [
+      "Do you want to perform these actions? yes",
+      "aws_instance.web: Creation complete after 32s",
+      "Apply complete! Resources: 1 added, 0 changed, 0 destroyed.",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Menjalankan `terraform apply` tanpa membaca hasil `plan` dulu — kamu bisa tak sengaja membuat/menghapus
+  resource yang salah (dan kena tagihan cloud); selalu periksa baris "to add/change/destroy" sebelum menyetujui
+- Lupa `terraform destroy` setelah eksperimen/demo — resource cloud terus berjalan dan menagih diam-diam;
+  bongkar yang tak dipakai lagi
+
+## Referensi
+
+Sumber: **Terraform: Up and Running** (Yevgeniy Brikman) — Chapter 2 (Getting Started with
+Terraform): instalasi Terraform CLI (Homebrew di macOS, Chocolatey di Windows, atau unduh binary
+manual), HCL, `provider`, `resource`, dan siklus `init`/`plan`/`apply`/`destroy`/`fmt`/`validate`.
+
+Selanjutnya: **Buku Besar Dunia** — kamu akan memahami Terraform state: catatan yang melacak apa
+yang sudah dibangun dan kenapa ia krusial.

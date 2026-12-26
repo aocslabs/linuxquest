@@ -1,0 +1,152 @@
+## Konteks Masalah
+
+ReplicaSet hebat menjaga sejumlah Pod hidup, tapi ia terikat ke satu image. Untuk merilis versi baru
+kamu harus mengganti Pod — dan kalau kamu matikan semua lalu nyalakan yang baru sekaligus, aplikasi
+down di tengahnya dan pengguna kena error. Kalau versi baru ternyata rusak, kamu juga butuh cara cepat
+kembali ke yang lama tanpa panik. Kamu butuh sesuatu yang mengganti Pod BERTAHAP tanpa downtime dan
+menyimpan riwayat untuk rollback — itulah Deployment.
+
+## Cerita
+
+ReplicaSet jaga formasi kapal dengan versi yang SAMA. Tapi gimana kalau kamu mau GANTI kapal
+lama dengan versi baru, satu per satu, tanpa armada berhenti berlayar? Itu tugas **Deployment**
+— kapten rotasi awak yang ngatur ritme rilis versi baru.
+
+## Konsep
+
+- **Deployment** = objek yang ngatur PELUNCURAN versi baru aplikasi — Pod & ReplicaSet
+  TERIKAT ke satu image tertentu, tapi Deployment BISA pindah dari satu versi ke versi lain.
+- Hierarki kendali: **Deployment mengelola ReplicaSet, ReplicaSet mengelola Pod** — SEMUA
+  hubungan ini lewat label & selector, sama kayak yang udah kamu pelajari.
+- **RollingUpdate** = strategi default: ganti Pod BERTAHAP, bukan sekaligus. Diatur lewat
+  `maxSurge` (berapa Pod EKSTRA boleh dibuat sementara) dan `maxUnavailable` (berapa Pod
+  boleh OFFLINE sementara).
+- Kubernetes itu SELF-HEALING: kalau kamu ubah ReplicaSet yang dikelola Deployment secara
+  langsung (mis. scale manual), Deployment bakal "betulkan" balik ke keadaan yang DIA
+  inginkan.
+
+## Mekanisme
+
+Deployment tidak mengelola Pod langsung — ia mengelola **ReplicaSet**. Saat kamu ganti image, Deployment
+membuat ReplicaSet BARU (untuk versi baru) lalu perlahan menaikkan replikanya sambil menurunkan replika
+ReplicaSet lama, dikendalikan `maxSurge` (berapa Pod ekstra boleh sementara) dan `maxUnavailable` (berapa
+boleh offline sementara). Karena kedua ReplicaSet tetap tercatat, "rollback" cukup membalik proses:
+naikkan lagi ReplicaSet lama, turunkan yang baru. Loop rekonsiliasi berlapis inilah yang membuat rilis
+mulus tanpa downtime dan rollback jadi instan — dan kenapa mengubah ReplicaSet manual selalu "dibetulkan" balik oleh Deployment.
+
+## Command
+
+Manifest Deployment dasar:
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kuard
+  labels:
+    run: kuard
+spec:
+  selector:
+    matchLabels:
+      run: kuard
+  replicas: 1
+  template:
+    metadata:
+      labels:
+        run: kuard
+    spec:
+      containers:
+        - name: kuard
+          image: gcr.io/kuar-demo/kuard-amd64:blue
+```
+
+- Struktur MIRIP ReplicaSet — bedanya ada `strategy` buat atur cara rilis
+- Analoginya: perintah rotasi awak — bukan cuma "jaga formasi", tapi "ganti awak pelan-pelan"
+
+Skala Deployment (otomatis nyesuaiin ReplicaSet di bawahnya):
+
+```bash
+kubectl scale deployments kuard --replicas=2
+```
+
+- Kalau kamu scale ReplicaSet-nya LANGSUNG, Deployment bakal BALIKIN lagi ke jumlah yang
+  DIA tentukan — karena loop rekonsiliasi jalan terus
+- Analoginya: perintah dari kapten kapal komando MENANG dibanding perintah manual ke satu
+  formasi
+
+Ganti image kontainer buat mulai rollout versi baru:
+
+```bash
+kubectl set image deployments kuard kuard=gcr.io/kuar-demo/kuard-amd64:green
+```
+
+- Analoginya: kirim perintah "ganti seragam awak jadi versi baru", satu per satu
+
+Pantau status rollout secara live:
+
+```bash
+kubectl rollout status deployments kuard
+```
+
+- Analoginya: papan status "berapa awak yang udah ganti seragam"
+
+Lihat riwayat rollout, atau detail satu revisi tertentu:
+
+```bash
+kubectl rollout history deployment kuard
+kubectl rollout history deployment kuard --revision=2
+```
+
+- Analoginya: buku log — daftar semua "rotasi awak" yang pernah terjadi
+
+Jeda / lanjutkan rollout yang sedang berjalan:
+
+```bash
+kubectl rollout pause deployments kuard
+kubectl rollout resume deployments kuard
+```
+
+- Berguna buat cek kondisi di tengah rollout sebelum lanjut
+- Analoginya: hentikan rotasi sementara buat inspeksi, lanjutkan kalau aman
+
+Batalkan rollout, balik ke versi sebelumnya (atau revisi spesifik):
+
+```bash
+kubectl rollout undo deployments kuard
+kubectl rollout undo deployments kuard --to-revision=3
+```
+
+- Tanpa `--to-revision`, otomatis balik SATU langkah ke belakang
+- Analoginya: perintah darurat "batalkan rotasi, kembalikan awak lama"
+
+**Kapan ini kepakai:**
+
+- Rilis versi baru aplikasi TANPA downtime → Deployment + RollingUpdate (default)
+- Rollout ternyata bermasalah di tengah jalan → `rollout pause` buat cek, atau `rollout undo`
+  buat batal total
+- Mau lihat riwayat rilis buat audit → `rollout history`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "kubectl set image deployments kuard kuard=gcr.io/kuar-demo/kuard-amd64:green", output: "deployment.apps/kuard image updated" },
+    { cmd: "kubectl rollout status deployments kuard", output: "Waiting for rollout to finish: 1 out of 2 new replicas updated...\ndeployment \"kuard\" successfully rolled out" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Merilis versi baru tanpa readiness probe pada Pod — RollingUpdate menganggap Pod baru "siap" begitu
+  jalan lalu mengalihkan trafik ke aplikasi yang belum benar-benar siap; pasang probe agar rollout menunggu kesiapan asli
+- Mengedit ReplicaSet yang dikelola Deployment secara langsung (scale/ubah manual) — Deployment akan
+  membalikkannya sesuai keinginannya; ubah lewat Deployment-nya, bukan ReplicaSet di bawahnya
+
+## Referensi
+
+Sumber: **Kubernetes: Up & Running** (Burns, Beda, Hightower, Evenson) — Bab 10 (Penerapan):
+Deployment mengelola ReplicaSet, strategi RollingUpdate (`maxSurge`/`maxUnavailable`),
+`kubectl scale`/`set image`/`rollout status`/`rollout history`/`rollout pause`/`resume`/`undo`.
+
+Selanjutnya: **Kapal Patroli Tiap Pulau** — selain replika biasa, kamu akan menjalankan satu Pod
+di SETIAP node dengan DaemonSet.

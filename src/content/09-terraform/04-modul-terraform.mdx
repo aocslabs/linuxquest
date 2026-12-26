@@ -1,0 +1,148 @@
+## Konteks Masalah
+
+Kamu sudah bisa membangun infrastruktur, tapi begitu butuh lingkungan serupa berkali-kali — dev,
+staging, prod, atau lima layanan mirip — godaan pertama adalah copy-paste seluruh blueprint. Itu resep
+bencana: tiap salinan perlahan menyimpang, satu perbaikan harus ditambal di semua tempat, dan bug muncul
+karena satu lingkungan lupa di-update. Kamu butuh cara menulis pola infrastruktur SEKALI lalu memakainya
+ulang dengan sedikit penyesuaian. Itulah module.
+
+## Cerita
+
+Kamu sudah membangun satu kota. Sekarang bosmu minta lima kota serupa. Menyalin-tempel seluruh
+blueprint tiap kali? Itu kerja arsitek pemula. Arsitek ahli membuat **blueprint modular**: satu
+cetakan "kota" yang bisa dipakai ulang dengan sedikit penyesuaian.
+
+Di Terraform, cetakan itu namanya **module**. Kamu tulis sekali, lalu panggil berkali-kali dengan
+**variabel** berbeda (nama, ukuran, region). Inilah cara membangun infrastruktur berskala besar
+tanpa mengulang diri.
+
+## Konsep
+
+- **Module** = kumpulan file `.tf` yang bisa dipakai ulang sebagai satu blok.
+- **Variable** = input yang membuat module fleksibel (mis. nama, ukuran).
+- **Output** = nilai yang dikeluarkan module untuk dipakai bagian lain.
+- Memanggil module = blok `module { source = ... }`.
+
+## Mekanisme
+
+Module pada dasarnya adalah folder berisi file `.tf` dengan "antarmuka": `variable` sebagai input dan
+`output` sebagai nilai yang ia keluarkan. Saat kamu menulis blok `module { source = ... }`, Terraform
+mengambil kode dari `source` itu (saat `init`/`get`) lalu menjalankannya seolah bagian dari konfigurasimu,
+tapi dengan input yang kamu berikan. Karena tiap pemanggilan module punya input & state-nya sendiri, satu
+cetakan bisa membangun banyak salinan berbeda (t2.micro di dev, t2.large di prod) tanpa menduplikasi kode.
+Output-nya memungkinkan module meneruskan hasil (mis. IP server) ke bagian lain konfigurasi.
+
+## Command
+
+Definisikan variabel (agar module fleksibel):
+
+```hcl
+variable "instance_type" {
+  default = "t2.micro"
+}
+```
+
+- `variable` mendeklarasikan input; `default` nilai bawaannya
+- Analoginya: kolom isian pada cetakan blueprint
+
+Panggil sebuah module dengan input:
+
+```hcl
+module "web_server" {
+  source        = "./modules/server"
+  instance_type = "t2.small"
+}
+```
+
+- `source` menunjuk lokasi module; sisanya adalah input variabel
+- Analoginya: pakai cetakan kota, isi ukurannya sesuai kebutuhan
+
+Keluarkan nilai penting dari module:
+
+```hcl
+output "ip" {
+  value = aws_instance.web.public_ip
+}
+```
+
+- `output` menampilkan/meneruskan nilai (mis. IP server yang dibuat)
+- Analoginya: papan info hasil pembangunan
+
+Setelah menambah module, unduh dependensinya:
+
+```bash
+terraform init
+```
+
+- `init` juga mengambil module dari `source`
+- Analoginya: siapkan cetakan sebelum membangun
+
+Lihat output module setelah apply:
+
+```bash
+terraform output
+```
+
+- Menampilkan nilai yang dideklarasikan dengan blok `output`
+- Cocok untuk mengambil IP, endpoint, atau nama resource dari module
+- Analoginya: baca label hasil dari cetakan kota yang sudah dibangun
+
+Ambil atau perbarui module dari source:
+
+```bash
+terraform get
+```
+
+- Mengunduh module yang direferensikan konfigurasi
+- Pada workflow modern, `terraform init` juga mengurus ini, tapi `get` berguna untuk fokus ke module
+- Analoginya: ambil cetakan blueprint dari rak module
+
+Format semua file Terraform di subfolder:
+
+```bash
+terraform fmt -recursive
+```
+
+- `-recursive` merapikan file `.tf` di folder saat ini dan subfolder module
+- Berguna di repo module yang punya banyak direktori
+- Analoginya: rapikan semua blueprint di seluruh lemari, bukan cuma meja utama
+
+**Kapan ini kepakai:**
+
+- Bangun banyak lingkungan serupa (dev/staging/prod) dari satu cetakan
+- Bagikan pola infrastruktur standar ke seluruh tim
+- Hindari copy-paste blueprint yang bikin salah & susah dirawat
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "terraform init", output: [
+      "Initializing modules...",
+      "- web_server in modules/server",
+      "Terraform has been successfully initialized!",
+    ] },
+    { cmd: "terraform apply", output: [
+      "module.web_server.aws_instance.web: Creating...",
+      "Apply complete! Resources: 1 added.",
+      "Outputs:",
+      "ip = \"203.0.113.20\"",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Menaruh nilai keras (region, ukuran, nama) langsung di dalam module alih-alih menjadikannya
+  `variable` — module jadi tak fleksibel dan orang balik copy-paste; ekspos yang berubah-ubah sebagai variabel
+- Menambah/mengubah blok `module` lalu langsung `plan` tanpa `init`/`get` — Terraform belum menarik
+  module-nya dan gagal; jalankan `terraform init` setelah menambah module baru
+
+## Referensi
+
+Sumber: **Terraform: Up and Running** (Yevgeniy Brikman) — Chapter 4 (How to Create Reusable
+Infrastructure with Terraform Modules): membuat & memanggil module, `variable`, `output`, dan
+penggunaan kembali kode infrastruktur.
+
+Selanjutnya: **Mantra Berulang** — kamu akan memakai loop & kondisi untuk membuat konfigurasi yang
+dinamis, bukan sekadar statis.

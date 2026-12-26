@@ -1,0 +1,213 @@
+## Konteks Masalah
+
+Aplikasimu jalan di sebuah port di server, tapi kamu gak mau pengunjung mengetuk langsung ke port
+aplikasi itu — rawan, sulit diatur, dan gak bisa melayani ribuan tamu sekaligus dengan rapi. Kamu
+butuh "penjaga gerbang" di depan yang menyambut semua request, melayani file statis dengan cepat,
+dan meneruskan sisanya ke aplikasi. Tapi penjaga itu harus DIPASANG dulu — dan install dari repo
+sembarangan bisa dapat versi lawas.
+
+## Cerita
+
+Kamu tiba di **Kastil Server** — tempat aplikasi tinggal dan melayani ribuan pengunjung. Di gerbang
+utama berdiri seorang penjaga tangguh bernama **Nginx**. Tugasnya: menyambut tiap tamu (request),
+lalu mengantarkan mereka ke ruangan yang benar — file statis, atau aplikasi di belakang.
+
+Tapi sebelum penjaga ini bisa bertugas, kamu harus MEREKRUT dan MELANTIKNYA dulu — pasang Nginx
+di kastilmu. Tanpa penjaga gerbang, tiap tamu harus mengetuk langsung pintu aplikasi — ribet dan
+rawan. Nginx berdiri di depan, mengatur antrian, dan bikin semuanya rapi dan cepat.
+
+## Konsep
+
+- **Nginx** = web server + reverse proxy: menerima request dan meneruskannya.
+- Instalasi Nginx beda cara tergantung distro Linux — Debian/Ubuntu pakai `apt`, RedHat/CentOS
+  pakai `yum` dengan file repo terpisah.
+- **Server block** = konfigurasi satu situs (domain, folder, aturan).
+- Config utama ada di `/etc/nginx/`; situs di `sites-available/` lalu di-aktifkan.
+- Setelah ubah config, **tes dulu** lalu **reload** — jangan restart membabi buta.
+
+## Mekanisme
+
+Nginx duduk di depan aplikasimu sebagai perantara: tiap request masuk ke Nginx dulu, lalu dia yang
+memutuskan — layani file statis langsung, atau teruskan ke aplikasi belakang (reverse proxy). Config-
+nya dibaca dari `/etc/nginx/`, dan situs diaktifkan lewat symlink. Yang penting: saat kamu ubah config,
+Nginx TIDAK otomatis menerapkannya — kamu tes dulu (`nginx -t`) lalu `reload` supaya config baru dimuat
+mulus tanpa memutus koneksi yang sedang berjalan.
+
+## Command
+
+Pasang Nginx di Debian/Ubuntu — siapkan paket pendukung repo resmi Nginx:
+
+```bash
+apt-get update
+apt install -y curl gnupg2 ca-certificates lsb-release debian-archive-keyring
+```
+
+- Paket-paket ini dibutuhkan buat verifikasi & tambah repo resmi Nginx (bukan repo bawaan distro
+  yang sering versinya ketinggalan)
+- Analoginya: siapkan surat izin resmi sebelum merekrut penjaga dari luar kota
+
+Unduh kunci penandatanganan resmi Nginx, lalu daftarkan repo-nya:
+
+```bash
+curl https://nginx.org/keys/nginx_signing.key | gpg --dearmor \
+    | tee /usr/share/keyrings/nginx-archive-keyring.gpg >/dev/null
+OS=$(lsb_release -is | tr '[:upper:]' '[:lower:]')
+RELEASE=$(lsb_release -cs)
+echo "deb [signed-by=/usr/share/keyrings/nginx-archive-keyring.gpg] \
+    http://nginx.org/packages/${OS} ${RELEASE} nginx" \
+    | tee /etc/apt/sources.list.d/nginx.list
+```
+
+- Kunci GPG dipakai `apt` buat memverifikasi paket asli dari Nginx, bukan paket palsu; `lsb_release`
+  otomatis deteksi nama distro & rilisnya biar instruksi ini kepakai di berbagai versi Debian/Ubuntu
+- Analoginya: cap resmi kerajaan Nginx di surat izin, biar gerbang percaya penjaga ini benar-benar
+  dari Nginx
+
+Update ulang daftar paket, lalu install Nginx-nya:
+
+```bash
+apt-get update
+apt-get install -y nginx
+nginx
+```
+
+- Setelah repo terdaftar, `apt-get update` memuat ulang daftar paket termasuk yang dari Nginx;
+  `apt-get install -y nginx` memasangnya; baris terakhir `nginx` menjalankan binary-nya
+- Di RedHat/CentOS, caranya beda: bikin file `/etc/yum.repos.d/nginx.repo` yang nunjuk ke repo Nginx,
+  lalu `yum -y install nginx` diikuti `systemctl enable nginx` dan `systemctl start nginx`
+- Analoginya: lantik penjaga, buka gerbangnya
+
+Verifikasi instalasi berhasil — cek versi:
+
+```bash
+nginx -v
+```
+
+- Menampilkan versi Nginx yang terpasang, misalnya `nginx version: nginx/1.21.3`
+- Analoginya: cek kartu identitas penjaga, pastikan dia beneran sudah dilantik
+
+Cek proses Nginx benar-benar jalan:
+
+```bash
+ps -ef | grep nginx
+```
+
+- Nginx normal punya SATU proses `master` (jalan sebagai root) dan satu atau lebih proses `worker`
+- Analoginya: intip pos jaga — ada komandan (master) dan prajurit (worker) yang siap kerja
+
+Tes apakah Nginx benar-benar menjawab request:
+
+```bash
+curl localhost
+```
+
+- Kalau instalasi berhasil, kamu bakal lihat halaman HTML selamat datang default Nginx
+- Analoginya: ketuk gerbang dari dalam, pastikan penjaga menjawab
+
+Cek status penjaga gerbang:
+
+```bash
+sudo systemctl status nginx
+```
+
+- Nampilin apakah nginx `active (running)` atau mati
+- Analoginya: cek apakah penjaga lagi bertugas
+
+Tes apakah file config valid (SEBELUM reload):
+
+```bash
+sudo nginx -t
+```
+
+- `-t` = test; nolak reload kalau ada salah ketik di config
+- Analoginya: periksa surat perintah sebelum diumumkan, biar gak salah
+
+Terapkan perubahan config tanpa memutus koneksi:
+
+```bash
+sudo systemctl reload nginx
+```
+
+- `reload` memuat config baru mulus; beda dari `restart` yang mematikan sesaat
+- Analoginya: kasih instruksi baru ke penjaga tanpa menutup gerbang
+
+Aktifkan sebuah situs dengan menautkannya:
+
+```bash
+sudo ln -s /etc/nginx/sites-available/situs /etc/nginx/sites-enabled/
+```
+
+- Nginx cuma memuat situs yang ada di `sites-enabled/`
+- Analoginya: tempel pengumuman situs ke papan aktif
+
+Reload langsung lewat binary Nginx:
+
+```bash
+sudo nginx -s reload
+```
+
+- `-s reload` mengirim sinyal reload ke proses Nginx
+- Ini alternatif dari `systemctl reload nginx` saat kamu bekerja langsung dengan Nginx
+- Analoginya: kirim surat perintah langsung ke penjaga gerbang, bukan lewat komandan kastil
+
+Cek halaman lokal lewat HTTP:
+
+```bash
+curl -I http://localhost
+```
+
+- `curl -I` mengambil header saja, termasuk status seperti `200 OK`
+- Berguna buat cek apakah Nginx menjawab dari mesin server sendiri
+- Analoginya: mengetuk gerbang dari dalam kastil untuk memastikan penjaga merespons
+
+**Kapan ini kepakai:**
+
+- Setup server baru dari nol → install dulu pakai repo resmi Nginx, jangan asal `apt install nginx`
+  dari repo bawaan distro (sering versinya lawas)
+- Deploy web: taruh file di folder, atur server block, `nginx -t`, `reload`
+- Situs down setelah edit config → `nginx -t` biasanya langsung nunjukin barisnya
+- Nginx sebagai reverse proxy ke aplikasi Node/Python di port belakang
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "apt-get install -y nginx", output: [
+      "Reading package lists... Done",
+      "Setting up nginx (1.21.3-1~focal) ...",
+    ] },
+    { cmd: "nginx -v", output: ["nginx version: nginx/1.21.3"] },
+    { cmd: "curl localhost", output: ["<title>Welcome to nginx!</title>"] },
+  ]}
+/>
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "sudo nginx -t", output: [
+      "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok",
+      "nginx: configuration file /etc/nginx/nginx.conf test is successful",
+    ] },
+    { cmd: "sudo systemctl reload nginx" },
+    { cmd: "sudo systemctl status nginx", output: [
+      "* nginx.service - A high performance web server",
+      "     Active: active (running) since Mon 2024-01-01 10:00:00",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- `reload` Nginx tanpa `nginx -t` dulu — kalau ada salah ketik di config, reload bisa gagal atau
+  bikin Nginx mati; SELALU `nginx -t` dulu, dia langsung nunjukin baris yang salah
+- Install dari repo bawaan distro yang versinya lawas — fitur baru bisa gak ada; pakai repo resmi
+  Nginx (yang dipasang di langkah instalasi di atas)
+
+## Referensi
+
+Sumber: **NGINX Cookbook** (Derek DeJonghe) — Bab 1 (Basics): instalasi Nginx di Debian/Ubuntu
+lewat repo resmi (1.1) dan ringkasan RedHat/CentOS via `yum` (1.2), verifikasi instalasi dengan
+`nginx -v`/`ps -ef`/`curl` (1.4), menjalankan Nginx, server block, `nginx -t`, `reload`, dan
+reverse proxy dasar.
+
+Selanjutnya: **Penjaga Pintu** — setelah Nginx berdiri, kamu akan menyebar beban ke banyak server
+belakang dengan load balancing.

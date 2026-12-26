@@ -1,0 +1,92 @@
+## Konteks Masalah
+
+Punya satu server Nginx gampang diawasi. Tapi begitu kamu punya belasan atau puluhan tersebar di
+banyak lokasi, mengeceknya satu-satu jadi mustahil: server mana yang masih pakai versi lama dengan
+celah keamanan? Sertifikat TLS mana yang mau kedaluwarsa minggu depan? Kalau kamu keliling manual,
+pasti ada yang terlewat sampai jadi masalah. Kamu butuh satu markas pusat yang memantau semua instance sekaligus.
+
+## Cerita
+
+Punya satu kastil gampang diawasi. Punya PULUHAN kastil tersebar di seluruh kerajaan? Kamu
+butuh markas pusat yang bisa lihat semua sekaligus — server mana yang jalan versi lama, sertifikat
+mana yang mau kedaluwarsa, tanpa harus keliling satu-satu. Itu tugas **NGINX Instance Manager**.
+
+## Konsep
+
+- **NGINX Instance Manager** = layanan (butuh lisensi, ada trial gratis) + **agent** yang jalan di
+  tiap server Nginx-mu, ngirim data ke satu dashboard/API pusat.
+- Fitur **Scan** = cari server Nginx di jaringanmu otomatis pakai NMAP, deteksi versi + cek CVE
+  (celah keamanan) yang relevan.
+- Fitur **Certs** = scan sertifikat TLS di semua host, kasih tau kapan kedaluwarsa.
+- Alur ubah config: **save** (simpan draf) beda dari **publish** (baru di sini config beneran
+  di-reload) — biar kamu bisa ubah beberapa file dulu sebelum reload beneran terjadi.
+
+## Mekanisme
+
+Instance Manager bekerja dengan pola pusat + agent: kamu install "agent" kecil di tiap server Nginx,
+dan agent itu mengirim data (versi, config, status sertifikat) ke satu dashboard/API pusat. Dari sana
+kamu bisa memindai jaringan buat menemukan server Nginx (dan cek CVE-nya), memantau kedaluwarsa
+sertifikat, bahkan mengubah config banyak server sekaligus. Alur ubah config-nya dua tahap: "save"
+menyimpan draf, "publish" barulah benar-benar menerapkan & reload — jadi kamu bisa siapkan beberapa perubahan dulu.
+
+## Command
+
+Install agent Instance Manager di sebuah server Nginx:
+
+```bash
+curl -k https://{NIM-hostname-atau-IP}/install/nginx-agent | sudo sh
+```
+
+- Skrip ini otomatis daftarin server ke Instance Manager pusat
+- Setelah jalan, server ini langsung muncul di halaman inventory dashboard
+- Analoginya: pasang alat komunikasi di tiap benteng, biar markas pusat bisa mantau real-time
+
+Atur nama/lokasi/grup instance lewat file config agent:
+
+```
+# /etc/nginx-agent/dynamic-agent.conf
+instance_name: nginx1.example.org
+instance_group: internal
+location: cloud1
+```
+
+- Edit file ini lalu restart service `nginx-agent` biar perubahan kepakai
+- `instance_group`/`location` berguna buat filter & kelompokkan server di dashboard kalau jumlahnya
+  banyak
+- Analoginya: tempel label nama & wilayah di tiap benteng, biar gampang dicari di peta markas pusat
+
+**Kapan ini kepakai:**
+
+- Kelola belasan/puluhan server Nginx tersebar, capek cek satu-satu → satu dashboard terpusat
+- Audit keamanan rutin → fitur Scan otomatis deteksi versi lawas + CVE yang relevan
+- Manajemen sertifikat TLS di banyak server → fitur Certs kasih tau kapan harus perpanjang
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "curl -k https://nim.internal/install/nginx-agent | sudo sh", output: [
+      "Downloading NGINX Agent installer...",
+      "NGINX Agent installed and started successfully.",
+    ] },
+    { cmd: "sudo systemctl status nginx-agent", output: "Active: active (running)" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Lupa `publish` setelah `save` config — perubahan cuma tersimpan sebagai draf dan belum aktif;
+  ingat dua tahapnya, config baru baru berlaku setelah publish
+- Pipe skrip installer `curl ... | sh` mentah-mentah tanpa memverifikasi sumbernya — di server
+  produksi, pastikan URL-nya benar-benar dari Instance Manager pusatmu, bukan sumber tak dikenal.
+  `-k` mematikan pemeriksaan sertifikat, jadi pakai hanya di jaringan lab sendiri; di produksi, pasang
+  sertifikat CA-nya dan hapus `-k`
+
+## Referensi
+
+Sumber: **NGINX Cookbook** (Derek DeJonghe) — Bab 16 (Introduction to NGINX Instance Manager):
+instalasi agent (`curl ... | sh`), konfigurasi `dynamic-agent.conf`, fitur Scan & Certs, alur
+save/publish config.
+
+Selanjutnya: **Jembatan Gantung** — setelah Instance Manager, kamu akan mengenal NGINX Controller
+untuk manajemen tingkat lebih tinggi.

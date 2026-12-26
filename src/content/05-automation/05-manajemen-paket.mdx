@@ -1,0 +1,128 @@
+## Konteks Masalah
+
+Skrip-mu jalan mulus di laptopmu, tapi begitu dikirim ke rekan atau ke server, langsung error:
+"module not found", versi library beda, atau harus nyalin file satu-satu. Lebih parah lagi: server
+API-mu mati diam-diam tengah malam saat server reboot, dan gak ada yang menyalakannya lagi sampai
+pelanggan komplain. Dua rasa sakit klasik ini — distribusi yang rapi dan proses yang tetap hidup —
+punya solusi standar: pengemasan paket dan systemd.
+
+## Cerita
+
+Skrip kecilmu makin berguna, orang lain mulai mau pakai. Tapi gimana caranya mereka install
+tanpa nyalin-nyalin file manual? Dan gimana proses Python-mu tetap HIDUP setelah server
+di-restart? Dua masalah ini punya jawaban: **pengemasan (packaging)** dan **systemd**.
+
+## Konsep
+
+- **Pengemasan** penting supaya kode bisa didistribusikan dengan rapi: versi jelas, changelog
+  tercatat, cara install konsisten.
+- **Penomoran versi** yang umum dipakai: `major.minor.micro` (mis. `2.1.1`) — *major* untuk
+  perubahan yang TIDAK kompatibel ke belakang, *minor* untuk fitur baru yang kompatibel, *micro*
+  untuk perbaikan bug.
+- **systemd** bukan alat pengemasan, tapi PENTING untuk proses yang harus jalan terus-menerus
+  (server API, daemon) — dia yang jaga proses tetap hidup & otomatis nyala lagi setelah reboot.
+
+## Mekanisme
+
+Virtual environment (`venv`) membuat folder terpisah berisi salinan interpreter + pustaka khusus
+proyek itu, jadi dependency antar proyek tidak saling menimpa versi. Pengemasan lewat `setup.py`
+mencatat nama, versi, dan daftar dependency proyekmu supaya alat instalasi bisa memasangnya konsisten
+di mana saja. systemd bekerja sebagai "pengawas proses": ia mencatat service-mu dalam sebuah unit,
+memantau apakah prosesnya hidup, dan — kalau kamu `enable` — membuat tautan simbolis supaya sistem
+otomatis menyalakannya lagi tiap kali boot. Karena itu, tiap kali file unit berubah, systemd harus
+`daemon-reload` dulu untuk membaca ulang definisinya.
+
+## Command
+
+Buat virtual environment untuk proyek Python (isolasi dependency):
+
+```bash
+python3 -m venv .
+source bin/activate
+```
+
+- `venv` bikin ruang pustaka terpisah supaya dependency antar proyek gak tabrakan
+- `source bin/activate` mengaktifkannya
+- Analoginya: kotak alat sendiri buat tiap proyek, gak rebutan sama proyek lain
+
+Install proyek yang punya `setup.py` sebagai paket Python asli:
+
+```bash
+python setup.py install
+```
+
+- Membuat & memasang paket dari source, lengkap dengan dependensinya
+- Analoginya: rakit produk jadi dari cetak biru, siap dipakai
+
+Muat ulang systemd supaya mengenali unit service baru:
+
+```bash
+systemctl daemon-reload
+```
+
+- Wajib dijalankan setiap kali kamu tambah/ubah file unit systemd
+- Analoginya: kasih tahu petugas jaga ada shift baru yang perlu didaftarkan
+
+Cek status sebuah service:
+
+```bash
+systemctl status hello-world
+```
+
+- Menampilkan apakah service aktif, PID-nya, dan log terakhir
+- Analoginya: tanya satpam apakah pos jaga tertentu lagi aktif atau kosong
+
+Nyalakan service secara manual:
+
+```bash
+systemctl start hello-world
+```
+
+- Menjalankan service SEKARANG, tapi tidak otomatis nyala lagi setelah reboot (kecuali di-enable)
+- Analoginya: nyalakan mesin secara manual
+
+Aktifkan service supaya otomatis nyala tiap kali server boot:
+
+```bash
+systemctl enable hello-world
+```
+
+- Membuat tautan simbolis supaya systemd tahu service ini harus ikut nyala saat sistem boot
+- Ini yang bikin proses Python-mu TETAP HIDUP walau server di-restart
+- Analoginya: daftarkan mesin supaya otomatis nyala tiap pabrik buka, gak perlu ditekan manual
+
+**Kapan ini kepakai:**
+
+- Proyek Python mau dipakai orang lain dengan cara install yang konsisten → beri versi + `setup.py`
+- Server API kecil harus tetap hidup walau server reboot → bungkus dengan unit systemd + `enable`
+- Baru ubah konfigurasi unit systemd → `daemon-reload` dulu sebelum `start`/`restart`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "systemctl daemon-reload", output: "" },
+    { cmd: "systemctl start hello-world", output: "" },
+    { cmd: "systemctl status hello-world", output: [
+      "● hello-world.service - layanan hello world pecan",
+      "   Active: active (running)",
+    ] },
+    { cmd: "systemctl enable hello-world", output: "Created symlink /etc/systemd/system/hello-world.service." },
+  ]}
+/>
+
+## Jebakan Umum
+
+- `systemctl start` sebuah service tapi lupa `enable` — service jalan sekarang, tapi mati lagi
+  begitu server reboot dan tidak nyala otomatis; `enable` yang membuatnya bertahan setelah boot
+- Ubah file unit systemd lalu langsung `restart` tanpa `daemon-reload` — systemd masih memakai
+  definisi lama, perubahanmu tidak berlaku; selalu `daemon-reload` dulu setelah mengedit unit
+
+## Referensi
+
+Sumber: **Python for DevOps** (Noah Gift dkk) — Bab 5 (Pengelolaan Paket): pentingnya pengemasan,
+skema versi `major.minor.micro`, `python -m venv`, `setup.py install`, dan pengelolaan proses
+jangka panjang dengan systemd (`daemon-reload`, `start`, `status`, `enable`).
+
+Selanjutnya: **Jalur Rakitan** — setelah paketmu rapi, kamu akan pakai itu dalam pipeline CI/CD
+untuk menguji & merilis kode Python secara otomatis.

@@ -1,0 +1,115 @@
+## Konteks Masalah
+
+Saat akun AWS-mu bertumbuh, muncul pertanyaan menakutkan yang sulit dijawab tanpa persiapan: siapa
+mengubah resource ini, kapan, dan apakah ada yang memakai akun root pada jam ganjil? Tanpa jejak audit,
+insiden keamanan tak bisa dilacak dan penyalahgunaan kredensial baru ketahuan setelah kerusakan terjadi.
+Ditambah, log tersebar dan biaya bisa membengkak diam-diam. Kamu butuh "melihat dari atas" — mencatat
+tiap aktivitas, memasang alarm untuk kejadian berbahaya, dan memantau log secara langsung. Bab penutup ini soal itu.
+
+## Cerita
+
+Dapur besar butuh BUKU KAS — catatan siapa masuk kapan, siapa pakai kompor mana, dan
+peringatan kalau ada yang pakai kunci master di jam ganjil. Bab penutup ini ngajarin cara
+"melihat dari atas" — audit, pencatatan, dan alarm di level seluruh akun AWS.
+
+## Konsep
+
+- **CloudTrail** = "buku log" seluruh aktivitas API di akun AWS — siapa manggil API apa, kapan,
+  dari mana.
+- **EventBridge Rule** = alarm otomatis yang bisa dipicu event tertentu (misalnya "root login
+  terdeteksi") lalu jalankan aksi (kirim notifikasi, jalankan Lambda).
+- **CloudWatch Logs** = tempat kumpul log terpusat — bisa di-tail secara live kayak `tail -f`.
+- **`--generate-cli-skeleton`** = fitur AWS CLI buat generate TEMPLATE kosong sebuah perintah,
+  biar gak perlu hapal semua parameter dari awal.
+- **Multi-region awareness** = banyak resource (VPC, log group, dll) itu SCOPE-nya per region —
+  kamu harus cek tiap region kalau mau gambaran utuh akun.
+
+## Mekanisme
+
+Hampir setiap tindakan di AWS sebenarnya panggilan API — dan **CloudTrail** mencatat panggilan itu
+(siapa, API apa, kapan, dari mana) lalu menyimpannya ke bucket S3, menjadikannya "buku log" yang tak
+bisa disangkal. Karena catatan itu juga bisa dialirkan sebagai event, **EventBridge** bisa mencocokkan
+pola tertentu (mis. "root login") dan otomatis memicu aksi seperti mengirim notifikasi — jadi alarm
+keamanan bekerja tanpa kamu memantau manual. Yang krusial diingat: banyak layanan (termasuk trail & log)
+bersifat per-region, jadi mengaktifkannya di satu region tidak mencakup yang lain — kamu perlu cakupan
+multi-region untuk gambaran utuh akun.
+
+## Command
+
+Aktifkan pencatatan aktivitas akun:
+
+```bash
+aws cloudtrail create-trail --name AWSCookbook903Trail --s3-bucket-name $BUCKET_NAME
+aws cloudtrail start-logging --name AWSCookbook903Trail
+```
+
+- `create-trail` bikin "buku log" baru yang nyimpen catatan ke bucket S3; `start-logging`
+  benar-benar mulai mencatat aktivitas
+- Analoginya: buka buku kas baru, lalu mulai catat tiap transaksi yang lewat
+
+Pasang alarm kalau ada login pakai akun root:
+
+```bash
+aws events put-rule --name "AWSCookbook904Rule" \
+  --event-pattern file://root-login-pattern.json
+aws events put-targets --rule AWSCookbook904Rule \
+  --targets "Id"="1","Arn"="$SNS_TOPIC_ARN"
+```
+
+- `put-rule` bikin aturan "kalau pola event ini muncul, aktifkan alarm"; `put-targets`
+  nyambungin alarm itu ke notifikasi (SNS)
+- Analoginya: pasang bel alarm otomatis kalau kunci master dipakai — kamu langsung tahu
+
+Pantau log secara live:
+
+```bash
+aws logs tail /aws/lambda/AWSCookbookFunction --follow --since 10s
+```
+
+- `--follow` bikin log terus mengalir kayak `tail -f`; `--since 10s` mulai dari 10 detik lalu
+- Analoginya: pantau layar dapur secara langsung, bukan baca laporan basi kemarin
+
+Generate template kosong buat perintah yang kompleks:
+
+```bash
+aws ec2 create-vpc --generate-cli-skeleton yaml-input > input.yaml
+```
+
+- Menghasilkan file YAML kosong berisi SEMUA parameter yang bisa diisi buat perintah itu —
+  tinggal edit `input.yaml`, lalu jalankan dengan `--cli-input-yaml file://input.yaml`
+- Analoginya: dapat lembar resep kosong lengkap kolom-kolomnya, tinggal isi sesuai kebutuhan
+
+**Kapan ini kepakai:**
+
+- Butuh jejak audit "siapa ubah apa" di akun AWS → aktifkan CloudTrail sejak hari pertama
+- Khawatir kredensial admin/root disalahgunakan → pasang EventBridge alarm buat root login
+- Perintah AWS CLI-nya rumit dengan banyak parameter → generate skeleton dulu, jangan hapal manual
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "aws cloudtrail create-trail --name AWSCookbook903Trail --s3-bucket-name awscookbook-logs", output: [
+      "{ \"Name\": \"AWSCookbook903Trail\", \"IsMultiRegionTrail\": false }",
+    ] },
+    { cmd: "aws cloudtrail start-logging --name AWSCookbook903Trail", output: [] },
+    { cmd: "aws cloudtrail get-trail-status --name AWSCookbook903Trail", output: [
+      "IsLogging: true   LatestDeliveryTime: 2026-07-12T10:00:00Z",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Mengaktifkan CloudTrail hanya di satu region (bukan multi-region) — aktivitas di region lain tak
+  tercatat dan jejak auditmu bolong; aktifkan trail multi-region untuk cakupan penuh akun
+- Menunggu sampai ada insiden baru mengaktifkan CloudTrail — kamu tak bisa mengaudit kejadian SEBELUM
+  logging menyala; aktifkan sejak hari pertama akun dibuat
+
+## Referensi
+
+Sumber: **AWS Cookbook** (Culkin, Zazon & Ferguson) — Bab 9 (Manajemen Akun): CloudTrail,
+EventBridge alarm buat root login, `logs tail --follow`, dan `--generate-cli-skeleton`.
+
+Selanjutnya: **BOSS FIGHT — Dapur Awan** — uji seluruh resep AWS-mu (9 bab) di boss untuk membuka
+Area 11 (Markas Keamanan).

@@ -1,0 +1,105 @@
+## Konteks Masalah
+
+Di infrastruktur cloud modern, server backend muncul dan hilang otomatis (auto-scaling) — bisa
+puluhan kali sehari. Kalau tiap perubahan mengharuskan kamu edit file config Nginx manual lalu reload,
+itu lambat, rawan salah, dan gak mungkin diikuti secara real-time. Kamu butuh cara mengubah daftar
+server backend secara DINAMIS lewat API, tanpa menyentuh file config atau reload — dan mengeluarkan
+server dengan halus supaya koneksi berjalan gak terputus.
+
+## Cerita
+
+Nambah-hapus penjaga gerbang secara manual tiap kali ada perubahan itu lambat. Di dunia
+infrastruktur cloud yang server-nya naik-turun otomatis, kastilmu butuh cara buat **ngobrol lewat
+API** — nambah/hapus server backend on-the-fly tanpa edit config manual dan reload.
+
+## Konsep
+
+- Fitur ini bagian dari **NGINX Plus** (versi komersial) — beda dari NGINX open source biasa.
+- **API RESTful** = kirim request HTTP (`GET`/`POST`/`PATCH`) buat baca/ubah konfigurasi upstream
+  secara langsung, tanpa reload.
+- **Connection draining** = keluarkan server dari pool SECARA HALUS — koneksi yang lagi jalan
+  dibiarkan selesai dulu, request baru gak lagi dikirim ke situ.
+
+## Mekanisme
+
+NGINX Plus menyediakan API RESTful: kamu kirim request HTTP (`POST` menambah, `GET` melihat, `PATCH`
+mengubah) ke endpoint upstream, dan Nginx langsung memperbarui pool server di memori — tanpa reload,
+tanpa memutus apa pun. Saat kamu `drain` sebuah server, Nginx berhenti mengirim koneksi BARU ke sana
+tapi membiarkan yang sedang jalan selesai; kamu pantau atribut `active` sampai nol, baru aman dihapus.
+Ini memungkinkan orchestrator/skrip mengelola backend secara otomatis dan real-time.
+
+## Command
+
+Tambah server baru ke pool upstream lewat API:
+
+```bash
+curl -X POST -d '{"server":"172.17.0.3"}' \
+  'http://nginx.local/api/3/http/upstreams/backend/servers/'
+```
+
+- `POST` + body JSON = daftarkan server baru ke upstream `backend`
+- Responsnya JSON berisi `id` server yang baru dibuat + config default lainnya
+- Analoginya: kirim surat perintah "rekrut penjaga baru", langsung aktif tanpa tutup gerbang dulu
+
+Lihat daftar semua server dalam satu pool:
+
+```bash
+curl 'http://nginx.local/api/3/http/upstreams/backend/servers/'
+```
+
+- Nampilin array server + status (`weight`, `backup`, `down`, dst) tiap satu
+- Analoginya: absen semua penjaga yang lagi aktif di pool tertentu
+
+Keluarkan server secara halus (connection draining):
+
+```bash
+curl -X PATCH -d '{"drain":true}' \
+  'http://nginx.local/api/3/http/upstreams/backend/servers/0'
+```
+
+- `PATCH` + `drain:true` = server ID 0 berhenti terima koneksi BARU, tapi koneksi yang lagi jalan
+  dibiarin selesai dulu
+- ID server didapat dari hasil list server sebelumnya
+- Analoginya: penjaga yang mau pensiun tetap selesaikan tugas yang lagi dipegang, tapi gak dikasih
+  tugas baru
+
+Cek berapa koneksi aktif yang masih tersisa di server yang lagi di-drain:
+
+```bash
+curl 'http://nginx.local/api/3/http/upstreams/backend'
+```
+
+- Lihat atribut `active` pada server yang lagi drain — begitu nol, aman dihapus total dari pool
+- Analoginya: pantau berapa tugas yang masih dipegang penjaga sebelum dia beneran pulang
+
+**Kapan ini kepakai:**
+
+- Auto-scaling: server baru muncul dari cloud provider → daftarkan otomatis lewat API, gak perlu
+  edit config manual
+- Maintenance server tanpa downtime → drain dulu sebelum benar-benar dimatikan
+- Integrasi dengan config management/orchestrator yang butuh kontrol upstream secara dinamis
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "curl -X POST -d '{\"server\":\"172.17.0.3\"}' 'http://nginx.local/api/3/http/upstreams/backend/servers/'", output: "{\"id\":0,\"server\":\"172.17.0.3:80\",\"weight\":1,\"down\":false}" },
+    { cmd: "curl -X PATCH -d '{\"drain\":true}' 'http://nginx.local/api/3/http/upstreams/backend/servers/0'", output: "{\"id\":0,\"server\":\"172.17.0.3:80\",\"drain\":true}" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Kira API ini ada di NGINX open source — fitur pengelolaan upstream dinamis ini bagian dari NGINX
+  Plus (komersial); di versi gratis, perubahan upstream tetap lewat file config + reload
+- Langsung hapus server dari pool tanpa `drain` dulu — koneksi yang sedang jalan terputus paksa dan
+  pengguna kena error; drain dulu, tunggu `active` nol, baru hapus
+
+## Referensi
+
+Sumber: **NGINX Cookbook** (Derek DeJonghe) — Bab 5 (Programmability and Automation): NGINX
+Plus API — menambah server (`POST`), melihat daftar server (`GET`), dan connection draining
+(`PATCH ... drain`).
+
+Selanjutnya: **Ruang Bawah Tanah** — setelah otomasi, kamu akan memasang lapisan autentikasi untuk
+mengamankan akses.

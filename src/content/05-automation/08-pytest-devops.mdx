@@ -1,0 +1,129 @@
+## Konteks Masalah
+
+Kamu ubah satu baris di skrip automasi, deploy, dan ternyata perubahan itu diam-diam merusak fitur
+lain yang sudah jalan berbulan-bulan — ketahuannya baru saat produksi bermasalah. Menguji semuanya
+manual tiap kali ubah kode itu melelahkan dan gampang terlewat. Kamu butuh jaring pengaman otomatis:
+sekumpulan test yang berjalan cepat dan langsung berteriak kalau ada yang rusak, sebelum kode sampai ke server.
+
+## Cerita
+
+Robotmu sudah bisa berbuat banyak — baca file, jalankan shell, catat log. Tapi gimana kamu
+YAKIN robotnya gak rusak setiap kali kamu ubah kode? Kamu butuh **meja uji coba**: `pytest`,
+kerangka kerja pengujian favorit dunia Python yang bikin nulis test jadi ringan, bukan beban.
+
+## Konsep
+
+- `pytest` cukup pakai **`assert`** biasa untuk verifikasi — TIDAK perlu method khusus seperti
+  `assertEqual` dari `unittest` (walau `pytest` juga bisa jalankan test gaya `unittest`, buku ini
+  menyarankan fokus ke `assert` polos saja).
+- **`conftest.py`** = file khusus tempat menaruh *fixture*, *hook*, dan helper yang mau dipakai
+  bersama di banyak file test — dimuat otomatis oleh `pytest`.
+- **Fixture** = fungsi bantu yang menyiapkan data/kondisi untuk test, dideklarasikan sebagai
+  argumen fungsi test. Fixture bisa memanggil fixture lain.
+- Fixture bawaan yang sering dipakai: **`capsys`** (menangkap output stdout/stderr) dan
+  **`monkeypatch`** (mengubah objek/env sementara, otomatis dibalikin setelah test selesai).
+
+## Mekanisme
+
+`pytest` memindai folder mencari file `test_*.py`, mengumpulkan tiap fungsi bernama `test_...`, lalu
+menjalankannya satu per satu. Ia menulis ulang pernyataan `assert`-mu di balik layar (assert rewriting)
+supaya, saat sebuah assert gagal, kamu tetap dapat pesan detail seperti "diharapkan 2, dapat 3" —
+tanpa perlu method khusus. Fixture bekerja lewat nama argumen: kalau fungsi test-mu minta argumen
+bernama `capsys` atau `monkeypatch`, pytest mengenali namanya dan menyuntikkan objek yang sesuai,
+lalu membereskan (mengembalikan env, menutup resource) otomatis setelah test selesai.
+
+## Command
+
+Jalankan seluruh test dalam sebuah folder/file:
+
+```bash
+pytest
+```
+
+- `pytest` otomatis mencari file bernama `test_*.py` atau `*_test.py`
+- Analoginya: nyalakan seluruh meja uji, cek semua robot sekaligus
+
+Tulis test paling sederhana pakai `assert` polos:
+
+```python
+def test_penjumlahan():
+    assert 1 + 1 == 2
+```
+
+- Gak perlu class `unittest.TestCase`, gak perlu method `assertEqual` — `assert` biasa udah cukup
+- `pytest` punya mesin perbandingan yang kaya, jadi pesan error saat gagal tetap informatif
+- Analoginya: cek sederhana "apakah hasilnya sesuai harapan?"
+
+Tangkap output stdout/stderr dalam test pakai fixture `capsys`:
+
+```python
+import sys
+
+def stdout_logging():
+    sys.stdout.write('Output sedang dihasilkan')
+
+def test_verify_stdout(capsys):
+    stdout_logging()
+    out, err = capsys.readouterr()
+    assert out == 'Output sedang dihasilkan'
+```
+
+- `capsys` fixture ditangkap sebagai argumen fungsi test — `pytest` otomatis menyediakannya
+- `readouterr()` mengembalikan tuple `(out, err)`
+- Analoginya: pasang mikrofon di meja uji, rekam apa pun yang "diomongkan" kode
+
+Ubah environment variable sementara khusus untuk satu test (otomatis balik normal setelahnya):
+
+```python
+def test_dengan_env_khusus(monkeypatch):
+    monkeypatch.setenv('STAGE', 'testing')
+    assert os.environ['STAGE'] == 'testing'
+```
+
+- Perubahan lewat `monkeypatch` OTOMATIS dibatalkan begitu fungsi test selesai
+- Analoginya: pinjam alat sebentar buat satu percobaan, otomatis dikembalikan ke tempatnya
+
+Lihat semua fixture bawaan yang tersedia:
+
+```bash
+pytest -q --fixtures
+```
+
+- Berguna untuk menemukan fixture siap pakai sebelum menulis sendiri dari nol
+- Analoginya: buka katalog alat bantu sebelum bikin alat baru
+
+**Kapan ini kepakai:**
+
+- Setiap kali ubah kode automasi → jalankan `pytest` dulu sebelum yakin aman di-deploy
+- Perlu verifikasi output print/log dalam test → pakai fixture `capsys`
+- Perlu simulasi environment variable/kondisi khusus tanpa mengubah sistem beneran → pakai
+  `monkeypatch`
+- Banyak file test butuh fixture yang sama → taruh di `conftest.py`, otomatis kebagi ke semuanya
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "pytest -v", output: [
+      "test_deploy.py::test_penjumlahan PASSED",
+      "test_deploy.py::test_verify_stdout PASSED",
+      "2 passed in 0.04s",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Menulis test yang bergantung pada sistem nyata (mengubah env asli, menyentuh file/database
+  produksi) — test jadi rapuh dan berbahaya; pakai `monkeypatch` supaya perubahan otomatis dibatalkan
+  dan test terisolasi
+- Menamai file test bukan `test_*.py`/`*_test.py` — pytest tidak menemukannya dan kamu kira "semua
+  lolos" padahal test-nya tidak pernah jalan; ikuti pola penamaan yang dipindai pytest
+
+## Referensi
+
+Sumber: **Python for DevOps** (Noah Gift dkk) — Bab 8 (Pytest untuk DevOps): `assert` polos vs
+`unittest`, `conftest.py`, fixture kustom, dan fixture bawaan `capsys`/`monkeypatch`.
+
+Selanjutnya: **Balon Udara Awan** — dengan kode teruji, kamu siap membawanya ke cloud dan mengenal
+konsep komputasi awan.

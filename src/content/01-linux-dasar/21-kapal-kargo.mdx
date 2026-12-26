@@ -1,0 +1,77 @@
+## Konteks Masalah
+
+Kamu punya file config atau backup yang harus dipindahkan ke server produksi, atau mau menarik log
+dari server CI ke laptopmu buat didebug. Copy-paste isi file lewat terminal SSH itu berantakan dan
+rusak buat file biner. Kamu butuh cara menyalin file utuh antar-mesin — dan tetap terenkripsi seperti
+saat login, bukan lewat FTP polos yang isinya bisa disadap.
+
+## Cerita
+
+Terowongan rahasia sudah terbuka. Sekarang saatnya kirim kargo lewat sana — menyalin berkas ke
+atau dari pulau jauh, dengan pengawalan enkripsi yang sama seperti waktu kamu login.
+
+## Konsep
+
+- **`scp`** (*secure copy*) = menyalin berkas lewat terowongan SSH, dipakai mirip `cp` yang sudah
+  dikenal.
+- Bedanya: nama jalur sumber atau tujuan bisa diawali nama host jarak jauh, diikuti titik dua (`:`).
+- Karena lewat SSH, `scp` otomatis terenkripsi dan mengecek identitas host tujuan juga.
+
+## Mekanisme
+
+`scp` sebenarnya menumpang di terowongan SSH yang sama: dia membuka koneksi SSH ke host tujuan,
+lalu menyalurkan isi file melewatinya. Karena itu, semua yang berlaku di SSH juga berlaku di `scp` —
+enkripsi otomatis, verifikasi identitas host, dan dukungan `user@host`. Titik dua (`:`) setelah nama
+host adalah penanda "ini jalur di mesin JAUH, bukan lokal".
+
+## Command
+
+Salin berkas DARI server jarak jauh KE komputer lokal:
+
+```bash
+scp remote-sys:document.txt .
+```
+
+- Format: `scp host:jalur/sumber tujuan_lokal`
+- Titik (`.`) di akhir berarti "taruh di direktori kerja saat ini"
+- Analoginya: kirim kapal kargo ke pulau tujuan, minta petinya dibawa pulang
+
+Salin berkas pakai nama user tertentu di server jarak jauh:
+
+```bash
+scp bob@remote-sys:document.txt .
+```
+
+- Sama seperti `ssh`, kamu bisa sebutkan `user@host` kalau akunmu beda dari akun lokal
+- Analoginya: kargo diambil atas nama kru tertentu, bukan namamu sendiri
+
+**Kapan ini kepakai:**
+
+- Kirim file konfigurasi atau backup ke/dari server produksi
+- Tarik log atau hasil build dari server CI ke komputer lokal buat didebug
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "scp remote-sys:document.txt .", output: [
+      "me@remote-sys's password:",
+      "document.txt                    100%  5581     5.5KB/s   00:00",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Lupa titik dua (`:`) setelah nama host — `scp remote-sys document.txt` diperlakukan sebagai dua
+  file lokal, bukan menyalin dari jarak jauh; format yang benar `scp host:jalur tujuan`
+- Ketuker arah sumber vs tujuan — argumen PERTAMA selalu sumber, KEDUA tujuan; salah urutan bisa
+  menimpa file yang salah
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 16 (Jaringan): `scp`, format
+`host:jalur` untuk sumber/tujuan jarak jauh, dan pemakaian `user@host`.
+
+Selanjutnya: **Teropong Bajak Laut** — setelah bisa menyalin file antar-server, kamu akan "mengintip"
+respons HTTP dari sebuah URL langsung di terminal (`curl`).

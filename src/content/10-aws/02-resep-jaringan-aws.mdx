@@ -1,0 +1,118 @@
+## Konteks Masalah
+
+Menaruh semua server di jaringan datar tanpa batas itu berbahaya: database yang seharusnya privat malah
+bisa dijangkau dari internet, resource produksi & dev saling menabrak, dan satu server yang bobol
+membuka jalan ke semuanya. Kamu butuh memisahkan mana yang boleh diakses publik dan mana yang harus
+tersembunyi, mengatur pintu masuk dengan ketat, dan menghubungkan sistem lintas jaringan tanpa
+mengeksposnya ke internet. Bab ini merakit jaringan privat AWS (VPC) yang jadi fondasi semua itu.
+
+## Cerita
+
+Dapur besar butuh JEMBATAN dan LORONG antar-ruangan — kamu gak mau bahan mentah dan
+hidangan jadi lewat pintu yang sama. Bab ini ngajarin cara bangun jaringan privat AWS: dari
+satu ruang dapur (VPC) sampai nyambungin beberapa dapur cabang lewat terowongan aman.
+
+## Konsep
+
+- **VPC (Virtual Private Cloud)** = jaringan privat isolasi milikmu sendiri di AWS, punya
+  rentang alamat IP sendiri (CIDR block).
+- **Subnet** = potongan VPC — publik (bisa diakses internet lewat Internet Gateway) atau
+  privat (gak langsung kena internet, lewat NAT Gateway kalau perlu keluar).
+- **Route table** = "peta arah" tiap subnet — nentuin paket data harus lewat mana buat sampai
+  ke tujuan (internet, subnet lain, VPC lain).
+- **Security Group** = firewall level instance — atur port/IP mana yang boleh MASUK
+  (ingress) ke server.
+- **VPC Peering** = terowongan privat antar-VPC (bahkan antar-akun AWS), traffic gak lewat
+  internet publik sama sekali.
+
+## Mekanisme
+
+Apa yang membuat sebuah subnet "publik" bukan namanya, melainkan **route table**-nya: subnet publik
+punya rute `0.0.0.0/0` yang menunjuk ke Internet Gateway, subnet privat tidak. Jadi routing-lah yang
+menentukan siapa bisa keluar/masuk ke internet. Di lapisan berikutnya, **security group** bertindak
+sebagai firewall stateful per-instance yang secara default menolak semua trafik masuk — kamu harus
+membuka port secara eksplisit (mis. 80). **VPC Peering** menambahkan rute privat antara dua VPC sehingga
+paket mengalir langsung lewat jaringan AWS, bukan internet publik. Intinya: siapa bisa menjangkau apa
+di AWS ditentukan oleh kombinasi route table + security group, bukan satu tombol saja.
+
+## Command
+
+Bikin VPC baru dengan rentang IP sendiri:
+
+```bash
+aws ec2 create-vpc --cidr-block 10.10.0.0/16
+```
+
+- `--cidr-block` nentuin rentang IP privat yang dipunya VPC ini (65 ribuan alamat)
+- Analoginya: gambar denah dapur baru — luasnya ditentuin dari awal
+
+Buka jalur internet buat subnet publik:
+
+```bash
+aws ec2 attach-internet-gateway
+aws ec2 create-route --route-table-id $ROUTE_TABLE_ID_1 \
+  --destination-cidr-block 0.0.0.0/0 --gateway-id $IGW_ID
+```
+
+- `attach-internet-gateway` pasang "pintu depan" ke VPC; `create-route` bikin aturan
+  "semua traffic ke luar (0.0.0.0/0) lewat pintu depan itu"
+- Analoginya: pasang pintu depan dapur lalu kasih papan panah "keluar lewat sini"
+
+Izinkan traffic HTTP masuk ke security group:
+
+```bash
+aws ec2 authorize-security-group-ingress \
+  --group-id $SG_ID --protocol tcp --port 80 --cidr 0.0.0.0/0
+```
+
+- Membuka port 80 (HTTP) dari mana saja ke instance yang pakai security group ini
+- Analoginya: kasih izin tamu masuk lewat pintu tertentu doang, pintu lain tetap terkunci
+
+Sambungkan dua VPC lewat peering (tanpa lewat internet):
+
+```bash
+aws ec2 accept-vpc-peering-connection --vpc-peering-connection-id $PEERING_ID
+aws ec2 create-route --route-table-id $VPC_1_RT_ID_1 \
+  --destination-cidr-block 10.20.0.0/16 --vpc-peering-connection-id $PEERING_ID
+```
+
+- `accept-vpc-peering-connection` menyetujui permintaan sambungan; `create-route` ngajarin
+  route table "buat nyampe ke jaringan satunya, lewat terowongan peering ini"
+- Analoginya: bikin lorong rahasia langsung ke dapur cabang, gak usah lewat jalan raya (internet)
+
+**Kapan ini kepakai:**
+
+- Isolasi resource produksi dari resource dev/test → VPC terpisah
+- Server database gak boleh diakses langsung dari internet → taruh di subnet privat
+- Dua sistem di VPC berbeda perlu saling akses tanpa internet publik → VPC Peering
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "aws ec2 create-vpc --cidr-block 10.10.0.0/16", output: [
+      "{ \"Vpc\": { \"VpcId\": \"vpc-0a1b2c3d\", \"CidrBlock\": \"10.10.0.0/16\", \"State\": \"pending\" } }",
+    ] },
+    { cmd: "aws ec2 authorize-security-group-ingress --group-id sg-0abc --protocol tcp --port 80 --cidr 0.0.0.0/0", output: [
+      "{ \"Return\": true }",
+    ] },
+    { cmd: "aws ec2 describe-vpcs --vpc-ids vpc-0a1b2c3d", output: [
+      "VpcId: vpc-0a1b2c3d   State: available   CidrBlock: 10.10.0.0/16",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Membuka security group ke `0.0.0.0/0` untuk port sensitif (mis. database/SSH) demi cepat — sama
+  saja mengekspos ke seluruh internet; batasi ke IP/security group tertentu, publik hanya untuk yang memang perlu (mis. port 80)
+- Menaruh database di subnet publik — ia jadi terjangkau dari internet; simpan resource sensitif di
+  subnet privat, akses keluar lewat NAT bila perlu
+
+## Referensi
+
+Sumber: **AWS Cookbook** (Culkin, Zazon & Ferguson) — Bab 2 (Jaringan): VPC, subnet
+publik/privat, route table, Internet Gateway, security group, dan VPC Peering.
+
+Selanjutnya: **Resep Gudang** — jaringan siap; kamu akan menyimpan data dengan layanan
+penyimpanan AWS (S3, EBS, EFS).

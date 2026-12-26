@@ -1,0 +1,80 @@
+## Konteks Masalah
+
+Kamu punya folder proyek biasa, tapi Git belum tahu apa-apa tentangnya — belum ada riwayat, belum
+bisa melacak perubahan. Sebelum Git bisa menyimpan versi, membandingkan perubahan, atau membantumu
+kembali ke kondisi lama, folder itu harus "diangkat" jadi repositori yang dia lacak. Tanpa langkah ini,
+`git` command apa pun bakal bilang "bukan repositori Git".
+
+## Cerita
+
+Kamu udah punya folder proyek. Sekarang saatnya ubah folder biasa ini jadi **repositori Git** —
+folder yang dilacak riwayatnya. Sekali perintah, folder ini punya "buku sejarah" tersembunyi yang
+bakal nyatet tiap perubahan yang kamu simpan.
+
+## Konsep
+
+- **Repository (repo)** = folder yang dilacak Git, punya folder tersembunyi `.git` berisi seluruh
+  riwayatnya.
+- **Repo lokal** vs **repo jarak jauh** (*remote*): lokal ada di komputermu, remote di server lain
+  (dibahas mulai Bab 6-7).
+- Cuma perlu `git init` SEKALI per folder proyek — bukan tiap kali kamu mau kerja.
+
+## Mekanisme
+
+`git init` membuat folder tersembunyi `.git` di dalam folder proyekmu. Folder itulah "otak" Git —
+tempat SELURUH riwayat, branch, dan konfigurasi repo disimpan. Folder proyekmu yang biasa tetap terlihat
+normal; Git cuma mengamati perubahannya dan mencatat ke `.git` saat kamu menyuruhnya. Karena `.git`
+sudah menyimpan semuanya, kamu cukup `git init` SEKALI per proyek — bukan tiap kali mulai kerja.
+
+## Command
+
+Ubah folder saat ini jadi repo Git:
+
+```bash
+git init
+```
+
+- Bikin folder tersembunyi `.git` di dalam folder saat ini — di sinilah SELURUH riwayat proyekmu
+  bakal disimpan
+- Kalau `.git` udah ada, jangan jalanin `git init` lagi di folder yang sama (bisa bikin bingung)
+- Analoginya: buka buku sejarah baru yang masih kosong buat proyek ini
+
+Inisialisasi repo sambil langsung tentukan nama branch awal:
+
+```bash
+git init -b main
+```
+
+- `-b main` = branch pertama langsung dinamai `main` (bukan default lama `master`)
+- Berguna kalau versi Git-mu masih pakai default `master` tapi kamu mau ikut konvensi modern
+- Analoginya: buka buku sejarah baru, langsung kasih nama pada babnya
+
+**Kapan ini kepakai:**
+
+- Mulai proyek baru dari nol → `cd` ke foldernya, `git init`
+- Pastikan konsisten nama branch utama di semua proyek tim → `git init -b main`
+- Cek folder udah jadi repo Git apa belum → `ls -a`, cari folder `.git`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "git init", output: "Initialized empty Git repository in /home/me/proyek-rainbow/.git/" },
+    { cmd: "ls -a", output: [".git", "."] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Jalankan `git init` di folder home (`~`) atau folder yang salah — Git mulai melacak SEMUA isinya,
+  bikin kacau; pastikan kamu di folder proyek yang benar dulu (`pwd`) sebelum `git init`
+- `git init` ulang di folder yang sudah punya `.git` — bisa membingungkan; cek dengan `ls -a` apakah
+  `.git` sudah ada sebelum init
+
+## Referensi
+
+Sumber: **Learning Git** (Anna Skoulikari) — Bab 2 (Repositori Lokal): `git init` dan
+`git init -b <nama_cabang>`.
+
+Selanjutnya: **Jepretan Waktu** — setelah punya repo, kamu akan menyimpan "foto" perubahanmu sebagai
+commit.

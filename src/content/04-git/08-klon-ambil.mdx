@@ -1,0 +1,135 @@
+## Konteks Masalah
+
+Kamu bergabung ke proyek tim yang sudah berjalan di GitHub — kodenya, riwayatnya, semuanya sudah ada
+di sana, bukan di komputermu. Kamu gak mungkin menulis ulang dari nol. Dan setelah punya salinannya,
+rekan-rekanmu terus menambah kode baru; kamu perlu tahu perubahan mereka, tapi gak mau langsung menimpa
+kerjaanmu yang belum selesai. Kamu butuh cara menyalin repo yang ada dan mengintip pembaruan dengan aman.
+
+## Cerita
+
+Kali ini kamu bukan pemilik proyeknya — kamu mau IKUT proyek tim yang sudah ada di perpustakaan
+pusat. Daripada nulis ulang dari nol, tinggal **pinjam salinan lengkap** buku sejarahnya sekali
+klik. Dan tiap tim lain nambah halaman baru, kamu bisa **intip** dulu isinya sebelum ikut nulis.
+
+## Konsep
+
+- **Clone** = mengunduh SELURUH repo (kode + riwayat commit) dari remote ke komputermu, sekali
+  jalan.
+- **Fetch** = mengambil update TERBARU dari remote, tapi TIDAK langsung digabung ke kerjaanmu —
+  cuma "intip dulu".
+- `git branch -vv` menunjukkan branch lokal mana yang "melacak" (tracking) branch remote mana.
+- Branch yang sudah gak dipakai bisa dibersihkan — baik di lokal maupun remote.
+
+## Mekanisme
+
+`git clone` mengunduh SELURUH repo — kode terkini plus riwayat commit lengkap — dan sekaligus mengatur
+remote `origin` yang menunjuk balik ke sumbernya. `git fetch` beda: dia menarik commit terbaru dari
+remote ke area "branch remote" lokalmu (mis. `origin/main`), TAPI tidak menyentuh branch kerjamu.
+Jadi kamu bisa lihat apa yang berubah di server dulu, lalu memutuskan kapan menggabungkannya. Pemisahan
+ini bikin kamu gak pernah kaget ditimpa perubahan orang lain secara tiba-tiba.
+
+## Command
+
+Unduh repo yang sudah ada, sekaligus tentukan nama foldernya:
+
+```bash
+git clone https://github.com/user/proyek-rainbow.git proyek-lokal
+```
+
+- Mengunduh seluruh proyek + riwayatnya ke folder bernama `proyek-lokal`
+- Kalau nama folder gak disebut, Git otomatis pakai nama repo-nya
+- Analoginya: pinjam salinan lengkap buku dari perpustakaan pusat, taruh di rak dengan label
+  pilihanmu sendiri
+
+Ambil update terbaru dari remote tertentu (tanpa langsung digabung):
+
+```bash
+git fetch origin
+```
+
+- Mengunduh commit-commit baru dari remote `origin`, tapi kerjaanmu di lokal TIDAK berubah
+- Analoginya: intip halaman baru di perpustakaan pusat tanpa langsung menyalinnya ke bukumu
+
+Ambil update dari SEMUA remote yang terhubung sekaligus:
+
+```bash
+git fetch
+```
+
+- Tanpa nama remote = ambil dari semua remote yang terdaftar
+- Analoginya: cek kabar terbaru dari semua perpustakaan yang kamu kenal
+
+Ambil update sekaligus bersihkan referensi branch remote yang sudah dihapus:
+
+```bash
+git fetch -p
+```
+
+- `-p` (prune) = hapus referensi branch remote lokal yang branch aslinya sudah dihapus di remote
+- Analoginya: rapikan katalog rak — buang label rak yang bukunya sudah gak ada lagi di pusat
+
+Lihat branch lokal berikut branch remote yang dilacaknya:
+
+```bash
+git branch -vv
+```
+
+- Nampilin tiap branch lokal, commit terakhirnya, dan branch remote mana yang dia lacak
+- Analoginya: cek label tiap rak — rak ini nyambung ke rak mana di perpustakaan pusat
+
+Hapus branch lokal yang sudah selesai/gabung:
+
+```bash
+git branch -d fitur-lama
+```
+
+- `-d` menghapus branch lokal yang sudah aman digabung
+- Analoginya: rapikan rak lokal yang isinya sudah dipindah ke buku utama
+
+Hapus branch di remote:
+
+```bash
+git push origin -d fitur-lama
+```
+
+- Menghapus branch `fitur-lama` di remote `origin`, bukan cuma di lokal
+- Analoginya: minta perpustakaan pusat buang juga rak yang sama
+
+**Kapan ini kepakai:**
+
+- Gabung proyek tim yang sudah jalan → `git clone`
+- Mau tahu kabar terbaru sebelum ikut ubah kode → `git fetch` dulu, cek dulu, baru putuskan
+- Fitur udah kelar & digabung → bersihkan branch-nya di lokal DAN remote
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "git clone https://github.com/user/proyek-rainbow.git", output: [
+      "Cloning into 'proyek-rainbow'...",
+      "remote: Enumerating objects: 24, done.",
+      "Receiving objects: 100% (24/24), done.",
+    ] },
+    { cmd: "git fetch origin", output: [
+      "From https://github.com/user/proyek-rainbow",
+      "   a1b2c3d..e4f5g6h  main -> origin/main",
+    ] },
+    { cmd: "git branch -vv", output: "* main a1b2c3d [origin/main] Commit pertama" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Kira `git fetch` langsung memperbarui kode kerjamu — TIDAK; fetch cuma mengambil ke `origin/main`,
+  file di foldermu belum berubah sampai kamu merge/pull; jangan bingung kenapa "kok belum ada".
+- Hapus branch lokal (`git branch -d`) lalu kira di remote juga terhapus — tidak; branch remote harus
+  dihapus terpisah dengan `git push origin -d <branch>`
+
+## Referensi
+
+Sumber: **Learning Git** (Anna Skoulikari) — Bab 8 (Kloning dan Mengambil Repositori Jarak Jauh):
+`git clone <URL> <directory_name>`, `git fetch`, `git fetch -p`, `git branch -vv`, `git branch -d`,
+`git push <nama_singkat> -d <nama_cabang>`.
+
+Selanjutnya: **Rajut Tiga Alur** — setelah bisa mengambil pembaruan, kamu akan memahami penggabungan
+tiga arah (three-way merge).

@@ -1,0 +1,128 @@
+## Konteks Masalah
+
+Server-mu terhubung ke internet, dan tiap port yang terbuka adalah pintu yang bisa dicoba penyerang.
+Database yang gak sengaja terekspos ke publik, layanan lama yang lupa ditutup — semua itu celah yang
+sering jadi jalan masuk peretas. Kamu gak bisa mengandalkan "semoga gak ada yang nemu"; kamu butuh
+penjaga yang tegas menutup semua pintu secara default dan cuma membuka yang benar-benar dipakai.
+
+## Cerita
+
+Pulaumu makin ramai dikunjungi kapal. Tapi gak semua kapal niatnya baik — ada bajak laut yang mau
+nyelonong lewat dermaga yang lupa dijaga. Saatnya bangun **benteng**.
+
+**Firewall** itu benteng penjaga pintu pulaumu. Dia yang mutusin: dermaga (port) mana yang boleh
+dimasuki kapal dari luar, dan mana yang ditutup rapat. Kapal SSH dari kru sendiri? Boleh masuk
+dermaga 22. Kapal asing ke dermaga acak? Ditolak.
+
+## Konsep
+
+- **Firewall** = aturan yang menyaring koneksi masuk/keluar berdasarkan port & alamat.
+- **Default aman** = tolak semua yang masuk, lalu buka **hanya** port yang memang perlu.
+- **`ufw`** (Uncomplicated Firewall) = cara paling gampang atur firewall di Ubuntu/Debian.
+- Buka port berbahaya kalau gak perlu = ngasih pintu tambahan buat penyerang.
+
+## Mekanisme
+
+Firewall bekerja di level kernel: tiap paket yang mau masuk dicocokkan dengan daftar aturan (port
+mana, dari alamat mana). Kalau ada aturan `allow` yang cocok, paket lewat; kalau tidak, kebijakan
+default menentukan nasibnya. `ufw` cuma antarmuka ramah di atas mesin firewall bawaan Linux — dia
+menerjemahkan `ufw allow 22` jadi aturan level rendah yang rumit. Filosofi amannya: tolak semua dulu,
+lalu buka satu-satu port yang memang dibutuhkan.
+
+## Command
+
+Lihat status benteng:
+
+```bash
+sudo ufw status
+```
+
+- Nampilin apakah firewall aktif + daftar aturan yang berlaku
+- Analoginya: cek gerbang mana yang lagi kebuka/ketutup
+
+Izinkan kapal SSH (port 22) supaya kamu gak terkunci dari server sendiri:
+
+```bash
+sudo ufw allow 22
+```
+
+- **Selalu allow SSH dulu** sebelum menyalakan firewall di server remote
+- Analoginya: kasih kunci gerbang ke kru sendiri sebelum menutup benteng
+
+Izinkan lalu lintas web (HTTP + HTTPS):
+
+```bash
+sudo ufw allow 80
+sudo ufw allow 443
+```
+
+- Port 80 = HTTP, 443 = HTTPS — dibuka biar pengunjung web bisa masuk
+- Analoginya: buka dermaga khusus kapal dagang
+
+Nyalakan bentengnya:
+
+```bash
+sudo ufw enable
+```
+
+- Setelah ini, semua port selain yang di-allow otomatis ditolak
+- Analoginya: tutup benteng, cuma gerbang berizin yang kebuka
+
+Tutup lagi sebuah port kalau gak dipakai:
+
+```bash
+sudo ufw deny 23
+```
+
+- `deny` menolak koneksi ke port itu (contoh: 23 = telnet, tidak aman)
+- Analoginya: paku mati dermaga yang gak kepakai
+
+Setel aturan bawaan agar koneksi masuk ditolak dulu:
+
+```bash
+sudo ufw default deny incoming
+```
+
+- `default deny incoming` membuat semua koneksi masuk ditolak kecuali yang kamu `allow`
+- Ini cocok buat server publik: buka hanya dermaga yang benar-benar dipakai
+- Analoginya: benteng menutup semua gerbang dulu, lalu penjaga membuka gerbang khusus yang punya izin
+
+**Kapan ini kepakai:**
+
+- Server baru → allow 22/80/443, `enable`, tutup sisanya
+- Database gak boleh diakses publik → jangan allow port 5432/3306 dari luar
+- Audit keamanan → `ufw status` buat lihat pintu mana yang kebuka
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "sudo ufw allow 22", output: "Rules updated" },
+    { cmd: "sudo ufw allow 80", output: "Rules updated" },
+    { cmd: "sudo ufw enable", output: "Firewall is active and enabled on system startup" },
+    { cmd: "sudo ufw status", output: [
+      "Status: active",
+      "",
+      "To                         Action      From",
+      "--                         ------      ----",
+      "22                         ALLOW       Anywhere",
+      "80                         ALLOW       Anywhere",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Jalankan `ufw enable` di server remote SEBELUM `allow 22` — kamu langsung terkunci dari SSH-mu
+  sendiri dan gak bisa masuk lagi; SELALU allow port SSH dulu sebelum menyalakan firewall
+- Buka port berbahaya "biar gampang" (mis. database 5432/3306 ke publik) — itu ngasih pintu tambahan
+  ke penyerang; buka hanya port yang benar-benar perlu diakses dari luar
+
+## Referensi
+
+Sumber: konsep firewall & port disinggung di **The Linux Command Line** (Bab 16, Jaringan).
+Perintah `ufw` ditulis sebagai pelengkap praktik standar Ubuntu/Debian — bukan bagian inti buku,
+tapi cara paling umum mengatur firewall di server nyata.
+
+Selanjutnya: **Buku Sandi** — setelah gerbang jaringan terjaga, kamu akan belajar menerjemahkan nama
+domain jadi alamat IP lewat lookup DNS.

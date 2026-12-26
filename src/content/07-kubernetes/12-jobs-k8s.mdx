@@ -1,0 +1,144 @@
+## Konteks Masalah
+
+Tidak semua kerja itu "hidup selamanya". Migrasi database, memproses batch data, mengirim laporan —
+semua ini harus JALAN sampai selesai, lalu berhenti. Kalau kamu jalankan sebagai Pod biasa, Kubernetes
+justru terus me-restartnya karena mengira "berhenti = gagal", sehingga migrasi bisa dijalankan berulang
+dan merusak data. Kamu butuh objek yang paham arti "selesai dengan sukses" dan berhenti setelahnya —
+dan kadang menjadwalkannya otomatis tiap interval. Itulah Job (dan CronJob).
+
+## Cerita
+
+Gak semua misi butuh kapal berlayar SELAMANYA. Kadang kamu cuma butuh SATU misi
+sekali-jalan — antar barang, lalu pulang. Pod biasa gak cocok buat ini (dia terus di-restart
+walaupun udah "selesai"). Kamu butuh **Job**: misi sekali jalan yang berhenti begitu SUKSES.
+
+## Konsep
+
+- **Job** = bikin Pod yang jalan HINGGA berhenti dengan SUKSES (exit code 0) — beda dari Pod
+  biasa yang terus di-restart TERLEPAS dari kode keluarnya.
+- **3 pola Job** (ditentukan `completions` × `parallelism`):
+  1. **Satu kali (1,1)** — migrasi database, satu Pod sekali sampai selesai
+  2. **Penyelesaian paralel tetap (1+,1+)** — beberapa Pod proses sekumpulan kerjaan paralel
+  3. **Antrian kerja paralel (1,2+)** — beberapa Pod ambil kerjaan dari antrian terpusat
+- **CronJob** = Job yang dijalankan OTOMATIS pada JADWAL tertentu (format cron standar) —
+  bikin objek Job baru tiap interval.
+- Kalau Pod gagal SEBELUM sukses, controller Job BIKIN Pod baru — sama kayak ReplicaSet, tapi
+  targetnya "selesai dengan sukses", bukan "terus hidup".
+
+## Mekanisme
+
+Job memakai loop rekonsiliasi juga, tapi kondisi "selesai"-nya berbeda: alih-alih menjaga Pod tetap
+hidup, controller Job memantau sampai sejumlah `completions` Pod keluar dengan sukses (exit 0). Kalau
+sebuah Pod gagal sebelum sukses, ia membuat Pod pengganti; begitu target tercapai, ia berhenti membuat
+Pod baru. Itulah kenapa `restartPolicy` harus `OnFailure`/`Never`, bukan `Always` — "selesai" tidak
+boleh dianggap kegagalan. `completions` × `parallelism` menentukan polanya (sekali, paralel tetap, atau
+antrian kerja). CronJob cuma lapisan di atas: pada tiap jadwal cron, ia membuat objek Job baru.
+
+## Command
+
+Bikin Job one-shot cepat lewat CLI:
+
+```bash
+kubectl run -i oneshot \
+  --image=gcr.io/kuar-demo/kuard-amd64:blue \
+  --restart=OnFailure \
+  --command /kuard -- --keygen-enable --keygen-exit-on-complete
+```
+
+- `--restart=OnFailure` = sinyal ke `kubectl` buat bikin objek **Job**, bukan Pod biasa
+- `-i` = interaktif, tunggu sampai jalan & tampilkan log
+- Analoginya: kirim satu kapal misi khusus, tunggu laporan sampai dia kembali
+
+Manifest Job one-shot (cara deklaratif, direkomendasikan):
+
+```yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: oneshot
+spec:
+  template:
+    spec:
+      containers:
+        - name: kuard
+          image: gcr.io/kuar-demo/kuard-amd64:blue
+          command: ["/kuard"]
+          args: ["--keygen-enable", "--keygen-exit-on-complete", "--keygen-num-to-gen=10"]
+      restartPolicy: OnFailure
+```
+
+- `restartPolicy: OnFailure` WAJIB buat Job (bukan `Always` kayak Pod biasa)
+- Analoginya: surat perintah misi resmi — jalankan, sukses, berhenti
+
+Terapkan & cek status Job:
+
+```bash
+kubectl apply -f job-oneshot.yaml
+kubectl describe jobs oneshot
+```
+
+- Nunjukin `Completions`, `Parallelism`, durasi, dan status Pod (sukses/gagal/berjalan)
+- Analoginya: laporan misi — berapa lama, berhasil atau belum
+
+Lihat log Pod hasil Job:
+
+```bash
+kubectl logs oneshot-4kfdt
+```
+
+- Job SELESAI TETAP DIPERTAHANKAN (Pod & objeknya) buat keperluan audit log
+- Analoginya: baca laporan misi setelah kapal kembali
+
+Jadwalkan Job berulang pakai CronJob:
+
+```yaml
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: example-cron
+spec:
+  schedule: "0 */5 * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+            - name: batch-job
+              image: my-batch-image
+          restartPolicy: OnFailure
+```
+
+- `spec.schedule` pakai format CRON standar — di sini, tiap 5 jam
+- Analoginya: perintah patroli otomatis, berangkat sendiri sesuai jadwal, gak perlu ditugasin
+  manual tiap kali
+
+**Kapan ini kepakai:**
+
+- Migrasi database, batch processing sekali jalan → Job one-shot
+- Laporan/cleanup rutin tiap jam/hari → CronJob
+- Antrian kerja besar yang mau diproses paralel banyak worker → Job dengan `parallelism` > 1
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "kubectl apply -f job-oneshot.yaml", output: "job.batch/oneshot created" },
+    { cmd: "kubectl describe jobs oneshot", output: "Parallelism: 1\nCompletions: 1\nPod Statuses: 0 Running / 1 Succeeded / 0 Failed" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Menjalankan tugas batch (mis. migrasi DB) sebagai Deployment/Pod biasa — `restartPolicy: Always`
+  bikin ia diulang terus setelah "selesai", berpotensi merusak data; pakai Job dengan `OnFailure`/`Never`
+- Menulis Job yang tidak idempoten lalu heran hasilnya ganda saat Pod gagal & diulang — controller
+  bisa membuat Pod pengganti, jadi tugasnya harus aman kalau dijalankan lebih dari sekali
+
+## Referensi
+
+Sumber: **Kubernetes: Up & Running** (Burns, Beda, Hightower, Evenson) — Bab 12 (Pekerjaan):
+objek Job, tiga pola Job (satu kali/penyelesaian paralel/antrian kerja), `restartPolicy: OnFailure`,
+`kubectl run --restart=OnFailure`, dan CronJob (`spec.schedule`).
+
+Selanjutnya: **Peti Perbekalan** — kamu akan memisahkan konfigurasi & rahasia dari image dengan
+ConfigMap dan Secret.

@@ -1,0 +1,76 @@
+## Konteks Masalah
+
+Menjalankan segelintir kontainer di satu server masih bisa manual. Tapi begitu ada puluhan layanan
+di banyak mesin, hal-hal kecil jadi mimpi buruk: satu proses mati tengah malam dan sysadmin harus
+bangun jam 3 pagi merestartnya, deploy versi baru berisiko downtime, dan tiap server perlahan jadi
+"beda sendiri" tanpa alasan jelas. Kubernetes lahir dari rasa sakit nyata itu — untuk menyederhanakan
+secara radikal cara membangun, men-deploy, dan merawat sistem terdistribusi.
+
+## Cerita
+
+Selamat datang, Laksamana. Sebelum berlayar, kamu perlu tahu KENAPA armada ini dibangun.
+**Kubernetes** lahir dari rasa sakit nyata: sysadmin yang bangun jam 3 pagi buat restart proses,
+developer yang kodenya "jalan di laptop tapi error di produksi". Tujuannya: menyederhanakan
+RADIKAL cara membangun, men-deploy, dan merawat sistem terdistribusi.
+
+## Konsep
+
+- **Kubernetes** = orkestrator sumber terbuka buat aplikasi terkontainerisasi, lahir dari
+  pengalaman Google satu dekade menjalankan sistem skala besar (Borg/Omega).
+- **5 manfaat inti** yang jadi alasan orang pakai kontainer + Kubernetes: **kecepatan**,
+  **penskalaan** (software & tim), **abstraksi infrastruktur**, **efisiensi**, dan **ekosistem
+  cloud native**.
+- **Infrastruktur immutable (gak bisa diubah)** = begitu artefak (image kontainer) dibuat, dia
+  GAK BERUBAH lagi. Upgrade = bikin image BARU, bukan tempel patch di atas yang lama. Beda
+  dari infrastruktur mutable tradisional (`apt-get update` nimpa biner lama pelan-pelan).
+- **Konfigurasi deklaratif** = kamu deskripsikan KEADAAN yang diinginkan ("replika = 3"), BUKAN
+  langkah-langkah ("jalankan A, jalankan B, jalankan C"). Kubernetes yang urus caranya sampai
+  keadaan nyata cocok sama yang dideklarasikan.
+- **GitOps** = praktik menyimpan konfigurasi deklaratif di Git sebagai SUMBER KEBENARAN —
+  perubahan produksi lewat push ke repo, diterapkan otomatis ke kluster.
+- **Self-healing system** = Kubernetes terus-menerus memantau & memperbaiki keadaan sistem
+  supaya cocok sama yang dideklarasikan, tanpa campur tangan manusia.
+
+## Mekanisme
+
+Inti Kubernetes adalah "loop rekonsiliasi": kamu mendeklarasikan keadaan yang diinginkan (mis. "3
+replika hidup"), lalu Kubernetes terus-menerus membandingkan keadaan nyata dengan keinginan itu dan
+bertindak menutup selisihnya — kalau satu pod mati, ia membuat penggantinya, tanpa kamu suruh. Karena
+artefaknya immutable (image tak berubah setelah dibuat), "upgrade" berarti mengganti ke image baru dan
+"rollback" cukup menunjuk balik ke image lama yang masih ada. Digabung dengan konfigurasi deklaratif
+yang disimpan di Git (GitOps), seluruh keadaan sistem jadi bisa dilacak, diulang, dan dikembalikan dari histori.
+
+## Command
+
+Bab ini murni pengantar konsep — belum ada perintah `kubectl` yang diperkenalkan (baru mulai di
+Bab 3-4). Yang perlu kamu bawa dari bab ini:
+
+- Immutability bikin ROLLBACK gampang: image lama masih ada, tinggal balik pakai versi lama —
+  beda dari sistem mutable yang begitu ditimpa, susah balik lagi
+- Konfigurasi deklaratif bikin ROLLBACK sistem gampang juga: cukup "nyatakan ulang" state lama
+  dari histori Git
+
+**Kapan ini kepakai:**
+
+- Tim sering deploy manual & takut kena downtime → pertimbangkan Kubernetes buat self-healing
+  + rolling update
+- Infrastruktur "beda-beda dikit" antar server tanpa alasan jelas → itu gejala mutable
+  infrastructure, Kubernetes dorong ke arah immutable
+- Mau riwayat perubahan infra yang jelas & rollback gampang → GitOps: simpan konfigurasi
+  deklaratif di Git
+
+## Jebakan Umum
+
+- Memperlakukan Kubernetes seperti infrastruktur mutable — masuk manual ke pod lalu menambal (`apt
+  install`) di dalamnya; perubahan itu hilang saat pod diganti, dan kluster jadi "melenceng". Ubah image + deklarasi, jangan tambal pod hidup
+- Mengira Kubernetes bikin segalanya otomatis mudah — ia menyederhanakan operasi tapi menambah
+  kompleksitas konsep; untuk aplikasi kecil, biayanya bisa lebih besar dari manfaatnya
+
+## Referensi
+
+Sumber: **Kubernetes: Up & Running** (Brendan Burns, Joe Beda, Kelsey Hightower, Lachlan
+Evenson) — Bab 1 (Pendahuluan): definisi Kubernetes, lima manfaat inti, infrastruktur immutable,
+konfigurasi deklaratif, dan GitOps.
+
+Selanjutnya: **Galangan Kapal** — sebelum menjalankan Kubernetes, kamu akan menyegarkan dasar
+kontainer yang jadi bahan bakunya.

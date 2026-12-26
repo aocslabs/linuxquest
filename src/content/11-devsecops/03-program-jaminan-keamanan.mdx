@@ -1,0 +1,72 @@
+## Konteks Masalah
+
+Banyak organisasi menganggap keamanan tanggung jawab "satu orang" atau satu tim kecil — dan itu runtuh
+saat perusahaan tumbuh: keputusan menumpuk di tim keamanan yang jadi bottleneck, atau sebaliknya keamanan
+tak punya wewenang untuk menegakkan apa pun. Tanpa struktur & program yang jelas, upaya keamanan jadi
+sporadis dan bergantung pahlawan individu. Bab ini soal menyusun organisasi keamanan yang tepat untuk
+skala perusahaanmu — kerangka kerja, tahap pertumbuhan, dan siapa bertanggung jawab atas apa.
+
+## Cerita
+
+Markas besar butuh STRUKTUR — siapa jaga gerbang, siapa atur logistik, siapa yang jadi
+penasihat strategi. Bab ini ngajarin cara nyusun "organisasi keamanan" dalam tim DevOps,
+dari kerangka kerja sampai posisi tim keamanan di struktur perusahaan.
+
+## Konsep
+
+- **SDL (Security Development Lifecycle)** dan **OWASP SAMM** = dua kerangka kerja populer
+  buat program jaminan keamanan — nyediain langkah-langkah terstruktur, bukan cuma "amankan
+  aja".
+- **Pertumbuhan keamanan mengikuti bisnis** — 5 tahap: (1) kontrol keamanan dasar, (2) bangun
+  tim pengujian keamanan, (3) aktivitas SDL penuh, (4) layanan keamanan yang dibangun sendiri,
+  (5) analisis keamanan big data + otomatisasi. Organisasi kecil mulai tahap 1, makin besar
+  makin naik tahap.
+- **Posisi tim keamanan dalam organisasi** — bisa jadi bagian di bawah CTO, atau tim keamanan
+  khusus terpisah — masing-masing punya trade-off wewenang vs kecepatan.
+- **Struktur matriks/fungsional/satuan tugas** — cara berbeda mengorganisasi kolaborasi
+  keamanan lintas tim, dipilih sesuai skala & budaya organisasi.
+- **Komite teknis keamanan (tim tugas)** — kumpulan perwakilan lintas tim yang bahas isu
+  keamanan bersama secara berkala, bukan cuma tanggung jawab satu tim keamanan pusat.
+
+## Mekanisme
+
+Program keamanan bertumbuh mengikuti bisnis, bukan dipasang penuh sekaligus — itulah kenapa buku ini
+memetakannya jadi 5 tahap, dari kontrol dasar sampai analitik big data + otomatisasi. Organisasi menilai
+diri ada di tahap mana, lalu memilih kerangka kerja (SDL atau OWASP SAMM) yang memberi langkah terstruktur
+untuk naik tingkat. Di sisi struktur, posisi tim keamanan menentukan trade-off nyata: di bawah CTO =
+lebih cepat mengeksekusi tapi kurang independen; tim terpisah = lebih berwenang menegakkan tapi bisa
+lebih lambat. Komite teknis lintas tim menyebar tanggung jawab keamanan sehingga tak menumpuk di satu
+titik yang jadi bottleneck — keamanan jadi kerja bersama, bukan gerbang satu orang.
+
+## Command
+
+Bab ini soal STRUKTUR ORGANISASI, bukan tool teknis. Yang perlu kamu bawa:
+
+- Sebelum pilih kerangka kerja (SDL atau SAMM), ukur dulu organisasimu ada di tahap mana
+  dari 5 tahap pertumbuhan keamanan
+- Posisi tim keamanan (di bawah CTO vs tim terpisah) memengaruhi seberapa cepat kebijakan
+  keamanan bisa dieksekusi — pilih sesuai kebutuhan kecepatan vs independensi
+- Komite teknis lintas tim membantu keamanan gak jadi "tanggung jawab satu orang doang"
+
+**Kapan ini kepakai:**
+
+- Organisasi masih baru mulai program keamanan → mulai dari tahap 1 (kontrol dasar), jangan
+  loncat ke tahap 5
+- Tim keamanan kewalahan karena semua keputusan lewat mereka → pertimbangkan komite teknis
+  lintas tim
+
+## Jebakan Umum
+
+- Organisasi kecil langsung menargetkan tahap 5 (analitik big data + otomatisasi penuh) — melompati
+  fondasi malah kewalahan; mulai dari tahap 1 (kontrol dasar) dan naik bertahap sesuai kebutuhan
+- Menjadikan semua keputusan keamanan lewat satu tim pusat — mereka jadi bottleneck dan keamanan
+  melambat; distribusikan lewat komite teknis lintas tim agar keputusan tak menumpuk
+
+## Referensi
+
+Sumber: **Hands-On Security in DevOps** (Tony Hsu) — Bab 3 (Program Jaminan Keamanan dan
+Organisasi): SDL, OWASP SAMM, 5 tahap pertumbuhan keamanan, posisi tim keamanan dalam
+organisasi, dan komite teknis keamanan.
+
+Selanjutnya: **Aturan Perbatasan** — kamu akan menetapkan persyaratan keamanan & kepatuhan yang
+harus dipenuhi tiap rilis.

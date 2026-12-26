@@ -1,0 +1,132 @@
+## Konteks Masalah
+
+Direktori home-mu berantakan dan kamu sering lupa taruh file di mana, atau kamu kelola puluhan domain
+yang tanggal kedaluwarsanya harus dipantau. Menjalankan `find` ke seluruh disk tiap kali itu lambat,
+dan mengecek domain satu-satu secara manual itu melelahkan. Solusi efisien bukan cuma "tahu perintah"
+— tapi merancang DATA yang enak diproses lalu membungkusnya jadi skrip yang bisa dipanggil ulang kapan saja.
+
+## Cerita
+
+Sejauh ini kamu udah punya banyak jurus perintah. Sekarang saatnya balik strategi: alih-alih cuma
+olah data yang udah ada, kamu **sengaja rancang** berkas teks baru yang enak diproses perintah
+Linux, terus bungkus jadi skrip praktis yang bisa dipanggil kapan aja. Empat langkahnya: kenali
+masalah nyata → simpan datanya jadi teks terstruktur → bikin perintah yang mengolahnya → bungkus
+jadi skrip/alias biar gampang dipanggil ulang.
+
+## Konsep
+
+- **Indeks teks** = snapshot data (mis. daftar semua file) disimpan di satu berkas, biar pencarian
+  berikutnya cepat — gak perlu scan ulang dari nol tiap kali.
+- **`whois`** = tanya informasi pendaftaran sebuah domain ke registrar.
+- **`date --date`** = ubah string tanggal dari satu format ke format lain.
+- **Job latar belakang** (`&`) = jalankan perintah tanpa nunggu selesai, biar shell bisa dipakai lagi.
+
+## Mekanisme
+
+Idenya: alih-alih memproses data yang ada berulang kali, kamu buat SNAPSHOT sekali (mis. `find` semua
+file disimpan ke `.ALLFILES`), lalu pencarian berikutnya cukup `grep` file itu — jauh lebih cepat
+daripada scan disk ulang. Lalu kamu bungkus rangkaian perintah jadi skrip dengan `"$@"` (meneruskan
+argumen apa adanya) dan taruh di folder `$PATH`, jadi bisa dipanggil seperti perintah bawaan. `&` di
+akhir melepas skrip lama ke latar belakang biar shell-mu bebas dipakai lagi.
+
+## Command
+
+Bikin indeks cepat semua file di home direktori:
+
+```bash
+find $HOME -print > $HOME/.ALLFILES
+```
+
+- Jalankan sekali (atau terjadwal via cron), simpan ke berkas — jauh lebih cepat dicari lagi
+  daripada `find` ulang tiap kali
+- Cari di indeksnya pakai `grep`, bukan `find` langsung ke seluruh direktori:
+  `grep animals.txt $HOME/.ALLFILES`
+- Analoginya: bikin daftar isi buku sekali, biar nyari topik berikutnya tinggal liat halaman
+
+Bungkus jadi skrip yang bisa dipanggil ulang:
+
+```bash
+#!/bin/bash
+grep "$@" $HOME/.ALLFILES
+```
+
+- `"$@"` = semua argumen yang diberikan ke skrip, diteruskan apa adanya ke `grep`
+- `chmod +x` skripnya, taruh di direktori yang ada di `$PATH` (mis. `~/bin`) — jadi bisa dipanggil
+  kayak perintah biasa
+- Analoginya: bungkus resep jadi tombol satu-klik, gak perlu ketik ulang tiap masak
+
+Tanya info pendaftaran sebuah domain:
+
+```bash
+whois example.com | grep 'Registry Expiry Date:' | awk '{print $4}'
+```
+
+- `whois domain` kasih banyak info; saring baris tanggal kedaluwarsa pakai `grep`, ambil kolomnya
+  pakai `awk`
+- Analoginya: telepon kantor catatan sipil, tanya satu tanggal spesifik doang
+
+Ubah format tanggal jadi lebih mudah dibaca:
+
+```bash
+date --date 2022-08-13T04:00:00Z +'%Y-%m-%d'
+```
+
+- `date --date STRING` mengonversi string tanggal ke format lain — gabungkan dengan substitusi
+  perintah `$(...)` buat masukin hasil `whois` langsung
+- Analoginya: penerjemah format tanggal antar-negara
+
+Proses tiap baris berkas satu-satu pakai loop:
+
+```bash
+cat domains.txt | while read domain; do
+  ./check-expiry "$domain"
+  sleep 5
+done
+```
+
+- `while read baris; do ... done` = baca berkas baris demi baris, jalankan blok buat tiap baris
+- `sleep 5` di antaranya = jangan bombardir server registrar dengan request beruntun
+- Analoginya: antre satu-satu di loket, jangan serbu semua sekaligus
+
+Jalankan skrip lama di latar belakang, biar shell bebas dipakai lagi:
+
+```bash
+./check-expiry-all &> expiry.txt &
+```
+
+- `&>` alihkan stdout+stderr ke berkas; `&` di akhir = jalankan sebagai job latar belakang
+- Cocok buat skrip yang makan waktu lama (banyak domain, banyak network call)
+- Analoginya: suruh asisten kerjakan tugas di belakang, kamu lanjut kerja lain
+
+**Kapan ini kepakai:**
+
+- Direktori home berantakan, lupa taruh file di mana → bikin skrip `ff` sekali, pakai selamanya
+- Kelola banyak domain/sertifikat yang perlu diperpanjang → skrip cek kedaluwarsa terjadwal
+- Proses ribuan baris data eksternal tanpa bikin server API kena rate-limit → loop + `sleep`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "find $HOME -print > $HOME/.ALLFILES", output: "" },
+    { cmd: "grep animals.txt $HOME/.ALLFILES", output: "/home/smith/Work/Writing/Books/Lists/animals.txt" },
+    { cmd: "date --date 2022-08-13T04:00:00Z +'%Y-%m-%d'", output: "2022-08-13" },
+    { cmd: "sort -n expiry.txt | head -n1", output: "2022-05-26\texample.com" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Indeks file (`.ALLFILES`) jadi usang seiring waktu — file baru gak muncul karena snapshot-nya lama;
+  perbarui berkala (mis. lewat cron) atau pakai `find` langsung kalau butuh data terkini
+- Loop network call (mis. `whois`) tanpa `sleep` di antaranya — kamu bisa kena rate-limit atau
+  diblokir server registrar; selipkan `sleep` biar sopan
+
+## Referensi
+
+Sumber: **Efficient Linux at the Command Line** (Daniel Barrett) — Bab 9 (Memanfaatkan Berkas
+Teks): indeks file dengan `find`+`grep`, skrip `ff`, pemeriksa kedaluwarsa domain dengan `whois`
++`date --date`, loop `while read`, dan job latar belakang (`&`).
+
+Selanjutnya: **Portal Web** — setelah bisa bikin skrip praktis, kamu akan mengakses web langsung dari
+baris perintah.

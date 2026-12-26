@@ -1,0 +1,106 @@
+## Konteks Masalah
+
+Kamu mau bereksperimen dengan fitur baru yang mungkin gagal — tapi kalau kamu mengerjakannya langsung
+di kode utama yang sudah rapi dan dipakai orang, satu kesalahan bisa merusak semuanya. Dan kalau tim
+banyak orang mengedit kode utama bersamaan, mereka saling menimpa. Kamu butuh cara mengerjakan sesuatu
+di "jalur terpisah" yang aman, tanpa menyentuh kode utama sampai kamu yakin hasilnya benar.
+
+## Cerita
+
+Kamu mau coba ide baru buat sebuah fitur, tapi takut ngerusak naskah utama yang udah rapi.
+Solusinya: buka **timeline paralel** — sebuah **branch**. Di branch, kamu bisa nulis bebas di
+salinan terpisah tanpa menyentuh naskah utama sedikit pun.
+
+## Konsep
+
+- **Branch** = garis pengembangan terpisah dari riwayat commit; `main` biasanya branch utama.
+- Bikin branch baru itu murah dan cepat — tinggal kasih nama, Git langsung siapkan timeline
+  paralelnya.
+- **switch** (perintah modern) dan **checkout** (perintah klasik) sama-sama bisa dipakai untuk
+  pindah antar branch.
+
+## Mekanisme
+
+Branch di Git sebenarnya cuma penunjuk (pointer) ringan ke sebuah commit — makanya membuatnya kilat
+dan murah, gak menyalin file apa pun. Saat kamu buat branch baru, Git cuma menaruh penunjuk baru di
+commit saat ini; saat kamu `switch` ke sana, Git mengubah file di foldermu agar cocok dengan branch itu.
+Commit yang kamu buat di branch itu gak menyentuh `main` sama sekali — dua jalur berkembang independen
+sampai kamu sengaja menggabungkannya.
+
+## Command
+
+Lihat semua branch dan kamu ada di mana sekarang:
+
+```bash
+git branch
+```
+
+- Branch aktif ditandai tanda `*`
+- Analoginya: lihat peta cabang timeline yang sudah ada
+
+Buat branch baru (tanpa langsung pindah):
+
+```bash
+git branch fitur-login
+```
+
+- Membuat timeline paralel baru bernama `fitur-login`, tapi kamu masih berdiri di branch lama
+- Analoginya: buka pintu timeline baru, tapi belum melangkah masuk
+
+Pindah ke branch lain (perintah modern):
+
+```bash
+git switch fitur-login
+```
+
+- `switch` khusus dibuat untuk urusan pindah branch, lebih jelas maksudnya
+- Analoginya: melangkah masuk ke timeline paralel yang sudah dibuat
+
+Pindah ke branch lain (perintah klasik):
+
+```bash
+git checkout fitur-login
+```
+
+- `checkout` adalah cara lama untuk pindah branch — masih banyak dipakai, fungsinya sama dengan
+  `switch` untuk kasus ini
+- Analoginya: pintu lama menuju timeline yang sama
+
+**Kapan ini kepakai:**
+
+- Mulai kerjakan fitur baru → `git branch fitur-login` lalu `git switch fitur-login`
+- Cek lagi kerja di branch mana → `git branch`, cari tanda `*`
+- Perlu balik ke `main` sebentar → `git switch main`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "git branch", output: "* main" },
+    { cmd: "git branch fitur-login", output: "" },
+    { cmd: "git branch", output: [
+      "* main",
+      "  fitur-login",
+    ] },
+    { cmd: "git switch fitur-login", output: "Switched to branch 'fitur-login'" },
+    { cmd: "git branch", output: [
+      "  main",
+      "* fitur-login",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Kira `git branch fitur` langsung memindahkanmu ke branch itu — TIDAK; itu cuma membuat branch, kamu
+  masih di branch lama; pakai `git switch fitur` (atau `git switch -c fitur` buat bikin+pindah sekaligus)
+- Bikin commit tapi lupa cek lagi di branch mana — pakai `git branch` (cari tanda `*`) supaya gak
+  sengaja menaruh perubahan di branch yang salah
+
+## Referensi
+
+Sumber: **Learning Git** (Anna Skoulikari) — Bab 4 (Cabang): `git branch`, `git branch
+<nama_cabang_baru>`, `git switch <nama_cabang>`, `git checkout <nama_cabang>`.
+
+Selanjutnya: **Rajut Kisah** — setelah kerja di branch terpisah, kamu akan menggabungkannya kembali
+ke jalur utama dengan merge.

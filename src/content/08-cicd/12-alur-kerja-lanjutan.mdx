@@ -1,0 +1,115 @@
+## Konteks Masalah
+
+Composite action membungkus beberapa STEP, tapi kadang kamu ingin memakai ulang seluruh JOB — proses
+lengkap dengan runner, permissions, dan langkah-langkahnya — di banyak repo. Menyalin file workflow yang
+sama ke sepuluh repo berarti tiap perbaikan harus ditambal sepuluh kali dan cepat lepas sinkron. Kamu
+butuh cara mendefinisikan satu workflow "induk" yang bisa dipanggil dari workflow lain, lengkap dengan
+input & secret sendiri. Itulah reusable workflow.
+
+## Cerita
+
+Kamu udah bisa bikin action sendiri. Sekarang naik level: bikin WORKFLOW yang bisa dipanggil
+ulang dari workflow lain — bahkan dari repo lain. Ini jalur perakitan lanjutan: sekali desain resep,
+pakai di banyak proyek sekaligus.
+
+## Konsep
+
+- **Alur kerja yang dapat digunakan kembali (reusable workflow)** = workflow dengan trigger
+  `workflow_call`, yang bisa dipanggil dari workflow LAIN lewat klausul `uses` di level JOB
+  (bukan di step).
+- Job pemanggil TIDAK PUNYA steps sendiri — cukup `uses:` menunjuk workflow yang dipanggil.
+- Syarat supaya reusable workflow bisa dipanggil (minimal salah satu):
+  1. Kedua workflow di repo yang SAMA
+  2. Workflow yang dipanggil ada di repo PUBLIK dan organisasi mengizinkan pemakaian publik
+  3. Workflow yang dipanggil ada di repo PRIVAT dengan akses diatur mengizinkan
+- Reusable workflow bisa terima **inputs** DAN **secrets** sendiri, terpisah dari workflow
+  pemanggil — harus didefinisikan eksplisit di bawah `workflow_call`.
+
+## Mekanisme
+
+Reusable workflow dibuat dengan trigger `workflow_call` yang mendeklarasikan `inputs` & `secrets` yang
+ia harapkan. Bedanya dari composite action: ia dipanggil di level JOB (`uses:` langsung di bawah sebuah
+job, bukan di step), dan job pemanggil TIDAK punya steps sendiri — ia sepenuhnya mendelegasikan ke
+workflow yang dipanggil. Saat dipanggil, GitHub menjalankan workflow itu sebagai job tersendiri, meneruskan
+`with:` ke `inputs`-nya dan `secrets:` ke `secrets`-nya. Karena secret harus dideklarasikan & diteruskan
+eksplisit, rahasia pemanggil tidak bocor otomatis — workflow yang dipanggil hanya menerima yang sengaja diberikan.
+
+## Command
+
+Definisikan reusable workflow yang menerima input & secret:
+
+```yaml
+name: create-repo-issue
+on:
+  workflow_call:
+    secrets:
+      token:
+        required: true
+    inputs:
+      title:
+        description: 'Judul masalah'
+        required: true
+        type: string
+      body:
+        description: 'Isi masalah'
+        required: true
+        type: string
+jobs:
+  buat_masalah:
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - run: |
+          curl --request POST \
+            --url https://api.github.com/repos/${{ github.repository }}/issues \
+            --header 'authorization: Bearer ${{ secrets.token }}' \
+            --data '{"title": "${{ inputs.title }}", "body": "${{ inputs.body }}"}'
+```
+
+- `secrets.token`/`inputs.title` diakses SAMA seperti biasa, tapi datanya berasal dari pemanggil
+- Analoginya: resep yang butuh bahan spesifik dari luar sebelum bisa dijalankan
+
+Panggil reusable workflow dari workflow lain (bahkan repo lain):
+
+```yaml
+name: Buat masalah demo
+on: push
+jobs:
+  info:
+    uses: rndrepos/common/.github/workflows/repo-info.yml@main
+    secrets:
+      token: ${{ secrets.PAT }}
+    with:
+      title: "Update otomatis"
+      body: "Dipicu dari push"
+```
+
+- `uses:` di level JOB (bukan step) menunjuk jalur lengkap: `<org>/<repo>/.github/workflows/
+  <file>.yml@<versi>`
+- `@main` bisa diganti tag/SHA spesifik untuk kunci versi
+- Analoginya: pesan langsung ke pabrik lain buat kerjain satu tugas, kirim bahan yang dibutuhkan
+
+**Kapan ini kepakai:**
+
+- Banyak repo butuh langkah yang PERSIS sama (mis. buat issue otomatis) → satu reusable
+  workflow, dipanggil dari banyak repo
+- Workflow butuh kredensial spesifik dari pemanggil → definisikan `secrets:` di `workflow_call`
+- Standardisasi proses tim lintas repo → simpan reusable workflow di repo "common", panggil
+  dari mana saja yang punya akses
+
+## Jebakan Umum
+
+- Mengira secret pemanggil otomatis tersedia di reusable workflow — tidak; secret harus dideklarasikan
+  di `workflow_call.secrets` dan diteruskan eksplisit lewat `secrets:` saat memanggil
+- Memanggil reusable workflow dengan `@main` untuk proses kritis — perubahan di workflow induk langsung
+  memengaruhi semua pemanggil; pin ke tag/SHA agar naik versi jadi keputusan sadar
+
+## Referensi
+
+Sumber: **Learning GitHub Actions** (Brent Laster) — Bab 12 (Alur Kerja Lanjutan): trigger
+`workflow_call`, syarat akses reusable workflow, `uses:` di level job, serta meneruskan
+`inputs`/`secrets` ke workflow yang dipanggil.
+
+Selanjutnya: **Teknik Rahasia Pabrik** — kamu akan mempelajari teknik lanjutan & pola canggih
+untuk membuat pipeline lebih tangguh.

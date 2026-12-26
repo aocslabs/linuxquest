@@ -1,0 +1,107 @@
+## Konteks Masalah
+
+Script-mu melakukan aksi berbahaya seperti `rm -rf` tanpa konfirmasi, atau kamu harus mengubah kodenya
+tiap kali butuh nilai yang berbeda. Script yang kaku (nilainya di-hardcode, gak pernah bertanya) itu
+merepotkan dan berisiko — sekali jalan salah, gak ada kesempatan membatalkan. Kamu butuh cara membuat
+script MENDENGAR: menanyakan input ke pengguna, atau membaca data baris per baris dari file.
+
+## Cerita
+
+Sejauh ini robotmu cuma menjalankan perintah tetap. Tapi robot sejati bisa **mendengar
+bisikan** — menerima masukan langsung dari orang yang menjalankannya, lalu bereaksi sesuai
+jawaban itu.
+
+## Konsep
+
+Perintah `read` menghentikan script sejenak, menunggu pengguna mengetik sesuatu di keyboard,
+lalu menyimpannya ke sebuah variabel. Ini mengubah script dari "sekali jalan" jadi **interaktif**.
+
+## Mekanisme
+
+`read` menjeda script dan menunggu di stdin — biasanya keyboard, tapi bisa juga file lewat
+pengalihan `< file`. Begitu pengguna menekan Enter (atau baris file dibaca), `read` menaruh isinya ke
+variabel yang kamu sebut, lalu script lanjut. Karena stdin bisa dialihkan, pola `while read BARIS; do
+... done < file` membaca file baris demi baris — `read` mengambil satu baris tiap putaran sampai file
+habis.
+
+## Command
+
+Minta input sederhana dari pengguna:
+
+```bash
+read -p "Siapa namamu? " NAMA
+echo "Halo, $NAMA!"
+```
+
+- `-p` menampilkan pesan (*prompt*) sebelum menunggu ketikan
+- Analoginya: robot bertanya dulu, baru bertindak sesuai jawabanmu
+
+Baca beberapa nilai sekaligus dalam satu baris:
+
+```bash
+read -p "Nama dan umur: " NAMA UMUR
+```
+
+- Ketikan dipisah spasi otomatis masuk ke variabel berbeda sesuai urutan
+- Analoginya: isi dua kotak formulir dalam satu tarikan napas
+
+Baca input rahasia tanpa menampilkannya di layar:
+
+```bash
+read -sp "Masukkan password: " PASS
+echo
+```
+
+- `-s` = *silent*, ketikan gak ditampilkan (cocok buat password)
+- `echo` kosong setelahnya cuma buat pindah baris baru
+- Analoginya: bisikkan kata sandi, gak ada yang mengintip dari belakang
+
+Beri batas waktu menunggu input:
+
+```bash
+read -t 10 -p "Lanjutkan? (y/n) " JAWAB
+```
+
+- `-t 10` = timeout 10 detik; kalau gak dijawab, `read` gagal dan script lanjut
+- Analoginya: robot cuma menunggu 10 detik sebelum memutuskan sendiri
+
+Baca isi file baris per baris:
+
+```bash
+while read -r BARIS; do
+  echo "Baris: $BARIS"
+done < daftar.txt
+```
+
+- `-r` mencegah backslash diperlakukan sebagai karakter escape
+- Analoginya: baca gulungan surat baris demi baris, tanggapi tiap barisnya
+
+**Kapan ini kepakai:**
+
+- Script setup interaktif yang menanyakan konfigurasi ke user → `read -p`
+- Minta konfirmasi sebelum aksi berbahaya (`rm -rf`) → `read -p "Yakin? (y/n)"`
+- Memproses file data baris per baris → `while read`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "read -p \"Siapa namamu? \" NAMA", output: "Siapa namamu? Adam" },
+    { cmd: "echo \"Halo, $NAMA!\"", output: "Halo, Adam!" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Minta password tanpa `-s` — ketikannya tampil terang di layar dan bisa terekam di riwayat/log;
+  selalu `read -sp` buat input rahasia
+- Percaya input pengguna mentah-mentah lalu langsung dipakai di `rm`/perintah berbahaya — validasi
+  dulu jawabannya (mis. cek `[ "$JAWAB" = "y" ]`), jangan asal eksekusi
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 28 (Membaca Masukan dari Keyboard):
+`read`, opsi `-p`/`-s`/`-t`/`-r`, dan pola `while read` membaca file baris per baris.
+
+Selanjutnya: **Roda Waktu** — setelah script bisa menerima input, kamu akan mengulang aksi selama
+kondisi tertentu dengan `while`/`until`.

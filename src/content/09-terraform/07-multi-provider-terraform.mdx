@@ -1,0 +1,130 @@
+## Konteks Masalah
+
+Selama ini blueprint-mu berbicara ke satu region, satu akun, satu cloud — cukup untuk belajar, tapi
+dunia nyata menuntut lebih: deploy ke banyak region untuk disaster recovery, atau ke beberapa cloud
+sekaligus. Kalau kamu coba menaruh dua konfigurasi provider yang sama begitu saja, mereka bentrok karena
+namanya identik. Dan tanpa mengunci versi provider, `init` bisa menarik versi berbeda di mesin berbeda,
+bikin hasil tak konsisten. Bab ini menjelaskan cara Terraform bekerja dengan provider dan menjalankan banyak "dunia paralel".
+
+## Cerita
+
+Sejauh ini duniamu cuma satu region, satu akun, satu cloud. Tapi dunia nyata gak sesederhana
+itu — perusahaan besar butuh deploy ke BANYAK region sekaligus, kadang bahkan BANYAK
+cloud. Bab ini bongkar gimana Terraform kerja di balik layar dengan provider.
+
+## Konsep
+
+- Terraform terdiri dari 2 bagian: **Core** (binary `terraform` — CLI, parser HCL, dependency
+  graph, baca/tulis state) dan **Provider** (plugin yang komunikasi ke platform luar lewat RPC →
+  network calls, mis. HTTP ke AWS API).
+- Tiap provider punya PREFIX unik buat resource-nya: AWS pakai `aws_*`, Azure pakai
+  `azurerm_*`, dst. Kebanyakan provider dikelola LANGSUNG oleh perusahaan pemilik platform
+  (karyawan AWS ngurus AWS provider, dst).
+- Blok **`required_providers`** = cara EKSPLISIT tentukan sumber & versi provider — biar
+  `terraform init` gak "magically" nebak provider mana yang kamu mau.
+- **`alias`** = cara pakai BANYAK KONFIGURASI dari provider yang SAMA (mis. 2 region AWS
+  berbeda) dalam satu file.
+
+## Mekanisme
+
+Terraform sengaja terbelah dua: **Core** (binary `terraform`) yang membaca HCL, membangun dependency
+graph, dan mengelola state; dan **Provider**, plugin terpisah yang menerjemahkan resource jadi panggilan
+API ke platform (AWS, Azure, dll) lewat RPC. Karena itu Core tak perlu tahu detail tiap cloud — cukup
+mengunduh provider yang tepat saat `init`. Ketika kamu butuh dua konfigurasi dari provider yang SAMA
+(mis. dua region AWS), `alias` memberi tiap konfigurasi "label" unik agar tak bentrok, dan tiap resource
+memilih konfigurasi mana lewat `provider = aws.region_2`. `required_providers` mengunci sumber & versi
+supaya setiap `init` — di mesin siapa pun — menarik provider yang sama persis.
+
+## Command
+
+Kunci sumber & versi provider secara eksplisit (jangan andalkan "magic" default):
+
+```hcl
+terraform {
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 4.0"
+    }
+  }
+}
+```
+
+- `source` = URL registry provider; `version` = constraint versi (di sini: 4.x, bukan versi lain)
+- Analoginya: pesan bahan bangunan dari vendor & versi spesifik, bukan "asal ada"
+
+Definisikan DUA konfigurasi provider AWS yang sama, beda region, pakai `alias`:
+
+```hcl
+provider "aws" {
+  region = "us-east-2"
+  alias  = "region_1"
+}
+
+provider "aws" {
+  region = "us-west-1"
+  alias  = "region_2"
+}
+```
+
+- Tanpa `alias`, provider kedua akan bentrok sama yang pertama (nama defaultnya sama)
+- Analoginya: dua cabang toko yang sama, tapi beda kota — dikasih label beda
+
+Pakai provider tertentu (dengan alias) di sebuah resource:
+
+```hcl
+resource "aws_instance" "region_2_server" {
+  provider      = aws.region_2
+  ami           = "ami-123456"
+  instance_type = "t2.micro"
+}
+```
+
+- `provider = aws.region_2` menunjuk konfigurasi provider yang mana yang dipakai resource ini
+- Analoginya: pesan barang lewat cabang toko yang mana, bukan cabang default
+
+Lihat provider yang dibutuhkan konfigurasi saat ini:
+
+```bash
+terraform providers
+```
+
+- Menampilkan daftar semua provider (termasuk yang dari module) beserta versinya
+- Analoginya: cek daftar vendor yang dipakai seluruh proyek
+
+**Kapan ini kepakai:**
+
+- Deploy ke beberapa region AWS sekaligus (mis. untuk disaster recovery) → `alias` per region
+- Kerja dengan banyak cloud sekaligus (AWS + Azure + GCP) → definisikan provider berbeda per
+  platform, masing-masing dengan `required_providers`
+- Butuh versi provider yang KONSISTEN di seluruh tim/CI → SELALU pakai `required_providers`,
+  jangan andalkan default magic
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "terraform init", output: [
+      "Initializing provider plugins...",
+      "- Finding hashicorp/aws versions matching \"~> 4.0\"...",
+      "- Installed hashicorp/aws v4.1.0 (signed by HashiCorp)",
+    ] },
+    { cmd: "terraform providers", output: "provider[registry.terraform.io/hashicorp/aws] ~> 4.0" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Tidak mengunci versi provider (`required_providers`) — mesin/CI berbeda bisa menarik versi provider
+  berbeda, membuat hasil `plan`/`apply` tak konsisten; selalu tetapkan `source` + `version`
+- Menaruh dua blok `provider` yang sama tanpa `alias`, atau lupa `provider = ...` di resource — resource
+  jatuh ke provider default yang salah (mis. region keliru); beri alias dan tunjuk eksplisit per resource
+
+## Referensi
+
+Sumber: **Terraform: Up and Running** (Yevgeniy Brikman) — Chapter 7 (Working with Multiple
+Providers): arsitektur Core vs Provider (plugin via RPC), prefix resource per provider,
+`required_providers`, dan `alias` untuk multi-region/multi-akun.
+
+Selanjutnya: **Standar Kerajaan** — kamu akan menyusun kode Terraform berkualitas produksi yang
+rapi, konsisten, dan siap dipakai tim.

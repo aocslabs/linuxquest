@@ -1,0 +1,72 @@
+## Konteks Masalah
+
+Pengujian keamanan tanpa rencana gampang jadi teater: tim menjalankan beberapa scan, menemukan hal
+permukaan, lalu berhenti tanpa tahu apakah bagian penting sudah teruji. Tanpa tujuan & benchmark yang
+jelas, tak ada cara menilai "sudah cukup atau belum", dan modul paling berisiko (autentikasi, pembayaran)
+bisa dapat perhatian yang sama dengan halaman "About". Lebih dari itu, penguji yang cuma hafal checklist
+tanpa berpikir seperti peretas akan melewatkan celah nyata. Bab ini soal menyusun rencana uji yang terstruktur sebelum menembak sistem.
+
+## Cerita
+
+Sebelum bertanding, pasukan butuh RENCANA — bukan asal serang. Bab ini ngajarin cara nyusun
+rencana pengujian keamanan yang terstruktur: apa yang diuji, seberapa dalam, dan gimana
+"mikir kayak peretas" buat nemuin celah sebelum musuh beneran nemuin duluan.
+
+## Konsep
+
+- **Paket Pengetahuan Pengujian Keamanan** — kumpulan referensi & bahan yang perlu dikuasai
+  tim sebelum mulai pengujian.
+- **Template Rencana Pengujian Keamanan** — mencakup: tujuan pengujian, patokan (benchmark)
+  pengujian, lingkungan pengujian, dan strategi pengujian secara keseluruhan.
+- **Modul berisiko tinggi** — sama seperti di Bab 8, modul yang handle data sensitif dapat
+  prioritas pengujian lebih dalam.
+- **Domain pengujian keamanan** — mencakup pengujian keamanan web DAN privasi, dua domain
+  yang sering dianggap terpisah padahal saling terkait.
+- **Berpikir seperti peretas** — pendekatan mental yang penting: paham EKSPLOIT, CVE, teknik
+  peretas, dan malware biar tahu apa yang sebenarnya dicari saat testing.
+- **Lingkungan pelatihan keamanan** — perlu tempat LATIHAN aman (sandbox) buat tim praktik
+  teknik pengujian sebelum diterapkan ke sistem produksi.
+
+## Mekanisme
+
+Rencana pengujian bekerja dengan menetapkan cakupan & tolok ukur SEBELUM eksekusi, sehingga pengujian
+punya arah dan bisa dinilai "cukup atau belum": template-nya mencakup tujuan, benchmark, lingkungan, dan
+strategi. Prioritas diarahkan lewat penilaian risiko — modul sensitif diuji lebih dalam daripada yang
+biasa. "Berpikir seperti peretas" bukan slogan melainkan basis pengetahuan: dengan memahami eksploit
+nyata, CVE, dan teknik malware, penguji tahu apa yang benar-benar dicari, bukan sekadar mencentang
+checklist permukaan. Dan karena teknik ini berbahaya kalau salah sasaran, dibutuhkan lingkungan latihan
+(sandbox) tempat tim mengasah keterampilan tanpa risiko merusak produksi.
+
+## Command
+
+Bab ini soal PERENCANAAN pengujian, bukan eksekusi tool teknis (tool spesifik dibahas Bab 11
+dan 12). Yang perlu kamu bawa:
+
+- Rencana pengujian keamanan HARUS punya tujuan & benchmark jelas — "pokoknya dites" tanpa
+  target konkret gampang berhenti di tengah jalan
+- Modul berisiko tinggi butuh alokasi waktu pengujian lebih banyak daripada modul biasa
+- "Berpikir seperti peretas" bukan sekadar slogan — perlu paham CVE dan teknik eksploit
+  nyata biar pengujian gak cuma checklist permukaan
+
+**Kapan ini kepakai:**
+
+- Mau mulai program pengujian keamanan tapi belum ada dokumen rencana → pakai template dari
+  bab ini sebagai starting point
+- Tim pengujian cuma tahu teori tapi belum pernah praktik teknik peretas nyata → siapkan
+  lingkungan pelatihan (sandbox) dulu
+
+## Jebakan Umum
+
+- Menguji tanpa tujuan & benchmark yang jelas — pengujian berhenti di tengah dan tak ada cara menilai
+  cakupannya; tetapkan target konkret di rencana sebelum mulai
+- Melatih teknik peretas langsung ke sistem produksi — bisa merusak layanan/data nyata; berlatih di
+  lingkungan sandbox terpisah dulu sebelum menembak sistem sungguhan
+
+## Referensi
+
+Sumber: **Hands-On Security in DevOps** (Tony Hsu) — Bab 10 (Rencana dan Praktik Pengujian
+Keamanan): template rencana pengujian, modul berisiko tinggi, domain pengujian keamanan,
+berpikir seperti peretas (eksploit, CVE, malware), dan lingkungan pelatihan keamanan.
+
+Selanjutnya: **Mata-Mata Putih** — kamu akan mendalami tips pengujian whitebox: menguji dari dalam
+dengan akses ke kode & struktur sistem.

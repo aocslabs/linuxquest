@@ -1,0 +1,79 @@
+## Konteks Masalah
+
+Satu kluster, sekokoh apa pun, tetap satu titik kegagalan tunggal — bahkan bug rilis Kubernetes bisa
+merontokkan kluster regional sekaligus. Selain itu, pengguna yang tersebar global butuh layanan yang
+dekat (latensi rendah, kadang wajib secara hukum), dan tim yang ingin isolasi penuh merasa namespace
+saja belum cukup. Menjalankan aplikasi di banyak kluster menjawab ini — tapi juga melipatgandakan
+kompleksitas, jadi kamu harus tahu kapan (dan kapan tidak) mengambil jalan ini.
+
+## Cerita
+
+Satu armada aja kadang gak cukup. Kamu butuh **beberapa armada** tersebar di berbagai lautan
+— buat redundansi kalau satu armada karam, buat deket sama pelanggan di region beda, atau
+buat isolasi antar tim. Bab terakhir teknis ini: gimana bikin aplikasi jalan LINTAS KLUSTER.
+
+## Konsep
+
+- **3 alasan utama butuh multikluster**:
+  1. **Redundansi & ketahanan** — satu kluster = satu domain kegagalan (bahkan kluster
+     REGIONAL pun masih bisa kena masalah versi Kubernetes/bug rilis)
+  2. **Afinitas regional** — kebutuhan bisnis/hukum buat data/layanan deket ke user tertentu
+     (mis. server game butuh latensi rendah, regulasi data lokal)
+  3. **Isolasi tim** — walau ada namespace/RBAC, satu kluster tetap RUANG KERJA BERSAMA —
+     sebagian tim lebih milih kompleksitas multikluster demi isolasi PENUH
+- **SEBELUM mulai multikluster**: pastikan FONDASI satu-kluster udah SOLID dulu — masalah
+  kecil di satu kluster jadi 10x LEBIH SULIT kalau kamu punya 10 kluster.
+- **Kunci fondasi multikluster**: OTOMASI penuh (bikin kluster via IaC, BUKAN klik GUI/CLI
+  manual), identitas TERPUSAT (satu sistem identitas buat SEMUA kluster, bukan sertifikat
+  per-kluster), RBAC & kebijakan didefinisikan di SATU tempat.
+- **2 strategi load balancing lintas kluster**: **GeoDNS** (DNS arahkan user ke kluster
+  terdekat berdasar lokasi — tapi rawan CACHE, lambat pas failover) vs **anycast** (SATU alamat
+  IP dipublikasikan dari BANYAK lokasi, routing jaringan yang milih otomatis — lebih responsif
+  buat failover).
+
+## Mekanisme
+
+Kunci multikluster bukan tool ajaib, melainkan disiplin: karena kamu tak bisa lagi mengelola tiap
+kluster manual, semuanya harus lahir dari kode (IaC) supaya 10 kluster benar-benar identik. Identitas
+& kebijakan dipusatkan — satu sistem identitas untuk semua kluster, RBAC/policy didefinisikan sekali —
+supaya "siapa boleh apa" konsisten di mana-mana. Untuk mengarahkan pengguna ke kluster yang tepat, ada
+dua pendekatan jaringan: **GeoDNS** menjawab query DNS dengan alamat kluster terdekat (sederhana tapi
+lambat failover karena cache DNS), sedangkan **anycast** mempublikasikan satu IP dari banyak lokasi dan
+membiarkan routing jaringan memilih rute terbaik (lebih responsif saat satu lokasi jatuh).
+
+## Command
+
+Bab ini murni konsep arsitektur multikluster — gak ada perintah CLI spesifik yang diperkenalkan
+(implementasi teknisnya, mis. Cluster API, beda-beda per tooling). Yang perlu kamu bawa:
+
+- JANGAN pakai GUI/CLI manual buat bikin kluster — SEMUA lewat kontrol sumber + CI/CD, biar
+  konsisten
+- Komponen dasar (monitoring, logging, security scanner) HARUS ada SEBELUM aplikasi apa pun
+  di-deploy, dan dikelola pakai IaC (mis. Helm) juga
+- Kalau butuh failover CEPAT saat insiden → pertimbangkan anycast, karena GeoDNS gampang
+  ketahan cache
+
+**Kapan ini kepakai:**
+
+- Aplikasi butuh SLA tinggi, gak boleh down walau satu region/kluster bermasalah → multikluster
+  buat redundansi
+- User tersebar global, butuh latensi rendah → kluster regional per area, GeoDNS/anycast buat
+  routing
+- Tim beda produk mau ISOLASI PENUH dari tim lain → kluster terpisah per tim, bukan cuma
+  namespace
+
+## Jebakan Umum
+
+- Melompat ke multikluster sebelum fondasi satu-kluster solid — masalah kecil jadi 10x lebih sulit
+  saat ada 10 kluster; matangkan otomasi, monitoring, & identitas dulu di satu kluster
+- Mengandalkan GeoDNS untuk failover cepat saat insiden — cache DNS bikin klien nyangkut ke kluster
+  yang sudah jatuh; kalau butuh failover responsif, pertimbangkan anycast
+
+## Referensi
+
+Sumber: **Kubernetes: Up & Running** (Burns, Beda, Hightower, Evenson) — Bab 21 (Penerapan
+Aplikasi Multikluster): alasan redundansi/afinitas regional/isolasi, fondasi otomasi & identitas
+terpusat sebelum multikluster, serta strategi load balancing GeoDNS vs anycast.
+
+Selanjutnya: **Peta Harta Karun** — misi penutup Armada Kubernetes: menata & mengorganisasi
+aplikasi di source control agar mudah dikelola.

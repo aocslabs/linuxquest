@@ -1,0 +1,111 @@
+## Konteks Masalah
+
+Branch fitur-mu sudah lama, dan sementara itu `main` bergerak jauh ke depan dengan banyak commit baru.
+Kalau kamu merge, riwayatnya jadi penuh "titik gabung" yang berantakan dan susah dibaca. Saat orang
+melihat riwayat proyek nanti, mereka bingung alurnya. Kamu ingin commit-mu tampak seolah dikerjakan
+di atas versi `main` terbaru — riwayat yang lurus dan bersih. Untuk itu ada rebase.
+
+## Cerita
+
+Merge itu bukan satu-satunya cara menyatukan timeline. Ada cara lain yang lebih rapi:
+**rebase** — alih-alih menggabungkan dua cabang jadi satu titik pertemuan, rebase menulis ULANG
+commit-mu seolah-olah kamu dari awal kerja di atas versi terbaru `main`. Hasilnya: riwayat commit
+yang lebih lurus, gak ada "titik gabung" berantakan.
+
+## Konsep
+
+- **Rebase** = memindahkan (menulis ulang) commit dari satu branch ke atas titik terbaru branch
+  lain — bukan menggabungkan dua titik seperti merge.
+- Tiap commit yang direbase dibuat ULANG dengan hash baru (commit lama gak dihapus, cuma gak
+  dipakai lagi).
+- Kalau ada conflict selama proses, kamu bisa selesaikan lalu **lanjutkan**, atau **batalkan**
+  seluruh proses dan balik ke kondisi semula.
+- Kadang saat menyelesaikan conflict di tengah rebase, kamu perlu membatalkan stage sebuah file
+  dulu sebelum mengedit ulang.
+
+## Mekanisme
+
+Rebase menulis ULANG commit-mu: Git "mencabut" tiap commit branch aktifmu, memindahkan titik awalnya
+ke commit terbaru `main`, lalu menerapkan ulang commit-mu satu per satu di atasnya — masing-masing
+dibuat ulang dengan hash baru. Hasilnya riwayat lurus tanpa titik gabung. Kalau di tengah proses ada
+baris bentrok, rebase berhenti di commit itu; kamu selesaikan, `git add`, lalu `git rebase --continue`
+untuk lanjut. Kalau kacau, `git rebase --abort` mengembalikan semua ke sebelum rebase.
+
+## Command
+
+Rebase branch tempat kamu berdiri ke atas branch lain:
+
+```bash
+git rebase main
+```
+
+- Jalankan ini SAAT kamu berdiri di branch yang mau direbase (bukan di `main`)
+- Git menulis ulang commit-commit branch aktif seolah dibuat di atas commit terbaru `main`
+- Analoginya: pindahkan seluruh halaman yang sudah kamu tulis ke buku yang sudah diperbarui,
+  bukan cuma menempelkannya di ujung
+
+Batalkan stage sebuah file (lepas dari staging area, TANPA menghapus perubahannya):
+
+```bash
+git restore --staged nama-file.js
+```
+
+- Berguna saat menyelesaikan conflict di tengah rebase dan kamu perlu mengulang staging file
+  tertentu
+- File tetap ada perubahannya, cuma dilepas dari "meja siapkan"
+- Analoginya: ambil lagi naskah dari meja foto, tapi coretan revisimu tetap ada
+
+Lanjutkan proses rebase setelah conflict diselesaikan:
+
+```bash
+git rebase --continue
+```
+
+- Setelah edit file bentrok + `git add`, jalankan ini untuk lanjut ke commit berikutnya dalam
+  antrean rebase
+- Analoginya: setelah revisi satu halaman selesai, lanjut ke halaman berikutnya dalam antrean
+
+Batalkan seluruh proses rebase, kembali ke kondisi sebelum rebase dimulai:
+
+```bash
+git rebase --abort
+```
+
+- Sama seperti `git merge --abort` tapi untuk proses rebase
+- Pakai kalau conflict-nya terlalu rumit dan kamu mau mulai ulang
+- Analoginya: batalkan seluruh proses pemindahan halaman, kembali ke buku asli
+
+**Kapan ini kepakai:**
+
+- Mau riwayat commit yang lurus & rapi, bukan penuh titik gabung → `git rebase main` sebelum PR
+- Rebase berhenti karena conflict → selesaikan file, `git add`, lalu `git rebase --continue`
+- Salah stage file di tengah rebase → `git restore --staged` dulu, baru edit ulang
+- Rebase jadi berantakan / kamu ragu → `git rebase --abort`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "git rebase main", output: [
+      "First, rewinding head to replay your work on top of it...",
+      "Applying: Tambah validasi form login",
+    ] },
+    { cmd: "git rebase --continue", output: "Successfully rebased and updated refs/heads/fitur-login." },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Rebase branch yang SUDAH dibagi/di-push ke tim — karena rebase menulis ulang commit (hash berubah),
+  riwayat rekan jadi kacau; rebase aman untuk commit lokal yang belum dibagikan, hati-hati untuk yang sudah publik
+- Lupa `git rebase --continue` setelah menyelesaikan konflik — proses menggantung di tengah; setelah
+  `git add` file bentrok, lanjutkan dengan `--continue` sampai selesai
+
+## Referensi
+
+Sumber: **Learning Git** (Anna Skoulikari) — Bab 11 (Rebase): `git rebase <nama_cabang>`, `git
+restore --staged <nama_file>`, `git rebase --continue`, `git rebase --abort`, serta konsep commit
+yang ditulis ulang (`D'`) selama proses rebase.
+
+Selanjutnya: **Surat Permintaan** — misi terakhir Perpustakaan Git: mengajukan perubahan lewat pull
+request untuk kolaborasi.

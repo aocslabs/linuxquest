@@ -1,0 +1,75 @@
+## Konteks Masalah
+
+Menempelkan keamanan setelah sistem jadi itu seperti menambal tembok setelah benteng diserang — mahal,
+lambat, dan sering bocor. Keputusan arsitektur awal (bagaimana login bekerja, di mana data sensitif
+mengalir, library apa yang dipakai) menentukan celah yang akan ada bertahun-tahun ke depan; sekali salah,
+memperbaikinya berarti membongkar banyak hal. Ditambah, godaan "bikin enkripsi sendiri" atau mempercayai
+input mentah adalah sumber klasik lubang keamanan. Bab ini soal menaruh prinsip desain aman SEJAK cetak biru dirancang.
+
+## Cerita
+
+Sebelum benteng dibangun, arsiteknya harus gambar CETAK BIRU yang kokoh dari awal — bukan
+nambal tembok setelah diserang. Bab ini bahas prinsip desain arsitektur keamanan yang harus
+ada SEJAK AWAL sistem dirancang, bukan ditempel belakangan.
+
+## Konsep
+
+- **Referensi arsitektur keamanan layanan cloud** — pola desain standar buat bangun sistem
+  aman di atas infrastruktur cloud.
+- **Kerangka kerja keamanan web (Java & non-Java)** — library/framework siap pakai yang
+  udah nanem praktik keamanan standar, biar developer gak perlu "reinvent the wheel" keamanan
+  tiap proyek.
+- **Perlindungan login** — desain autentikasi yang tahan terhadap serangan umum (brute force,
+  credential stuffing, dll).
+- **Modul kriptografi** — pakai library kriptografi yang SUDAH TERUJI, jangan bikin algoritma
+  enkripsi sendiri.
+- **Validasi & sanitasi input** — pertahanan pertama terhadap injeksi (SQL injection, XSS,
+  dll) — SEMUA input dari luar harus dianggap gak terpercaya sampai divalidasi.
+- **Data masking** — sembunyikan/samarkan data sensitif (misal nomor kartu kredit) saat
+  ditampilkan ke pihak yang gak perlu lihat versi aslinya.
+- **Tata kelola data (Apache Ranger & Atlas)** — alat buat atur SIAPA boleh akses data APA
+  dalam skala besar, plus lacak asal-usul (lineage) data.
+- **Manajemen software open source pihak ketiga** — komponen pihak ketiga bisa bawa
+  kerentanan tersembunyi; perlu proses khusus buat pantau & kelola risikonya.
+
+## Mekanisme
+
+Prinsip-prinsip ini bekerja sebagai lapisan pertahanan yang saling menutup celah. **Validasi & sanitasi
+input** adalah garis depan: dengan menganggap SEMUA input luar tak tepercaya sampai diperiksa, kamu
+memutus jalan injeksi (SQL injection, XSS) sebelum mencapai logika/database. **Modul kriptografi teruji**
+dipakai karena algoritma enkripsi buatan sendiri hampir pasti punya kelemahan halus yang tak kamu sadari —
+library yang sudah diaudit komunitas jauh lebih aman. **Data masking** membatasi paparan: data sensitif
+disamarkan saat ditampilkan ke pihak yang tak perlu versi aslinya. Dan karena komponen pihak ketiga bisa
+membawa kerentanan tersembunyi, dibutuhkan proses memantaunya. Kuncinya: semua ini keputusan DESAIN, bukan tambalan.
+
+## Command
+
+Bab ini soal PRINSIP DESAIN arsitektur, bukan tool spesifik dengan sintaks perintah. Yang
+perlu kamu bawa:
+
+- Keamanan harus masuk di tahap DESAIN arsitektur, bukan ditambahin setelah sistem jadi
+- JANGAN pernah bikin algoritma kriptografi sendiri — selalu pakai modul/library yang sudah
+  teruji komunitas keamanan
+- Semua input dari luar sistem = tidak terpercaya sampai divalidasi & disanitasi
+
+**Kapan ini kepakai:**
+
+- Merancang sistem baru dari nol → masukkan prinsip-prinsip ini di fase desain, bukan
+  belakangan
+- Pakai komponen open source pihak ketiga → punya proses pemantauan kerentanan komponen itu
+
+## Jebakan Umum
+
+- Membuat algoritma/kriptografi enkripsi sendiri — hampir pasti punya kelemahan halus yang bisa
+  dibobol; selalu pakai modul/library kripto yang sudah teruji komunitas
+- Mempercayai input dari luar tanpa validasi — sumber klasik SQL injection/XSS; anggap semua input
+  tak tepercaya sampai divalidasi & disanitasi, di setiap titik masuk
+
+## Referensi
+
+Sumber: **Hands-On Security in DevOps** (Tony Hsu) — Bab 6 (Prinsip Arsitektur dan Desain
+Keamanan): referensi arsitektur cloud, kerangka kerja keamanan web, perlindungan login, modul
+kriptografi, validasi input, data masking, tata kelola data, dan manajemen komponen pihak ketiga.
+
+Selanjutnya: **Latihan Serangan Tiruan** — kamu akan mempraktikkan pemodelan ancaman: memetakan
+bagaimana sistem bisa diserang sebelum penyerang nyata mencobanya.

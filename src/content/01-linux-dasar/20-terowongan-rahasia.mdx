@@ -1,0 +1,134 @@
+## Konteks Masalah
+
+Kamu harus mengelola server yang letaknya jauh di datacenter kota lain — gak mungkin datang fisik ke
+sana tiap kali. Kamu perlu masuk ke mesin itu dan bekerja seolah duduk di depannya. Tapi mengirim
+perintah dan password lewat internet secara terang-terangan (seperti `telnet` zaman dulu) itu bunuh
+diri — siapa pun di tengah jalan bisa menyadapnya. Kamu butuh jalur masuk yang terenkripsi.
+
+## Cerita
+
+Kamu perlu berlayar ke pulau lain — sebuah **server** jauh — dan bekerja di sana seolah kamu ada
+langsung di depannya. Tapi lautan penuh mata-mata; kalau kamu kirim perintah dan password
+terang-terangan, bisa disadap.
+
+Jawabannya: **SSH** (Secure Shell) — **terowongan rahasia terenkripsi** antara kapalmu dan pulau
+tujuan. Semua yang lewat terowongan ini teracak, gak bisa dibaca bajak laut. Ini portal yang
+dipakai tiap hari buat masuk ke server jarak jauh, menggantikan program lama seperti `telnet` yang
+mengirim semuanya polos tanpa enkripsi.
+
+## Konsep
+
+- **SSH** = protokol aman untuk login & menjalankan perintah di komputer lain lewat jaringan.
+  Memverifikasi identitas host tujuan (mencegah *man-in-the-middle*) dan mengenkripsi semua
+  komunikasi.
+- **`user@host`** = "login sebagai user siapa, di komputer mana".
+- Server SSH mendengarkan koneksi masuk di port 22 secara default.
+- Tiap host yang pernah kamu SSH konek dicatat "sidik jari" kuncinya di `~/.ssh/known_hosts` —
+  kalau sidik jari itu berubah tiba-tiba, SSH curiga dan menolak konek otomatis.
+
+## Mekanisme
+
+Saat kamu `ssh remote-sys`, di balik layar SSH menegosiasikan enkripsi dengan server tujuan, lalu
+menyalurkan semua ketikan dan hasilnya melalui saluran teracak itu — jadi walau paketnya lewat
+internet publik, isinya gak terbaca penyadap. SSH juga menyimpan "sidik jari" tiap server di
+`~/.ssh/known_hosts`; kalau sidik jari itu tiba-tiba berubah, SSH otomatis menolak konek dan
+memperingatkanmu, karena bisa jadi ada yang menyamar jadi server itu.
+
+## Command
+
+Masuk ke server jarak jauh:
+
+```bash
+ssh remote-sys
+```
+
+- Pertama kali konek ke host yang belum pernah dihubungi, SSH tampilkan peringatan bahwa
+  keasliannya "tidak dapat diverifikasi" beserta *fingerprint* — ketik `yes` untuk menyimpannya
+- Setelah itu kamu diminta password, lalu masuk ke prompt shell server tersebut
+- Ketik `exit` di server buat kembali ke shell lokal
+- Analoginya: buka portal, melangkah masuk ke pulau tujuan, teriakkan "aku pulang" buat balik lagi
+
+Login pakai nama user yang beda dari akun lokalmu:
+
+```bash
+ssh bob@remote-sys
+```
+
+- Berguna kalau nama akunmu di server berbeda dari di komputer lokal
+- Analoginya: masuk pulau lewat identitas kru yang berbeda
+
+Jalankan satu perintah di server tanpa masuk sesi interaktif:
+
+```bash
+ssh remote-sys free
+```
+
+- Teks setelah nama host dijalankan di mesin remote, hasilnya dicetak balik ke terminal lokalmu
+- Cocok buat cek cepat atau dipakai dalam script automasi/deploy
+- Analoginya: kirim pesan perintah lewat portal, penjaga pulau menjalankannya lalu mengirim hasilnya
+  balik
+
+Kalau identitas host jarak jauh berubah (server di-install ulang, atau — jarang — ada yang
+menyadap), SSH akan MENOLAK konek dan ngasih peringatan besar "IDENTIFIKASI HOST JARAK JAUH
+TELAH BERUBAH". Setelah kamu pastikan itu bukan serangan (hubungi admin server-nya dulu),
+bersihkan kunci host lama yang tersimpan:
+
+```bash
+ssh-keygen -f "/home/me/.ssh/known_hosts" -R "remote-sys"
+```
+
+- `-R` menghapus entri kunci host lama untuk `remote-sys` dari file `known_hosts` — sesi
+  SSH berikutnya akan minta verifikasi ulang dari nol, seolah ini pertama kali kamu konek
+- **JANGAN** langsung jalankan ini begitu peringatan muncul — pastikan dulu ke admin server
+  bahwa perubahan itu memang sah, bukan serangan *man-in-the-middle*
+- Analoginya: sobek peta lama pulau itu setelah dipastikan petanya memang berubah, bukan karena
+  ada bajak laut yang mengganti rambu-rambu
+
+**Kapan ini kepakai:**
+
+- Deploy: SSH ke server produksi, tarik kode terbaru, restart aplikasi
+- Automasi: `ssh host command` dipakai skrip untuk cek status banyak server sekaligus tanpa login
+  manual satu-satu
+- Server di-reinstall/ganti OS dan SSH menolak konek dengan peringatan identitas berubah →
+  konfirmasi ke admin dulu, baru bersihkan `known_hosts` pakai `ssh-keygen -R`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "ssh remote-sys", output: [
+      "The authenticity of host 'remote-sys (192.168.1.4)' can't be established.",
+      "Are you sure you want to continue connecting (yes/no)? yes",
+      "Warning: Permanently added 'remote-sys' to the list of known hosts.",
+      "me@remote-sys's password:",
+      "Login terakhir: Sabtu, 30 Agustus 13:00:48 2025",
+      "[me@remote-sys ~]$",
+    ] },
+    { cmd: "ssh remote-sys free", output: [
+      "me@remote-sys's password:",
+      "              total        used        free      shared",
+      "Mem:         775536      507184      268352           0",
+      "Swap:       1572856           0     1572856",
+    ] },
+    { cmd: "ssh-keygen -f \"/home/me/.ssh/known_hosts\" -R \"remote-sys\"", output: [
+      "# Host remote-sys found: line 42",
+      "/home/me/.ssh/known_hosts updated.",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Asal ketik `yes` di peringatan "IDENTIFIKASI HOST BERUBAH" lalu hapus `known_hosts` tanpa berpikir —
+  peringatan itu bisa jadi tanda penyadapan; konfirmasi ke admin server dulu apakah perubahannya sah
+- Ngirim password terang-terangan lewat protokol lama seperti `telnet` — semuanya bisa disadap; SSH
+  ada justru buat menggantikan kebiasaan berbahaya itu
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 16 (Jaringan): `ssh`, login dengan
+`user@host`, menjalankan perintah tunggal di host jarak jauh, verifikasi *host authenticity*,
+dan membersihkan `known_hosts` lewat `ssh-keygen -f ... -R ...` saat identitas host berubah.
+
+Selanjutnya: **Kapal Kargo** — setelah bisa masuk ke server jarak jauh, kamu akan menyalin file
+bolak-balik antar-mesin lewat jalur SSH yang sama (`scp`).

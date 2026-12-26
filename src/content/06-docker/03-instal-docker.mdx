@@ -1,0 +1,114 @@
+## Konteks Masalah
+
+Kamu dapat mesin dev baru atau CI runner baru dan perlu Docker terpasang — tapi asal `apt install
+docker` sering menabrak versi lama yang bentrok, atau memasang paket "docker" acak yang bukan dari
+Docker resmi. Dan begitu terpasang, banyak pemula terjebak error "permission denied" tiap menjalankan
+`docker` karena belum masuk grup yang tepat. Bab ini memberi cara pasang yang benar dari repo resmi
+plus cara menguji bahwa dermaga-mu sungguh laik jalan.
+
+## Cerita
+
+Waktunya bangun dermaga sendiri. Sebelum kapal manapun bisa berlabuh, kamu perlu pasang
+Docker di mesinmu. Caranya beda-beda tergantung OS — tapi begitu terpasang, cara ngetesnya
+sama di mana pun: suruh Docker jalanin satu kontainer, kalau berhasil masuk shell-nya, berarti
+dermaga siap beroperasi.
+
+## Konsep
+
+- Kontainer Linux **hanya** bisa dibangun & dijalankan di sistem Linux. Windows/macOS butuh
+  mesin virtual kecil di baliknya (Docker Desktop udah bungkus itu otomatis).
+- Grup `docker` di Linux ngatur siapa yang boleh akses soket `dockerd` tanpa perlu `sudo` tiap kali.
+- Instalasi klien beda paket manager per distro: `apt` (Debian/Ubuntu), `dnf`/`yum` (Fedora/Red
+  Hat), `apk` (Alpine).
+
+## Mekanisme
+
+Memasang Docker sebenarnya memasang dua hal: **engine** (`docker-ce` + `containerd`) yang berjalan
+sebagai daemon di latar belakang, dan **klien** (`docker-ce-cli`) yang kamu pakai mengetik perintah.
+Klien berbicara ke daemon lewat soket `/var/run/docker.sock`, dan soket itu dimiliki grup `docker` —
+itulah kenapa tanpa masuk grup tersebut kamu kena "permission denied" atau harus `sudo` tiap kali.
+Uji `docker container run ubuntu` membuktikan seluruh rantai bekerja: daemon menarik image dari
+registry, membuat kontainer, dan menaruhmu di dalam shell-nya.
+
+## Command
+
+Pasang Docker di Ubuntu (hapus versi lama dulu, lalu install):
+
+```bash
+sudo apt-get remove docker docker.io containerd runc
+sudo apt-get update
+sudo apt-get install ca-certificates curl gnupg lsb-release
+sudo mkdir -p /etc/apt/keyrings
+curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+```
+
+- Baris pertama boleh gagal dengan "paket tidak ditemukan" — aman, itu cuma jaga-jaga versi lama
+- Sisanya nyiapin repo resmi Docker + kunci GPG buat verifikasi paket
+- Analoginya: bersihin dermaga lama sebelum bangun yang baru, pastikan bahan bangunannya resmi
+
+Install paket Docker-nya:
+
+```bash
+sudo apt-get install docker-ce docker-ce-cli containerd.io docker-compose-plugin
+```
+
+- `docker-ce` = mesinnya (engine); `docker-ce-cli` = klien buat ngetik perintah `docker`
+- Di Fedora/Red Hat, ganti `apt-get` jadi `dnf` dengan paket yang sama
+- Analoginya: pasang mesin utama + panel kendali pelabuhan
+
+Uji instalasi dengan jalanin satu kontainer:
+
+```bash
+docker container run --rm -ti docker.io/ubuntu:latest /bin/bash
+```
+
+- `docker container run` = sama persis fungsinya kayak `docker run`
+- `--rm` = hapus kontainer otomatis begitu keluar; `-ti` = sesi interaktif dengan terminal
+- Kalau berhasil, prompt-mu berubah jadi `root@<id>:/#` — berarti kamu ada DI DALAM kontainer
+  Ubuntu yang baru diunduh
+- Analoginya: naik ke kapal baru, kalau bisa masuk kabin berarti kapalnya laik jalan
+
+Kalau lupa `sudo` di Linux dan kena error permission:
+
+```bash
+sudo usermod -aG docker $USER
+```
+
+- Menambahkan usermu ke grup `docker` — setelah login ulang, gak perlu `sudo` tiap perintah docker
+- Analoginya: dapat kartu akses pribadi ke pelabuhan, gak perlu minta izin penjaga tiap masuk
+
+**Kapan ini kepakai:**
+
+- Setup mesin dev baru / CI runner baru dari nol
+- Verifikasi instalasi Docker beres sebelum lanjut ke langkah build/deploy
+- Debug "permission denied" saat jalanin `docker` tanpa `sudo`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "docker container run --rm -ti docker.io/ubuntu:latest /bin/bash", output: [
+      "Unable to find image 'ubuntu:latest' locally",
+      "latest: Pulling from library/ubuntu",
+      "Status: Downloaded newer image for ubuntu:latest",
+      "root@aa9b72ae1fea:/#",
+    ] },
+    { cmd: "exit", output: "" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Memasang paket distro `docker.io` lama alih-alih `docker-ce` dari repo resmi — versinya sering
+  tertinggal jauh dan bentrok; ikuti langkah repo resmi Docker seperti di atas
+- Menambahkan diri ke grup `docker` untuk menghindari `sudo` tanpa sadar risikonya — anggota grup
+  `docker` praktis setara root di host (bisa mount filesystem host lewat kontainer); beri akses ini hanya ke user tepercaya
+
+## Referensi
+
+Sumber: **Docker: Up & Running** (Kane & Matthias) — Bab 3 (Menginstal Docker): instalasi di
+Ubuntu (`apt-get`) & Fedora (`dnf`), grup `docker`, dan menguji instalasi dengan
+`docker container run`.
+
+Selanjutnya: **Cetakan Peti** — dermaga siap; kamu akan membuat & mengelola image Docker, cetakan
+yang jadi asal setiap kontainer.

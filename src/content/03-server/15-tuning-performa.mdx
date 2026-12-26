@@ -1,0 +1,102 @@
+## Konteks Masalah
+
+Server-mu terasa lambat di beban tinggi, dan kamu tergoda menyalin config "tuning" dari internet
+berharap ajaib membaik. Tapi mengubah setelan tanpa mengukur bisa memperburuk keadaan, atau kamu
+menyetel bagian yang bukan biang macetnya. Salah satu pemborosan tersembunyi: membuka-tutup koneksi
+TCP baru untuk tiap request. Kamu butuh pendekatan tuning yang terukur — cari titik macet nyata,
+perbaiki, ukur lagi.
+
+## Cerita
+
+Kastilmu udah berdiri kokoh. Sekarang waktunya jadi seniman — **tuning performa**. Prinsipnya:
+uji sampai ketemu titik macet (*bottleneck*), perbaiki titik itu, ulangi. Bukan tebak-tebakan, tapi
+diukur pakai alat pengujian beban yang konsisten.
+
+## Konsep
+
+- **Bottleneck-driven tuning** = uji → temukan titik macet → benerin → ulangi, sampai target
+  performa tercapai. Selalu ukur BASELINE dulu sebelum ubah config, biar tau perubahan itu beneran
+  ningkatin performa atau nggak.
+- **Keepalive ke klien** = biarin satu koneksi dipakai berkali-kali buat banyak request, gak perlu
+  buka-tutup koneksi baru tiap kali.
+- **Keepalive ke upstream** = sama, tapi buat koneksi Nginx → server backend — hemat waktu
+  bikin koneksi baru tiap request.
+
+## Mekanisme
+
+Membuka koneksi TCP baru itu mahal (ada "jabat tangan" bolak-balik). Keepalive mengatasinya dengan
+membiarkan satu koneksi dipakai ulang untuk banyak request, bukan buka-tutup tiap kali. Keepalive ke
+KLIEN (`keepalive_timeout`/`keepalive_requests`) menghemat sisi pengunjung; keepalive ke UPSTREAM
+(`keepalive` di blok `upstream`) menghemat koneksi Nginx→backend — tapi butuh `proxy_http_version 1.1`
+dan menghapus header `Connection: close` supaya koneksinya gak langsung ditutup. Semua ini harus diukur
+sebelum-sesudah, bukan diasumsikan.
+
+## Command
+
+Perpanjang umur koneksi dari KLIEN ke Nginx:
+
+```nginx
+http {
+    keepalive_requests 320;
+    keepalive_timeout 300s;
+}
+```
+
+- `keepalive_requests` = berapa banyak request yang boleh lewat SATU koneksi (default 100)
+- `keepalive_timeout` = berapa lama koneksi nganggur boleh tetap kebuka (default 75 detik)
+- Berguna buat frontend yang sering *polling* backend — koneksi yang tahan lama = lebih sedikit
+  koneksi baru yang perlu dibikin
+- Analoginya: kasih tamu VIP izin bolak-balik lewat gerbang yang sama tanpa harus lapor ulang tiap kali
+
+Simpan koneksi ke UPSTREAM biar bisa dipakai ulang:
+
+```nginx
+proxy_http_version 1.1;
+proxy_set_header Connection "";
+
+upstream backend {
+    server 10.0.0.42;
+    server 10.0.2.56;
+    keepalive 32;
+}
+```
+
+- `keepalive 32` = maksimal 32 koneksi idle disimpan TERBUKA per worker, siap dipakai ulang
+- `proxy_http_version 1.1` WAJIB — versi 1.1 yang dukung banyak request serial di satu koneksi
+- `proxy_set_header Connection ""` = hapus header `Connection: close` bawaan, biar koneksi gak
+  otomatis ditutup abis satu request
+- Analoginya: siapin 32 jalur kereta yang tetap nyala ke gudang, gak perlu nyalain mesin baru tiap
+  kirim barang
+
+**Kapan ini kepakai:**
+
+- Frontend sering polling backend berulang-ulang → keepalive klien yang lebih panjang
+- Nginx jadi reverse proxy ke backend yang sama terus-menerus → `keepalive` di `upstream` buat
+  hemat overhead bikin koneksi TCP baru tiap request
+- Sebelum & sesudah tuning apapun → SELALU ukur pakai load testing tool (JMeter/Locust/Gatling)
+  buat bandingkan hasilnya, jangan asal tebak
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "sudo nginx -t", output: "nginx: configuration file /etc/nginx/nginx.conf test is successful" },
+    { cmd: "curl -I -H 'Connection: keep-alive' http://kastil.example.com/", output: "HTTP/1.1 200 OK\nConnection: keep-alive" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Ubah config tuning tanpa mengukur baseline dulu — kamu gak tahu perubahannya membantu atau malah
+  memperburuk; SELALU load-test sebelum & sesudah (JMeter/Locust/Gatling)
+- Set `keepalive` di `upstream` tapi lupa `proxy_http_version 1.1` + hapus header `Connection` —
+  koneksi tetap ditutup tiap request, jadi keepalive-nya gak berfungsi
+
+## Referensi
+
+Sumber: **NGINX Cookbook** (Derek DeJonghe) — Bab 15 (Performance Tuning): load testing
+bottleneck-driven, `keepalive_requests`/`keepalive_timeout` (klien), dan `keepalive` di context
+`upstream` (server backend).
+
+Selanjutnya: **Ruang Sihir** — setelah tuning, kamu akan mengenal NGINX Instance Manager untuk
+mengelola banyak instance Nginx.

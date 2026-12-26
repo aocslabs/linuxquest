@@ -1,0 +1,120 @@
+## Konteks Masalah
+
+Traffic web-mu makin besar dan satu server mulai kewalahan — response melambat, kadang timeout. Kamu
+bisa memperbesar server itu (vertical scaling), tapi ada batasnya dan jadi titik kegagalan tunggal:
+kalau server itu mati, seluruh situs down. Kamu butuh menyebar beban ke BEBERAPA server sekaligus,
+dengan satu "pengatur" di depan yang membagi tamu secara adil dan otomatis mengalihkan kalau ada server yang tumbang.
+
+## Cerita
+
+Satu penjaga gerbang kewalahan kalau tamu yang datang ribuan sekaligus. Solusinya: rekrut lebih
+banyak penjaga (server), lalu tugaskan satu **komandan lalu lintas** buat bagi-bagi tamu ke tiap
+penjaga secara merata. Di Nginx, komandan ini namanya **load balancer**.
+
+## Konsep
+
+- **Horizontal scaling** = tambah salinan server, bukan perbesar satu server (*vertical scaling*).
+- **`upstream`** = blok config yang mendaftar sekumpulan server tujuan buat dibagi bebannya.
+- **Load-balancing method**: *round robin* (default, gilir merata), `least_conn` (ke server dengan
+  koneksi aktif paling sedikit), `random` (acak, bisa dikombinasi dengan `two`).
+- **`weight`** = bobot — server dengan `weight` lebih besar dapat porsi request lebih banyak.
+
+## Mekanisme
+
+Kamu daftarkan sekumpulan server tujuan dalam blok `upstream`, lalu `proxy_pass` mengarahkan request
+ke grup itu. Untuk tiap request masuk, Nginx memilih satu server dari daftar berdasarkan metode yang
+dipilih: round robin (gilir merata), `least_conn` (ke yang paling senggang), dst — lalu meneruskan
+request ke sana. `weight` mengatur porsi, `backup` menyimpan cadangan yang cuma dipakai saat yang lain
+down. Karena Nginx memantau koneksi tiap server, dia bisa membagi beban secara cerdas dan otomatis.
+
+## Command
+
+Bagi beban HTTP ke beberapa server:
+
+```nginx
+upstream backend {
+    server 10.10.12.45:80      weight=1;
+    server app.example.com:80  weight=2;
+    server spare.example.com:80  backup;
+}
+server {
+    location / {
+        proxy_pass http://backend;
+    }
+}
+```
+
+- Server kedua dapat 2x lebih banyak request karena `weight=2`
+- `backup` = cadangan, cuma dipakai kalau server utama semua down
+- Analoginya: penjaga gerbang paling gesit (weight tinggi) dapat jatah tamu lebih banyak
+
+Bagi beban koneksi TCP (bukan HTTP), misalnya database:
+
+```nginx
+stream {
+    upstream mysql_read {
+        server read1.example.com:3306  weight=5;
+        server read2.example.com:3306;
+        server 10.10.12.34:3306        backup;
+    }
+    server {
+        listen 3306;
+        proxy_pass mysql_read;
+    }
+}
+```
+
+- Modul `stream` beroperasi di layer 4 (transport), beda dari `http` yang di layer 7 (aplikasi)
+- Config `stream` HARUS ditaruh terpisah dari `conf.d` (yang khusus `http`) — biasanya di folder
+  `stream.conf.d`, lalu di-`include` dari blok `stream` di `nginx.conf`
+- Analoginya: jalur pipa air (TCP mentah) beda dari jalur surat bersampul (HTTP) — sama-sama
+  perlu diatur, tapi levelnya beda
+
+Ganti metode pembagian beban ke "koneksi paling sedikit":
+
+```nginx
+upstream backend {
+    least_conn;
+    server 10.10.12.45:80;
+    server app.example.com:80;
+}
+```
+
+- `least_conn` kirim request ke server yang lagi PALING SEDIKIT nanganin koneksi aktif
+- Cocok kalau durasi tiap request bervariasi jauh (round robin biasa bisa timpang)
+- Analoginya: antre di kasir yang antreannya paling pendek, bukan kasir berikutnya secara urut
+
+**Kapan ini kepakai:**
+
+- Traffic web makin besar, satu server gak cukup → `upstream` + beberapa server backend
+- Database replica read-only butuh dibagi baca → `stream` load balancing ke port 3306
+- Sebagian request berat (upload besar) bikin round robin timpang → ganti ke `least_conn`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "sudo nginx -t", output: [
+      "nginx: configuration file /etc/nginx/nginx.conf syntax is ok",
+      "nginx: configuration file /etc/nginx/nginx.conf test is successful",
+    ] },
+    { cmd: "sudo systemctl reload nginx", output: "" },
+    { cmd: "curl -I http://backend.example.com", output: "HTTP/1.1 200 OK" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Taruh config `stream` (TCP/UDP) di dalam folder `conf.d` yang khusus `http` — itu bikin config
+  error; blok `stream` harus terpisah (mis. `stream.conf.d`) dan di-`include` dari `nginx.conf`
+- Pakai round robin default untuk request yang durasinya sangat bervariasi — beban jadi timpang
+  (server bisa kebagian banyak request berat sekaligus); pertimbangkan `least_conn`
+
+## Referensi
+
+Sumber: **NGINX Cookbook** (Derek DeJonghe) — Bab 2 (High-Performance Load Balancing): HTTP
+load balancing (`upstream`, `weight`, `backup`), TCP/UDP load balancing (`stream`), dan metode
+`least_conn`.
+
+Selanjutnya: **Ruang Tunggu** — setelah beban terbagi, kamu akan mengatur & mengendalikan aliran
+trafik lebih halus (rate limiting, redirect).

@@ -1,0 +1,103 @@
+## Konteks Masalah
+
+Script-mu menghasilkan output yang benar tapi berantakan: baris panjang melebar keluar layar, kolom
+gak sejajar, angka desimal kepanjangan. Saat output itu jadi laporan buat dibaca manusia atau dicetak,
+tampilan yang acak-acakan bikin susah dibaca dan terlihat tidak profesional. `echo` biasa gak cukup
+presisi. Kamu butuh alat khusus buat merapikan TAMPILAN teks tanpa mengubah isinya.
+
+## Cerita
+
+Data mentah sudah kamu olah. Sekarang saatnya menjilid hasilnya jadi naskah yang enak dibaca —
+diberi nomor baris, dirapikan lebarnya, atau dicetak dengan format presisi. Inilah seni
+merapikan output sebelum disajikan.
+
+## Konsep
+
+Beberapa perintah kecil di Linux khusus buat merapikan **tampilan** teks, bukan mengubah isinya.
+Kelompok ini sering dianggap remeh, tapi sangat berguna saat menyiapkan laporan atau output
+script yang harus dibaca manusia.
+
+## Mekanisme
+
+Perintah-perintah ini gak mengubah ISI teksmu — cuma menata ulang penyajiannya. `fold` memotong
+paksa tiap N karakter, `fmt` lebih pintar dengan memotong di batas kata, `nl` menambah nomor, `pr`
+menyiapkan header cetak. `printf` beda level: dia mencetak dengan "cetakan" (`%s` untuk teks, `%d`
+untuk angka) yang menjamin format konsisten — jauh lebih presisi dan bisa diandalkan di script
+daripada `echo`.
+
+## Command
+
+Tambahkan nomor baris ke sebuah file:
+
+```bash
+nl daftar.txt
+```
+
+- `nl` = *number lines*, menomori tiap baris teks
+- Analoginya: beri nomor halaman ke naskah yang belum dijilid
+
+Lipat baris panjang biar gak keluar layar:
+
+```bash
+fold -w 60 paragraf.txt
+```
+
+- `-w 60` = lipat tiap 60 karakter ke baris baru
+- Analoginya: lipat gulungan perkamen panjang biar muat di meja
+
+Rapikan paragraf jadi lebar seragam (word wrap otomatis):
+
+```bash
+fmt -w 70 paragraf.txt
+```
+
+- Beda dari `fold` (motong paksa), `fmt` merapikan di batas kata biar tetap enak dibaca
+- Analoginya: susun ulang kalimat biar rapi tanpa memotong kata di tengah
+
+Format teks buat dicetak (dengan header halaman):
+
+```bash
+pr -l 60 laporan.txt
+```
+
+- `pr` menambahkan header, footer, dan nomor halaman — dirancang buat hasil cetak
+- Analoginya: siapkan naskah dengan kop surat resmi sebelum dicetak
+
+Format output dengan presisi (dipakai luas di script):
+
+```bash
+printf "Nama: %s, Skor: %d\n" "Adam" 90
+```
+
+- `%s` = string, `%d` = angka bulat; jauh lebih presisi dari `echo` biasa
+- Analoginya: cetak formulir dengan kolom yang sudah ditentukan formatnya
+
+**Kapan ini kepakai:**
+
+- Bikin laporan teks yang enak dibaca dari output mentah script → `pr`/`fmt`
+- Log panjang tanpa jeda baris → `fold` biar gak melebar ke samping
+- Script yang mencetak output rapi & konsisten → `printf`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "nl daftar.txt", output: ["     1\tapel", "     2\tjeruk", "     3\tmangga"] },
+    { cmd: "printf \"Nama: %s, Skor: %d\\n\" \"Adam\" 90", output: "Nama: Adam, Skor: 90" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Pakai `echo` buat output yang butuh format presisi (angka, kolom sejajar) — hasilnya gampang
+  berantakan; `printf` dengan `%s`/`%d` jauh lebih bisa diandalkan di script
+- Tertukar `fold` dan `fmt` — `fold` memotong PAKSA di posisi karakter (bisa membelah kata di tengah),
+  `fmt` memotong di batas kata; pakai `fmt` kalau hasilnya buat dibaca manusia
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 21 (Memformat Keluaran): `nl`,
+`fold`, `fmt`, `pr`, dan `printf`.
+
+Selanjutnya: **Meterai Kerajaan** — setelah teks rapi, kamu akan belajar mengirimnya ke antrian cetak
+(`lpr`/`lp`).

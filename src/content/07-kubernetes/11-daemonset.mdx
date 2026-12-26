@@ -1,0 +1,131 @@
+## Konteks Masalah
+
+Beberapa hal WAJIB ada di setiap node, bukan sekadar "N salinan di mana saja": agen pengumpul log,
+agen monitoring, atau plugin jaringan yang harus berjalan di tiap mesin agar mengumpulkan data lokalnya.
+ReplicaSet tak cocok — ia cuma peduli jumlah total dan bisa menaruh dua salinan di satu node sambil
+melewatkan node lain. Lebih buruk, di cloud yang node-nya datang & pergi, kamu tak mau memasang agen
+itu manual tiap kali node baru muncul. Kamu butuh jaminan "satu Pod per node, otomatis" — itulah DaemonSet.
+
+## Cerita
+
+Deployment/ReplicaSet bagus buat layanan yang gak peduli jalan di mesin mana. Tapi kadang kamu
+butuh SATU agen jalan di SETIAP pulau di kepulauanmu — mis. pengumpul log atau monitoring
+yang WAJIB ada di tiap node. Itu tugas **DaemonSet**: kapal patroli yang berjaga di tiap pulau.
+
+## Konsep
+
+- **DaemonSet** = pastikan SATU salinan Pod berjalan di sekelompok (atau SEMUA) node dalam
+  kluster — beda dari ReplicaSet yang gak peduli node mana asal jumlah replika terpenuhi.
+- **Kapan pakai yang mana**: ReplicaSet kalau aplikasimu TERPISAH dari node (bisa jalan
+  berkali-kali di node yang sama); DaemonSet kalau SATU salinan HARUS ada di semua/sebagian
+  node (mis. log collector, monitoring agent).
+- Pod dari DaemonSet DIABAIKAN oleh scheduler biasa — DaemonSet controller LANGSUNG
+  tentukan `nodeName` saat bikin Pod.
+- Node BARU yang gabung ke kluster otomatis dapet Pod DaemonSet juga — loop rekonsiliasi yang
+  sama kayak ReplicaSet, tapi target-nya "satu Pod per node", bukan "N replika di mana saja".
+- Bisa dibatasi ke SUBSET node pakai node selector (mis. cuma node dengan label tertentu).
+
+## Mekanisme
+
+DaemonSet memakai loop rekonsiliasi yang sama seperti ReplicaSet, tapi targetnya berbeda: "satu Pod di
+setiap node yang cocok", bukan "N replika di mana saja". Menariknya, Pod DaemonSet DIABAIKAN scheduler
+biasa — controller DaemonSet langsung menetapkan `nodeName` saat membuat Pod, jadi ia mengunci Pod ke
+node tertentu. Karena loop-nya terus membandingkan "node yang seharusnya punya Pod" dengan "node yang
+sudah punya", node BARU yang bergabung otomatis kebagian Pod tanpa kamu campur tangan. Volume `hostPath`
+sering dipakai di sini agar Pod bisa membaca berkas milik node itu sendiri (mis. `/var/log`).
+
+## Command
+
+Manifest DaemonSet buat agen log `fluentd`:
+
+```yaml
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: fluentd
+  labels:
+    app: fluentd
+spec:
+  selector:
+    matchLabels:
+      app: fluentd
+  template:
+    metadata:
+      labels:
+        app: fluentd
+    spec:
+      containers:
+        - name: fluentd
+          image: fluent/fluentd:v0.14.10
+          volumeMounts:
+            - name: varlog
+              mountPath: /var/log
+      volumes:
+        - name: varlog
+          hostPath:
+            path: /var/log
+```
+
+- `hostPath` volume = mount folder di HOST (node) langsung ke dalam kontainer — umum dipakai
+  DaemonSet buat baca log sistem
+- TANPA node selector, defaultnya jalan di SEMUA node
+- Analoginya: perintah "tempatkan satu penjaga di tiap pulau, semua pulau, kecuali ditentukan lain"
+
+Terapkan DaemonSet:
+
+```bash
+kubectl apply -f fluentd.yaml
+```
+
+- Analoginya: kirim perintah patroli ke seluruh kepulauan
+
+Cek status DaemonSet — berapa node yang udah kebagian Pod:
+
+```bash
+kubectl describe daemonset fluentd
+```
+
+- Nunjukin "Jumlah Node yang Diinginkan" vs "Jumlah Node yang Sedang Dijadwalkan" — harus
+  SAMA kalau semua sehat
+- Analoginya: laporan berapa pulau yang udah kebagian penjaga
+
+Lihat Pod DaemonSet beserta node tempatnya:
+
+```bash
+kubectl get pods -l app=fluentd -o wide
+```
+
+- Kolom `NODE` nunjukin di pulau mana tiap penjaga ditempatkan
+- Analoginya: daftar penjaga + lokasi pulau masing-masing
+
+**Kapan ini kepakai:**
+
+- Log collector/monitoring agent WAJIB ada di tiap node → DaemonSet
+- Software khusus wajib terinstal di tiap mesin walau node di-recreate (cloud dynamic) →
+  DaemonSet + `hostPath`
+- Layanan biasa yang gak peduli node mana → ReplicaSet/Deployment, BUKAN DaemonSet
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "kubectl apply -f fluentd.yaml", output: "daemonset.apps/fluentd created" },
+    { cmd: "kubectl get pods -l app=fluentd -o wide", output: "NAME           READY   STATUS    NODE\nfluentd-1q6c6  1/1     Running   node-1\nfluentd-mwi7h  1/1     Running   node-2\nfluentd-zr6l7  1/1     Running   node-3" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Memakai DaemonSet untuk aplikasi biasa yang tak peduli node — kamu memaksa satu salinan di tiap
+  node dan memboroskan sumber daya; pakai Deployment/ReplicaSet untuk beban yang cukup "N di mana saja"
+- Memberi Pod DaemonSet akses `hostPath` luas tanpa pikir panjang — mount folder host = jalan potensial
+  untuk merusak/membaca berkas node; batasi path seminimal yang dibutuhkan agen
+
+## Referensi
+
+Sumber: **Kubernetes: Up & Running** (Burns, Beda, Hightower, Evenson) — Bab 11 (DaemonSets):
+DaemonSet vs ReplicaSet, penjadwalan langsung via `nodeName`, node selector, `hostPath` volume,
+`kubectl apply`/`describe daemonset`/`get pods -o wide`.
+
+Selanjutnya: **Misi Sekali Jalan** — selain layanan yang hidup terus, kamu akan menjalankan tugas
+yang selesai lalu berhenti dengan Job.

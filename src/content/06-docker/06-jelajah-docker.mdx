@@ -1,0 +1,120 @@
+## Konteks Masalah
+
+Docker jalan mulus sampai suatu hari klien menolak konek dengan "API version mismatch", atau server
+tiba-tiba kehabisan disk, atau kontainer hidup tapi aplikasinya diam-diam error tanpa petunjuk. Tanpa
+alat untuk mengintip kondisi mesin, kamu cuma bisa menebak. Bab ini memberi "mata dan telinga": cara
+membaca versi tiap komponen, kondisi server, dan log kontainer secara langsung supaya kamu tahu persis
+apa yang terjadi di balik layar.
+
+## Cerita
+
+Kamu udah bisa jalanin kontainer dan bangun image sendiri. Sekarang saatnya jelajahi ruang mesin
+pelabuhan lebih dalam — cara cek versi komponen, intip kondisi server, unduh update image, dan
+periksa isi/log kontainer yang lagi jalan. Ini perintah-perintah "mata dan telinga" kamu buat ngerti
+apa yang sebenarnya terjadi di dalam Docker.
+
+## Konsep
+
+- **`docker version`** vs **`docker system info`**: version = versi tiap komponen (klien, server,
+  containerd, runc); info = kondisi server (jumlah image/kontainer, driver storage, runtime, plugin).
+- Tag **`latest`** cuma **konvensi**, bukan jaminan — bisa berarti beda-beda tergantung proyek
+  (kadang rilis stabil, kadang cuma build terakhir CI/CD).
+- `docker image pull` cuma unduh **layer yang berubah** sejak terakhir kali — makanya pull kedua
+  biasanya jauh lebih cepat dari yang pertama.
+
+## Mekanisme
+
+Karena image adalah tumpukan lapisan dengan sidik jari unik (hash), `docker image pull` bisa cerdas:
+ia membandingkan lapisan yang sudah ada lokal dengan yang di registry, lalu mengunduh HANYA lapisan
+yang berbeda — itulah kenapa pull kedua jauh lebih cepat. Perintah inspeksi bekerja karena daemon
+menyimpan seluruh metadata tiap kontainer/image; `inspect` sekadar menyajikannya kembali sebagai JSON
+lengkap (config, network, mount, env). `logs -f` menyambung ke aliran stdout/stderr yang terus ditangkap
+daemon dari proses utama kontainer, jadi kamu melihatnya mengalir real-time seperti `tail -f`.
+
+## Command
+
+Cek versi semua komponen Docker (klien & server):
+
+```bash
+docker version
+```
+
+- Kalau versi API klien & server gak cocok, di sini kamu bisa lihat detailnya buat debug
+- Analoginya: cek label spesifikasi di tiap komponen mesin kapal
+
+Lihat kondisi lengkap server Docker:
+
+```bash
+docker system info
+```
+
+- Nampilin jumlah image/kontainer tersimpan, driver filesystem (biasanya `overlay2`), versi
+  kernel, runtime yang terpasang (`runc`, dll), dan plugin yang aktif
+- Analoginya: baca papan status pelabuhan — kapasitas gudang, mesin yang terpasang, izin yang aktif
+
+Unduh ulang/perbarui sebuah image:
+
+```bash
+docker image pull ubuntu:latest
+```
+
+- Kalau image `latest` udah pernah diunduh, ini cuma tarik layer yang BERUBAH sejak terakhir kali
+- Analoginya: sinkronkan cetakan terbaru dari gudang pusat, bukan unduh ulang semuanya dari nol
+
+Periksa detail lengkap sebuah kontainer:
+
+```bash
+docker container inspect <container_id>
+```
+
+- Keluarannya JSON panjang: config, network, mount, environment variable, semuanya
+- Cocok buat debug detail teknis yang gak muncul di `docker ps`
+- Analoginya: buka manifest lengkap sebuah kapal — semua muatan tercatat detail
+
+Lihat & ikuti log kontainer secara real-time:
+
+```bash
+docker container logs -f nginx-test
+```
+
+- Tanpa `-f`, cuma nampilin log yang udah ada lalu berhenti
+- `-f` (*follow*) bikin terminal terus nampilin log baru yang masuk, kayak `tail -f`
+- Analoginya: pantau siaran langsung dari ruang mesin, bukan cuma baca catatan lama
+
+**Kapan ini kepakai:**
+
+- Klien gagal connect ke server dengan pesan "API version mismatch" → `docker version` buat cek
+- Server kehabisan disk → `docker system info` buat cek driver storage & lokasi datanya
+- Aplikasi di kontainer error tapi gak tau kenapa → `docker container logs -f` buat pantau real-time
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "docker version --format '{{.Server.Version}}'", output: "24.0.6" },
+    { cmd: "docker image pull ubuntu:latest", output: [
+      "latest: Pulling from library/ubuntu",
+      "Status: Image is up to date for ubuntu:latest",
+    ] },
+    { cmd: "docker container logs -f nginx-test", output: [
+      "2026/07/12 10:00:00 [notice] nginx started",
+      "192.168.1.5 - - [12/Jul/2026] \"GET / HTTP/1.1\" 200",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Menganggap tag `latest` selalu berarti "versi stabil terbaru" — `latest` cuma konvensi, di sebagian
+  proyek ia justru build CI terakhir yang belum stabil; jangan andalkan `latest` untuk produksi
+- Membiarkan image & kontainer mati menumpuk sampai disk penuh — Docker tidak membersihkannya
+  otomatis; pantau lewat `docker system info` dan pangkas yang tak terpakai secara berkala
+
+## Referensi
+
+Sumber: **Docker: Up & Running** (Kane & Matthias) — Bab 6 (Menjelajahi Docker): `docker version`,
+`docker system info`, `docker image pull` & konvensi tag `latest`, `docker container inspect`,
+`docker container logs -f`.
+
+Selanjutnya: **Bengkel Reparasi** — dengan mata & telinga ini, kamu akan belajar men-debug
+kontainer yang bermasalah.

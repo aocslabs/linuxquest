@@ -1,0 +1,144 @@
+## Konteks Masalah
+
+Kamu sudah jago perintah shell, tapi tiap tugas yang butuh logika — "cek 100 server, kalau disknya
+penuh kirim peringatan" — jadi mimpi buruk kalau ditulis sebagai rentetan perintah shell yang panjang
+dan susah dibaca. Shell hebat untuk hal cepat, tapi rapuh untuk logika bercabang, membaca data, atau
+kerja yang harus dipelihara berbulan-bulan. Dunia DevOps butuh bahasa yang gampang dibaca sekaligus
+kuat untuk automasi serius — di situlah Python masuk.
+
+## Cerita
+
+Kamu masuk **Bengkel Automasi**. Di sini, kamu berhenti mengetik perintah berulang-ulang secara
+manual — kamu **rakit robot** pintar yang bisa berpikir, bukan cuma sekumpulan perintah shell.
+Bahasa robot pilihan bengkel ini: **Python**, favorit dunia DevOps karena gampang dibaca dan
+serba bisa.
+
+## Konsep
+
+- Python dijalankan lewat **shell interaktif** (ketik `python`, coba langsung) atau lewat
+  **skrip** file `.py` (cara kebanyakan kode produksi berjalan).
+- **Pemrograman prosedural** = instruksi dijalankan berurutan dari atas ke bawah, tiap baris
+  memakai hasil baris sebelumnya.
+- **Variabel** di Python pakai **tiping dinamis** — nama yang sama bisa diisi ulang dengan tipe
+  nilai yang berbeda.
+- Percabangan pakai `if`/`elif`/`else`; perulangan pakai `for`.
+
+## Mekanisme
+
+Saat kamu ketik `python`, kamu masuk **interpreter** — program yang membaca kodemu baris demi baris
+dan langsung menjalankannya, tanpa perlu tahap kompilasi terpisah seperti C. Di shell interaktif tiap
+baris dieksekusi begitu kamu tekan Enter dan hasilnya langsung ditampilkan; di skrip `.py`, interpreter
+membaca file dari atas ke bawah sekali jalan. "Tiping dinamis" artinya tiap variabel cuma label yang
+menunjuk ke sebuah nilai — interpreter yang melacak tipenya saat berjalan, bukan kamu yang deklarasi di depan.
+
+## Command
+
+Cek versi Python yang terpasang:
+
+```bash
+python --version
+```
+
+- Buku ini pakai Python 3.7 ke atas
+- Kalau belum terpasang atau versinya kelamaan: penginstal Python bisa diunduh langsung dari situs
+  web Python.org, atau lewat pengelola paket seperti Apt, RPM, MacPorts, Homebrew, atau Chocolatey
+  (tergantung sistem operasimu)
+- Analoginya: cek label spesifikasi robot sebelum dipakai — kalau belum ada robotnya, pesan dulu
+  dari pabrik resmi atau lewat toko perkakas langgananmu
+
+Masuk ke shell interaktif, coba langsung, lalu keluar:
+
+```python
+python
+>>> 1 + 2
+3
+>>> exit()
+```
+
+- Shell interaktif bawaan cocok buat coba-coba cepat
+- `exit()` keluar dari shell
+- Analoginya: bengkel uji coba mini sebelum robot dirakit permanen
+
+Jalankan skrip dari file `.py`:
+
+```bash
+python hello.py
+```
+
+Isi `hello.py`:
+
+```python
+# Ini adalah skrip Python pertamaku
+print('Hello world!')
+```
+
+- Skrip adalah cara Python produksi dijalankan — bukan diketik satu-satu di shell
+- Analoginya: cetak biru robot yang bisa dipakai ulang kapan saja
+
+Variabel dengan tiping dinamis (nilai boleh berganti tipe):
+
+```python
+dog_name = 'spot'
+dog_name = 't-' + dog_name
+print(dog_name)  # t-rex
+```
+
+- Nama variabel yang sama bisa diisi ulang dengan tipe data berbeda
+- Analoginya: label pada bahan yang dipegang robot, bisa diganti isi kapan saja
+
+Percabangan dengan `if`/`elif`/`else`:
+
+```python
+status = "gagal"
+if status == "sukses":
+    print("Deploy berhasil")
+elif status == "gagal":
+    print("Deploy gagal, cek log")
+else:
+    print("Status tidak dikenal")
+```
+
+- Robot memutuskan tindakan berdasarkan kondisi
+- Analoginya: robot mutusin jalur mana yang diambil sesuai keadaan
+
+Perulangan dengan `for`:
+
+```python
+for server in ["web-01", "web-02", "web-03"]:
+    print(f"Mengecek {server}")
+```
+
+- Ulangi tindakan untuk tiap item dalam daftar
+- Analoginya: robot memeriksa tumpukan server satu per satu
+
+**Kapan ini kepakai:**
+
+- Logika otomasi yang lebih rumit dari kemampuan bash → tulis di Python
+- Skrip yang dipakai ulang berkali-kali → simpan sebagai file `.py`, bukan diketik manual tiap kali
+- Cek cepat suatu ide sebelum ditulis permanen → pakai shell interaktif
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "python --version", output: "Python 3.11.4" },
+    { cmd: "python hello.py", output: "Hello world!" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Jalankan `python` dan malah dapat Python 2 (di sistem lama) — kode bab ini butuh Python 3.7+;
+  pastikan `python --version` menunjukkan angka 3, kalau perlu pakai `python3` secara eksplisit
+- Lupa indentasi konsisten di dalam `if`/`for` — Python memakai spasi/indentasi sebagai penanda
+  blok (bukan kurung kurawal); indentasi yang campur aduk langsung bikin error, bukan cuma jelek dilihat
+
+## Referensi
+
+Sumber: **Python for DevOps** (Noah Gift, Kennedy Behrman, Alfredo Deza, Grig Gheorghiu) — Bab 1
+(Dasar-Dasar Python untuk DevOps): cek instalasi lewat `python --version` dan opsi instalasi
+(python.org atau pengelola paket Apt/RPM/MacPorts/Homebrew/Chocolatey), shell interaktif, skrip
+`.py`, pemrograman prosedural, variabel dengan tiping dinamis, `if`/`elif`/`else`, perulangan `for`.
+
+Selanjutnya: **Rak Berkas Otomatis** — kamu akan pakai dasar Python ini untuk mengelola berkas &
+direktori secara otomatis, kerja yang tadinya manual di shell.

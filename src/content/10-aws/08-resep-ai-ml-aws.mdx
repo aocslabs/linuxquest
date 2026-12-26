@@ -1,0 +1,114 @@
+## Konteks Masalah
+
+Kamu butuh fitur "pintar" — membaca teks dari foto formulir, membuat transkrip podcast, mendeteksi data
+pribadi di teks pengguna, atau menghasilkan suara dari teks. Membangun model machine learning sendiri
+untuk itu berarti mengumpulkan data latih besar, melatih model berbulan-bulan, dan merawat infrastruktur
+GPU — mahal dan lambat, padahal masalahnya sudah umum. AWS menyediakan model AI/ML terlatih di balik satu
+panggilan API, jadi kamu mendapat kecerdasan siap pakai tanpa jadi ahli ML. Bab ini soal memanfaatkannya.
+
+## Cerita
+
+Dapur canggih punya asisten yang bisa "membaca" label bahan, "mendengar" pesanan lewat
+telepon, dan "bicara" balik ke pelanggan — tanpa kamu harus ngajarin dia dari nol. Itu janji
+layanan AI/ML terkelola AWS: kecerdasan buatan siap pakai lewat satu panggilan API.
+
+## Konsep
+
+- **Rekognition** = layanan computer vision — deteksi teks, wajah, objek dalam gambar/video.
+- **Textract** = ekstrak teks & struktur (tabel, form) dari dokumen scan/foto secara otomatis.
+- **Comprehend** = analisis teks — deteksi entitas, sentimen, dan data sensitif (PII) dalam teks.
+- **Transcribe** = ubah audio jadi teks (speech-to-text), termasuk versi khusus medis.
+- **Polly** = ubah teks jadi suara (text-to-speech) — kebalikan dari Transcribe.
+
+Semua layanan ini dipanggil lewat API, gak perlu latih model machine learning sendiri dari nol.
+
+## Mekanisme
+
+Layanan ini adalah model ML terlatih yang di-host AWS dan diekspos sebagai API — kamu mengirim input
+(gambar, audio, teks), AWS menjalankan inferensi di model besarnya, dan mengembalikan hasil terstruktur.
+Untuk input besar seperti gambar/audio, polanya biasanya: unggah dulu ke S3, lalu berikan referensi
+S3-nya ke layanan (bukan mengunggah byte langsung di panggilan). Sebagian tugas (mis. transkripsi) berjalan
+sebagai **job asinkron** — kamu memulainya, lalu memeriksa statusnya sampai selesai dan hasilnya tersimpan
+di S3 — karena prosesnya bisa lama. Karena model-nya milik & dijalankan AWS, kamu tak melatih apa pun;
+kamu hanya membayar per pemakaian dan menerima hasil probabilistik (jadi perlu menangani ketidakpastian & error).
+
+## Command
+
+Deteksi teks dalam gambar (misalnya foto formulir):
+
+```bash
+aws s3 cp ./registration_form.png s3://awscookbook801-$RANDOM_STRING
+aws textract analyze-document \
+  --document '{"S3Object":{"Bucket":"awscookbook801-x","Name":"registration_form.png"}}' \
+  --feature-types '["FORMS"]'
+```
+
+- Upload gambar dulu ke S3, lalu suruh Textract baca STRUKTUR form-nya (bukan cuma teks
+  polos) — field nama, tanggal, dsb dikenali otomatis
+- Analoginya: asisten baca formulir kertas dan langsung isi ke sistem, gak perlu ketik manual
+
+Ubah rekaman suara jadi teks:
+
+```bash
+aws s3 cp ./podcast.mp3 s3://awscookbook801-$RANDOM_STRING
+aws transcribe start-transcription-job \
+  --transcription-job-name AWSCookbook801Job \
+  --media MediaFileUri=s3://awscookbook801-$RANDOM_STRING/podcast.mp3
+```
+
+- Upload file audio, lalu mulai job transkripsi — hasilnya file teks tersimpan di S3
+- Analoginya: rekaman rapat otomatis jadi notulen tertulis
+
+Deteksi data sensitif (PII) dalam teks:
+
+```bash
+aws comprehend describe-pii-entities-detection-job --job-id $JOB_ID
+```
+
+- Cek status job yang mencari data pribadi (nomor telepon, email, dll) tersembunyi di teks
+- Analoginya: petugas sensor baca dokumen, tandai bagian mana yang harus disamarkan
+
+Ubah teks jadi suara:
+
+```bash
+aws polly synthesize-speech --text "Selamat datang di Dapur Awan" \
+  --output-format mp3 --voice-id Joanna welcome.mp3
+```
+
+- Menghasilkan file audio dari teks yang diberikan, pakai suara pilihan (`--voice-id`)
+- Analoginya: asisten dapur otomatis mengumumkan pesanan lewat pengeras suara
+
+**Kapan ini kepakai:**
+
+- Otomatisasi input form dari dokumen scan → Textract
+- Butuh subtitle/transkrip dari video atau podcast → Transcribe
+- Cek kebocoran data pribadi di teks pengguna sebelum disimpan → Comprehend PII detection
+- Fitur asisten suara / notifikasi audio → Polly
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "aws transcribe start-transcription-job --transcription-job-name AWSCookbook801Job --media MediaFileUri=s3://awscookbook801-x/podcast.mp3", output: [
+      "{ \"TranscriptionJob\": { \"TranscriptionJobStatus\": \"IN_PROGRESS\" } }",
+    ] },
+    { cmd: "aws polly synthesize-speech --text \"Selamat datang di Dapur Awan\" --output-format mp3 --voice-id Joanna welcome.mp3", output: [
+      "{ \"ContentType\": \"audio/mpeg\", \"RequestCharacters\": 28 }",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Memperlakukan hasil AI sebagai selalu benar — layanan ini probabilistik dan bisa salah baca/dengar;
+  tangani skor keyakinan & error, jangan langsung memercayai output mentah untuk keputusan penting
+- Mengirim data sensitif ke layanan AI tanpa memikirkan privasi/biaya — data pribadi diproses di cloud
+  dan tiap panggilan menagih; saring/masking dulu (mis. pakai Comprehend PII) dan pantau volume panggilan
+
+## Referensi
+
+Sumber: **AWS Cookbook** (Culkin, Zazon & Ferguson) — Bab 8 (AI/ML): Textract (analisis
+dokumen), Transcribe (speech-to-text), Comprehend (deteksi PII), dan Polly (text-to-speech).
+
+Selanjutnya: **Resep Buku Kas** — misi penutup Dapur Awan: mengelola akun, konfigurasi, dan biaya
+dengan Organizations, Config, dan Cost Explorer.

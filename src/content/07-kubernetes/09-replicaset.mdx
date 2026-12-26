@@ -1,0 +1,127 @@
+## Konteks Masalah
+
+Pod telanjang itu rapuh: kalau node-nya mati atau prosesnya crash, Pod itu hilang dan tak ada yang
+menghidupkannya kembali. Aplikasi nyata juga jarang cukup dengan satu instance — kamu butuh beberapa
+salinan untuk tahan gagal (kalau satu jatuh yang lain melayani), untuk kapasitas lebih besar, dan untuk
+membagi beban. Mengelola banyak salinan manual (menghitung, mengganti yang mati) mustahil di skala.
+Kamu butuh controller yang menjaga sejumlah Pod identik tetap hidup otomatis — itulah ReplicaSet.
+
+## Cerita
+
+Satu Pod itu singleton — sekali mati, hilang. Kamu butuh **formasi kapal kembar** yang saling
+gantiin: kalau satu tenggelam, yang lain tetap jaga posisi, dan formasi otomatis diisi lagi.
+**ReplicaSet** adalah komandan formasi itu.
+
+## Konsep
+
+- **3 alasan butuh replika**: **redundansi** (toleransi kegagalan), **skalabilitas** (kapasitas
+  lebih tinggi), **pembagian kerja** (paralel proses beda bagian).
+- **ReplicaSet** = gabungan "cetakan kue" (template Pod) + "jumlah kue yang diinginkan"
+  (replica count) dalam satu objek API.
+- **Loop rekonsiliasi** = konsep INTI Kubernetes: bandingkan keadaan DIINGINKAN vs keadaan
+  SAAT INI, terus-menerus, dan ambil tindakan buat samain keduanya.
+- Hubungan ReplicaSet-Pod itu LONGGAR (loose coupling) — ReplicaSet pakai LABEL SELECTOR
+  buat nemuin Pod yang dikelolanya, BUKAN kepemilikan langsung. Ini yang bikin ReplicaSet bisa
+  "adopsi" Pod yang udah ada, atau kamu bisa "karantina" Pod bermasalah dengan cuma ubah
+  labelnya.
+- **Selector di ReplicaSet HARUS jadi himpunan bagian (subset)** dari label di template Pod-nya.
+
+## Mekanisme
+
+ReplicaSet menjalankan **loop rekonsiliasi** — inti cara kerja Kubernetes: ia terus membandingkan
+"berapa Pod yang diinginkan" (`spec.replicas`) dengan "berapa Pod yang cocok label selector saat ini",
+lalu bertindak menutup selisih — kurang, ia buat dari template; lebih, ia hapus. Hubungannya dengan
+Pod longgar: ReplicaSet tak "memiliki" Pod secara langsung, ia cuma menghitung yang cocok selector.
+Itulah kenapa kamu bisa "mengkarantina" Pod bermasalah dengan mengubah labelnya — begitu tak lagi cocok,
+ReplicaSet menganggap jumlahnya kurang dan membuat pengganti, sementara Pod lama tetap hidup untukmu debug.
+
+## Command
+
+Manifest ReplicaSet dasar:
+
+```yaml
+apiVersion: apps/v1
+kind: ReplicaSet
+metadata:
+  name: kuard
+  labels:
+    app: kuard
+    version: "2"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kuard
+      version: "2"
+  template:
+    metadata:
+      labels:
+        app: kuard
+        version: "2"
+    spec:
+      containers:
+        - name: kuard
+          image: "gcr.io/kuar-demo/kuard-amd64:green"
+```
+
+- `spec.replicas` = jumlah yang diinginkan; `spec.selector.matchLabels` = cara ReplicaSet nemuin
+  Pod-nya; `spec.template` = cetakan buat bikin Pod baru
+- Analoginya: perintah komando "jaga formasi 1 kapal dengan spesifikasi ini"
+
+Terapkan ReplicaSet:
+
+```bash
+kubectl apply -f kuard-rs.yaml
+```
+
+- Analoginya: kirim perintah formasi ke seluruh armada
+
+Skala ReplicaSet secara IMPERATIF (langsung lewat CLI):
+
+```bash
+kubectl scale replicasets kuard --replicas=4
+```
+
+- Analoginya: perintah langsung "tambah jadi 4 kapal", tanpa ubah file dulu
+
+Bikin autoscaler yang otomatis nyesuaiin jumlah replika berdasarkan CPU:
+
+```bash
+kubectl autoscale rs kuard --min=2 --max=5 --cpu-percent=80
+```
+
+- Skala OTOMATIS antara 2-5 replika, dipicu kalau rata-rata pemakaian CPU nyampe 80%
+- Bisa dicek via `kubectl get hpa` (singkatan `horizontalpodautoscalers`)
+- Analoginya: pasang sensor otomatis — armada nambah/kurang kapal sendiri sesuai beban misi
+
+**Kapan ini kepakai:**
+
+- Layanan STATELESS yang perlu redundansi/skala → ReplicaSet (biasanya lewat Deployment)
+- Pod bermasalah tapi mau tetap hidup buat debug → ubah labelnya, "karantina" dari ReplicaSet
+- Beban trafik berubah-ubah, gak mau manual scale terus → `kubectl autoscale`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "kubectl apply -f kuard-rs.yaml", output: "replicaset.apps/kuard created" },
+    { cmd: "kubectl scale replicasets kuard --replicas=4", output: "replicaset.apps/kuard scaled" },
+    { cmd: "kubectl get rs", output: "NAME    DESIRED   CURRENT   READY\nkuard   4         4         4" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Membuat ReplicaSet langsung untuk aplikasi produksi alih-alih lewat Deployment — ReplicaSet menjaga
+  jumlah Pod tapi tak tahu cara rolling-update; pakai Deployment (dibahas berikutnya) yang mengelola ReplicaSet untukmu
+- Selector ReplicaSet cocok dengan label Pod milik aplikasi LAIN — ReplicaSet bisa "mengadopsi" atau
+  malah menghapus Pod yang bukan miliknya; buat selector cukup spesifik agar tak tumpang tindih
+
+## Referensi
+
+Sumber: **Kubernetes: Up & Running** (Burns, Beda, Hightower, Evenson) — Bab 9 (ReplicaSets):
+loop rekonsiliasi, hubungan longgar Pod-ReplicaSet, spesifikasi ReplicaSet
+(`replicas`/`selector`/`template`), `kubectl scale`, dan `kubectl autoscale`.
+
+Selanjutnya: **Rotasi Awak** — ReplicaSet menjaga jumlah; kamu akan pakai Deployment untuk merilis
+versi baru tanpa downtime (rolling update).

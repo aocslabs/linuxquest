@@ -1,0 +1,98 @@
+## Konteks Masalah
+
+Sebuah sistem backend perlu mencetak invoice atau laporan otomatis ke printer fisik, atau antrean
+cetak di kantor macet dan gak ada yang tahu cara membatalkannya dari terminal. Di server tanpa GUI,
+kamu gak bisa klik "Print" di jendela aplikasi. Kamu butuh perintah command line buat mengirim,
+memantau, dan membatalkan pekerjaan cetak langsung dari terminal.
+
+## Cerita
+
+Kadang dokumen negeri Linux perlu dituangkan ke dunia nyata — dicetak di atas kertas
+sungguhan lewat printer. Sistem pencetakan Linux punya jurus sendiri, terpisah dari sekadar
+menampilkan teks di layar.
+
+## Konsep
+
+Linux memakai sistem pencetakan bernama **CUPS** (*Common Unix Printing System*) di balik
+layar. Kamu gak perlu paham detail CUPS — cukup kuasai perintah-perintah command line yang
+mengirim, memantau, dan membatalkan pekerjaan cetak.
+
+## Mekanisme
+
+Di balik layar, Linux memakai sistem antrean cetak bernama CUPS. Saat kamu `lpr` sebuah file, dia
+gak langsung tercetak — dia masuk ANTREAN dan diberi nomor job. CUPS lalu mengirim job-job itu ke
+printer satu per satu. Karena berbasis antrean, kamu bisa memantau (`lpq`) atau membatalkan (`lprm`)
+job sebelum gilirannya tiba — mirip antrean di loket, bukan cetak instan.
+
+## Command
+
+Kirim sebuah file untuk dicetak:
+
+```bash
+lpr laporan.txt
+```
+
+- `lpr` = *line printer*, mengirim file ke antrean cetak printer default
+- Analoginya: serahkan naskah ke juru cetak kerajaan
+
+Lihat status printer dan antrean cetak:
+
+```bash
+lpstat -p
+```
+
+- Menampilkan printer yang terpasang beserta statusnya (siap/sibuk/error)
+- Analoginya: cek apakah percetakan sedang buka dan siap menerima order
+
+Lihat daftar pekerjaan cetak yang sedang antre:
+
+```bash
+lpq
+```
+
+- Menampilkan antrean cetak beserta nomor job-nya
+- Analoginya: lihat daftar antrean di depan loket percetakan
+
+Batalkan sebuah pekerjaan cetak:
+
+```bash
+lprm 42
+```
+
+- Menghapus job cetak nomor 42 dari antrean sebelum tercetak
+- Analoginya: batalkan orderan sebelum juru cetak mulai bekerja
+
+**Kapan ini kepakai:**
+
+- Server yang jarang dipakai buat cetak fisik — tapi berguna kalau perlu cetak laporan/invoice
+  otomatis dari sebuah script backend
+- Antrean cetak macet → cek dengan `lpq`, batalkan yang bermasalah dengan `lprm`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "lpstat -p", output: "printer HP-LaserJet is idle. enabled since Mon 10:00" },
+    { cmd: "lpr laporan.txt" },
+    { cmd: "lpq", output: [
+      "HP-LaserJet is ready",
+      "Rank  Owner  Job  File            Total Size",
+      "1st   me     42   laporan.txt     10240 bytes",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Kira file "gagal cetak" padahal cuma nyangkut di antrean — cek `lpq` dulu; job bisa menumpuk kalau
+  printer offline, bukan hilang
+- Kirim ulang job berkali-kali karena "kok gak keluar" — tiap `lpr` menambah job baru ke antrean;
+  batalkan yang menumpuk dengan `lprm` sebelum menumpuk cetakan ganda
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 22 (Pencetakan): `lpr`, `lpstat`,
+`lpq`, dan `lprm`, di atas sistem CUPS.
+
+Selanjutnya: **Tempa Pedang** — setelah urusan cetak, kamu akan belajar mengkompilasi program dari
+kode sumber (`gcc`/`make`).

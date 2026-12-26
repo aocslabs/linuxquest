@@ -1,0 +1,113 @@
+## Konteks Masalah
+
+Kamu punya halaman admin atau staging internal yang gak boleh diakses publik, tapi bikin sistem login
+lengkap buat itu terlalu berlebihan. Atau kamu punya banyak aplikasi backend dan gak mau menulis ulang
+logic autentikasi di tiap-tiap aplikasi. Kamu butuh Nginx sendiri yang menjaga pintu — entah dengan
+password sederhana, atau dengan menanyakan izin ke server autentikasi terpusat sebelum meneruskan request.
+
+## Cerita
+
+Gak semua ruangan di kastil boleh dimasuki sembarang tamu. Sebagian butuh **kata sandi** di
+gerbangnya, sebagian lagi butuh **penjaga khusus** yang verifikasi identitas dulu sebelum kasih
+izin masuk. Nginx bisa jadi keduanya.
+
+## Konsep
+
+- **HTTP Basic Authentication** = cara paling sederhana: browser minta username+password,
+  dikirim ter-*base64-encode* (BUKAN terenkripsi!) — makanya WAJIB dipasangkan sama HTTPS.
+- **Authentication subrequest** = Nginx nanya dulu ke server autentikasi terpisah SEBELUM
+  ngelanjutin request asli — kayak nanya izin ke penjaga sebelum buka pintu.
+- Kalau subrequest balikin `200` → lanjut; kalau `401`/`403` → request asli ikut ditolak.
+
+## Mekanisme
+
+Basic auth: browser mengirim username+password di header tiap request (di-encode base64, BUKAN
+dienkripsi), Nginx mencocokkannya ke file password ter-hash. Karena base64 gampang dibalik, ini WAJIB
+di atas HTTPS. `auth_request` bekerja lebih canggih: sebelum meneruskan request asli, Nginx diam-diam
+mengirim "subrequest" ke server autentikasi terpisah — kalau balas `200`, request asli lanjut; kalau
+`401`/`403`, ditolak. Ini memusatkan logika auth di satu tempat, bukan tersebar di tiap aplikasi.
+
+## Command
+
+Bikin password ter-hash buat basic auth:
+
+```bash
+openssl passwd MyPassword1234
+```
+
+- Hasilnya string ter-*hash* yang bisa ditaruh di file password Nginx
+- Format file: `username:password_hash` (satu user per baris, pisah titik dua)
+- Analoginya: bikin kata sandi rahasia yang gak kebaca langsung meski file-nya bocor
+
+Aktifkan basic auth di sebuah location:
+
+```nginx
+location / {
+    auth_basic          "Private site";
+    auth_basic_user_file conf.d/passwd;
+}
+```
+
+- `auth_basic` = teks yang muncul di popup login browser
+- `auth_basic_user_file` = path ke file `username:password_hash` yang tadi dibuat
+- Analoginya: pasang gembok kode di pintu ruangan tertentu
+
+Tes login basic auth dari terminal:
+
+```bash
+curl --user myuser:MyPassword1234 https://localhost
+```
+
+- `--user` (`-u`) otomatis bikin header `Authorization` yang benar
+- Kalau salah, server balikin `401 Unauthorized`
+- Analoginya: tunjukin kartu identitas ke penjaga gerbang, langsung dicek
+
+Verifikasi request lewat server autentikasi terpisah SEBELUM diteruskan:
+
+```nginx
+location /private/ {
+    auth_request /auth;
+}
+location = /auth {
+    internal;
+    proxy_pass http://auth-server;
+    proxy_pass_request_body off;
+    proxy_set_header X-Original-URI $request_uri;
+}
+```
+
+- `auth_request /auth` = tiap request ke `/private/` dicek dulu ke location `/auth`
+- `internal` = location ini cuma bisa dipanggil dari dalam Nginx, gak bisa diakses langsung dari luar
+- Server autentikasi balas `200` = izin masuk; `401`/`403` = ditolak, sama kayak request aslinya
+- Analoginya: penjaga khusus telepon ke markas verifikasi identitas dulu sebelum buka portal
+
+**Kapan ini kepakai:**
+
+- Halaman admin/staging internal yang gak perlu sistem login penuh → basic auth cukup
+- Integrasi dengan sistem autentikasi pihak ketiga (SSO, OAuth server sendiri) → `auth_request`
+- Lindungi endpoint sensitif tanpa nulis ulang logic auth di tiap aplikasi backend
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "openssl passwd MyPassword1234", output: "$apr1$abc123$XyZ9pQrStUvWxYz01234" },
+    { cmd: "curl --user myuser:MyPassword1234 https://localhost", output: "HTTP/1.1 200 OK" },
+    { cmd: "curl --user myuser:salahpassword https://localhost", output: "HTTP/1.1 401 Unauthorized" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Pasang basic auth TANPA HTTPS — password dikirim base64 yang gampang dibalik penyadap, jadi
+  praktis telanjang; basic auth wajib dipasangkan dengan TLS/HTTPS
+- Lupa `internal` di location `/auth` — tanpa itu, endpoint autentikasi bisa diakses langsung dari
+  luar dan disalahgunakan; `internal` mengunci location supaya cuma bisa dipanggil dari dalam Nginx
+
+## Referensi
+
+Sumber: **NGINX Cookbook** (Derek DeJonghe) — Bab 6 (Authentication): `openssl passwd`,
+`auth_basic`/`auth_basic_user_file`, dan `auth_request` (authentication subrequest).
+
+Selanjutnya: **Lorong Rahasia** — setelah autentikasi, kamu akan memasang kontrol keamanan lanjutan
+(pembatasan akses, HTTPS, header keamanan).

@@ -1,0 +1,106 @@
+## Konteks Masalah
+
+Kamu punya video di server, tapi kalau disajikan sebagai file biasa, penonton harus menunggu SELURUH
+file terunduh sebelum bisa mulai nonton — dan gak bisa melompat (seek) ke bagian tengah. Lebih parah,
+video besar yang diunduh banyak orang sekaligus bisa menyedot habis bandwidth server sampai layanan
+lain ikut lambat. Kamu butuh menyajikan video yang bisa langsung diputar, bisa di-seek, dan gak menjebol bandwidth.
+
+## Cerita
+
+Kastilmu gak cuma kirim dokumen teks, tapi juga **pertunjukan video** buat ribuan penonton
+sekaligus. Nginx bisa jadi bioskop kastil — streaming video langsung tanpa nunggu file selesai
+diunduh penuh dulu.
+
+## Konsep
+
+- **Progressive download** = pemutaran video bisa MULAI sebelum file selesai diunduh penuh, dan
+  bisa *seek* (lompat) ke bagian yang belum terunduh.
+- **HLS** (HTTP Live Streaming) = format streaming yang motong video jadi *fragment* kecil
+  (fitur NGINX Plus).
+- **Bandwidth/bitrate limiting** = jaga video gak nyedot semua bandwidth server, terutama setelah
+  bagian awal video kepakai (biasanya buffer awal dikasih penuh, sisanya dibatasi).
+
+## Mekanisme
+
+Handler `mp4`/`flv` bawaan Nginx memahami struktur file video, jadi dia bisa melayani POTONGAN yang
+diminta browser (byte-range) — pemutaran mulai sebelum file penuh terunduh, dan seek ke menit ke-10
+langsung mengambil bagian itu saja. `mp4_limit_rate_after`/`mp4_limit_rate` mengatur bandwidth cerdas:
+kasih detik-detik awal penuh biar buffer cepat terisi (penonton gak nunggu), lalu perlambat ke
+sedikit di atas kecepatan playback — cukup buat nonton mulus tanpa membuang bandwidth pada video yang mungkin ditinggal.
+
+## Command
+
+Layani video MP4/FLV dengan dukungan progressive download:
+
+```nginx
+location /videos/ {
+    mp4;
+}
+location ~ \.flv$ {
+    flv;
+}
+```
+
+- `mp4`/`flv` = handler bawaan Nginx buat format video ini, otomatis dukung *seeking*
+- Penonton bisa langsung mulai nonton dari mana pun di video, gak wajib dari awal
+- Analoginya: buka gulungan buku dari tengah, gak perlu baca dari halaman satu
+
+Batasi laju unduh video SETELAH durasi tertentu (hemat bandwidth):
+
+```nginx
+location /videos/ {
+    mp4;
+    mp4_limit_rate_after 15s;
+    mp4_limit_rate       1.2;
+}
+```
+
+- `mp4_limit_rate_after 15s` = 15 detik pertama gak dibatasi (biar buffer awal cepat penuh)
+- `mp4_limit_rate 1.2` = setelah itu, laju unduh dibatasi ke 1.2x kecepatan playback video
+- Analoginya: kasih porsi awal penuh biar penonton gak nunggu lama, abis itu jatah diperlambat
+
+Layani HLS terfragmentasi (NGINX Plus):
+
+```nginx
+location /hls/ {
+    hls;
+    alias /var/www/video;
+    hls_fragment 4s;
+    hls_buffers  10 10m;
+}
+```
+
+- `hls_fragment 4s` = video dipotong jadi segmen 4 detik-an buat streaming adaptif
+- `hls_buffers 10 10m` = 10 buffer, masing-masing 10MB
+- Analoginya: potong pertunjukan jadi babak-babak pendek, penonton bisa gabung tanpa nunggu
+  babak pertama kelar total
+
+**Kapan ini kepakai:**
+
+- Platform video sederhana yang butuh streaming MP4 langsung dari server → cukup `location { mp4; }`
+- Video besar bikin bandwidth server jebol → `mp4_limit_rate` buat jaga penggunaan tetap wajar
+- Live streaming skala besar dengan kualitas adaptif → HLS (butuh NGINX Plus)
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "sudo nginx -t", output: "nginx: configuration file /etc/nginx/nginx.conf test is successful" },
+    { cmd: "curl -I http://kastil.example.com/videos/intro.mp4", output: "HTTP/1.1 200 OK\nContent-Type: video/mp4\nAccept-Ranges: bytes" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Layani video sebagai file statis biasa tanpa handler `mp4` — penonton gak bisa seek dan harus
+  menunggu unduh penuh; pakai handler `mp4`/`flv` biar seeking & progressive download jalan
+- Batasi laju dari detik ke-0 (`mp4_limit_rate` tanpa `_after`) — buffer awal lambat terisi dan video
+  tersendat di awal; beri beberapa detik pertama penuh dengan `mp4_limit_rate_after`
+
+## Referensi
+
+Sumber: **NGINX Cookbook** (Derek DeJonghe) — Bab 9 (Sophisticated Media Streaming): handler
+`mp4`/`flv`, `mp4_limit_rate`/`mp4_limit_rate_after`, dan HLS (`hls_fragment`/`hls_buffers`).
+
+Selanjutnya: **Perpustakaan Kuno** — setelah streaming, kamu akan men-deploy Nginx di berbagai
+platform cloud.

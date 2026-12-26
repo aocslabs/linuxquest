@@ -1,0 +1,108 @@
+## Konteks Masalah
+
+Script backup-mu menulis nama server "server-01" di 12 tempat berbeda. Suatu hari servernya ganti
+nama, dan kamu harus mengedit ke-12 tempat itu satu-satu — satu kelewat, script rusak. Menaruh nilai
+"keras" (hardcode) berulang di seluruh script bikin perubahan jadi mimpi buruk dan rawan salah. Kamu
+butuh cara menyimpan data sekali dalam variabel, lalu memanggilnya di mana pun dibutuhkan.
+
+## Cerita
+
+Robot pertamamu cuma bisa satu jurus. Sekarang saatnya membangun **cetak biru proyek**
+sungguhan — robot yang punya nama, tujuan jelas, dan menyimpan informasi dalam variabel biar
+gak hardcode angka di sana-sini.
+
+## Konsep
+
+Sebuah proyek script yang baik dimulai dengan rencana: apa tujuannya, data apa yang dibutuhkan,
+dan bagaimana ia akan dipanggil. **Variabel** menyimpan data yang bisa dipakai ulang di seluruh
+script, bukan diketik berulang-ulang.
+
+## Mekanisme
+
+Variabel adalah "kotak berlabel" tempat script menyimpan nilai. Saat kamu tulis `NAMA="server-01"`,
+bash menyimpannya; saat kamu pakai `$NAMA`, bash menukarnya jadi nilai itu sebelum perintah jalan.
+Ganti nilai di satu tempat (deklarasi), dan semua pemakaian ikut berubah otomatis. `$(perintah)`
+menyimpan HASIL sebuah perintah ke variabel, dan `readonly` mengunci variabel supaya gak tertimpa
+gak sengaja di tengah script.
+
+## Command
+
+Buat dan pakai variabel dalam script:
+
+```bash
+NAMA="server-01"
+echo "Membackup $NAMA"
+```
+
+- Set tanpa spasi di sekitar `=`; pakai dengan awalan `$`
+- Analoginya: kasih label pada bahan yang dipegang robot, biar gampang disebut ulang
+
+Simpan hasil sebuah perintah ke dalam variabel:
+
+```bash
+TANGGAL=$(date +%F)
+echo "Backup tanggal $TANGGAL"
+```
+
+- `$(perintah)` dijalankan dulu, hasilnya disimpan ke variabel
+- Analoginya: suruh kurir ambil info, simpan jawabannya di catatan
+
+Buat variabel **read-only** yang gak boleh diubah lagi:
+
+```bash
+readonly VERSI="1.0"
+```
+
+- Mencegah nilai penting tertimpa gak sengaja di tengah script
+- Analoginya: ukir angka versi di batu, bukan di kertas yang bisa dicoret
+
+Beri nilai default kalau variabel belum diisi:
+
+```bash
+NAMA="${1:-default-server}"
+```
+
+- `${var:-default}` = pakai `default-server` kalau `$1` (argumen pertama) kosong
+- Analoginya: kalau gak dikasih nama panggilan, robot pakai nama bawaan
+
+Tandai awal & akhir script dengan pesan jelas:
+
+```bash
+echo "=== Mulai proses backup ==="
+# ... isi script ...
+echo "=== Backup selesai ==="
+```
+
+- Bikin log script gampang dibaca, tahu kapan mulai & selesai
+- Analoginya: umumkan awal & akhir pertunjukan, biar penonton tahu statusnya
+
+**Kapan ini kepakai:**
+
+- Script backup yang perlu tahu nama server & tanggal → variabel, bukan hardcode
+- Script yang dipakai berkali-kali dengan setting sedikit beda → nilai default via argumen
+- Versi script penting yang gak boleh berubah sembarangan → `readonly`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "NAMA=\"server-01\"" },
+    { cmd: "TANGGAL=$(date +%F)" },
+    { cmd: "echo \"Membackup $NAMA pada $TANGGAL\"", output: "Membackup server-01 pada 2026-01-01" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Kasih spasi di sekitar `=` saat set variabel (`NAMA = "x"`) — bash malah menganggap `NAMA` sebuah
+  perintah; harus rapat tanpa spasi: `NAMA="x"`
+- Lupa `$` saat memakai variabel (`echo NAMA` bukan `echo $NAMA`) — yang tercetak malah teks harfiah
+  "NAMA", bukan isinya
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 25 (Memulai Sebuah Proyek): variabel
+dalam script, substitusi perintah, `readonly`, dan nilai default parameter.
+
+Selanjutnya: **Arsitek Rencana** — setelah punya variabel, kamu akan merancang struktur script besar
+dengan pendekatan top-down dan fungsi.

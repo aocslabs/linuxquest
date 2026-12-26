@@ -1,0 +1,145 @@
+## Konteks Masalah
+
+Perintahmu kadang berhasil, kadang gagal dengan cara yang membingungkan — wildcard `*` tiba-tiba
+gak jalan seperti yang kamu kira, atau variabel malah muncul sebagai teks harfiah. Akar masalahnya:
+kamu mengira PERINTAH yang melakukan semua itu, padahal banyak yang dikerjakan SHELL diam-diam sebelum
+perintahnya jalan. Tanpa paham peran shell, kamu bakal terus kaget kenapa perintah panjang berperilaku
+di luar dugaan.
+
+## Cerita
+
+Kamu bisa jalanin perintah di prompt. Tapi apa sebenarnya prompt itu? Yang nampilin prompt dan
+"menerjemahkan" apa yang kamu ketik adalah program bernama **shell** (biasanya `bash`) — dia
+berdiri di antara kamu dan sistem operasi Linux. Banyak hal yang kamu kira dilakukan oleh
+perintah (seperti `ls`), ternyata dikerjakan diam-diam oleh shell **sebelum** perintah itu jalan.
+Kenalan lebih dalam sama shell bikin kamu paham kenapa perintah panjang bisa berhasil atau gagal.
+
+## Konsep
+
+- **Shell** = program perantara antara kamu dan Linux, mengevaluasi baris perintahmu sebelum
+  menjalankan program yang sebenarnya.
+- **Pencocokan pola / globbing** = shell (bukan program yang dipanggil) yang mengembangkan
+  wildcard (`*`, `?`, `[]`) jadi daftar nama file yang cocok.
+- **Variabel shell** = nama yang mewakili nilai, dievaluasi dengan awalan `$`.
+- **Alias** = nama pendek yang mewakili sebuah perintah (atau perintah+opsi).
+- **Redirection** = mengalihkan stdin/stdout/stderr dari/ke berkas, bukan cuma pipa antar perintah.
+- **PATH** = daftar direktori yang dicek shell satu-satu untuk menemukan program yang kamu ketik.
+
+## Mekanisme
+
+Sebelum menjalankan program apa pun, shell memproses barismu dalam beberapa tahap: mengembangkan
+wildcard jadi nama file, menukar `$variabel` jadi isinya, mengganti alias, dan mengatur pengalihan
+(redirection). Program yang akhirnya dipanggil (`ls`, `cp`) cuma menerima HASIL akhirnya — dia gak
+pernah lihat `*` atau `$HOME` aslinya. Tanda kutip mengendalikan tahap mana yang boleh terjadi. Paham
+urutan ini menjelaskan hampir semua "keanehan" baris perintah.
+
+## Command
+
+Cocokkan banyak nama file sekaligus pakai wildcard:
+
+```bash
+ls *.py
+```
+
+- `*` cocok dengan urutan karakter apa pun (nol atau lebih); `?` cocok tepat satu karakter
+- `[12345]` atau `[1-5]` cocok satu karakter dari sekumpulan/rentang tertentu
+- Shell yang mengembangkan pola ini — `ls` sendiri gak pernah lihat tanda bintangnya
+- Analoginya: sebut "semua buku bersampul biru", pustakawan (shell) yang cari satu-satu
+
+Simpan dan pakai nilai lewat variabel:
+
+```bash
+work=$HOME/Projects
+cd $work
+```
+
+- `nama=nilai` — TANPA spasi di sekitar `=`
+- `$nama` mengevaluasi jadi isinya; `printenv HOME` juga bisa buat lihat variabel bawaan shell
+- Analoginya: kasih nama pendek ke alamat yang panjang, biar gak ngetik ulang tiap kali
+
+Bikin jalan pintas buat perintah panjang:
+
+```bash
+alias ll="ls -l"
+```
+
+- Ketik `ll` nanti bakal jalanin `ls -l`
+- `unalias ll` buat hapus; `\ll` (backslash di depan) buat *skip* alias dan jalanin perintah asli
+- Analoginya: bikin nomor cepat di ponsel buat kontak yang sering dihubungi
+
+Alihkan output ke berkas, bukan ke layar:
+
+```bash
+grep Perl animals.txt > outfile
+```
+
+- `>` bikin baru/menimpa; `>>` menambahkan ke akhir berkas
+- `<` sebaliknya — alihkan stdin dari berkas: `wc < animals.txt`
+- Analoginya: alih-alih teriak hasil ke ruangan, tulis di buku catatan
+
+Pisahkan pesan error dari output biasa:
+
+```bash
+cp nonexistent.txt file.txt 2> errors
+```
+
+- `stdout` dan `stderr` adalah dua aliran terpisah walau sama-sama muncul di layar
+- `2>` alihkan stderr saja; `&>` alihkan stdout DAN stderr sekaligus ke satu berkas
+- Analoginya: pisahkan surat penting (error) dari surat biasa (output) ke kotak surat beda
+
+Lindungi spasi/simbol biar gak dievaluasi shell:
+
+```bash
+cat "Efficient Linux Tips.txt"
+```
+
+- Kutip tunggal `'...'` = semua karakter harfiah, gak ada yang dievaluasi (bahkan `$`)
+- Kutip ganda `"..."` = harfiah KECUALI `$variabel` tetap dievaluasi
+- Backslash `\` = escape satu karakter berikutnya, mis. `\$HOME` biar `$` gak dievaluasi
+- Analoginya: bungkus barang rapuh biar gak "diterjemahkan" salah pas dikirim
+
+Cari di mana sebuah program sebenarnya berada:
+
+```bash
+which cp
+```
+
+- `which` cari program di `PATH` (daftar direktori dipisah `:`, dicek satu-satu berurutan)
+- `type` lebih detail — bisa deteksi alias & builtin juga, gak cuma file di disk
+- Analoginya: nomor rak di gudang tempat sebuah barang sebenarnya disimpan
+
+**Kapan ini kepakai:**
+
+- Pindahkan banyak file berekstensi sama: `mv mammals/*.txt reptiles` (pola cocok, langsung jalan;
+  variabel `$FILES` yang isinya banyak nama file TIDAK otomatis dapat perlakuan khusus jalur file)
+- Simpan log error skrip supaya gak campur output normal: `./deploy.sh 2> deploy-errors.log`
+- Debug alias yang "menimpa" perintah asli tanpa sadar → `type nama-perintah`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "work=$HOME/Projects", output: "" },
+    { cmd: "echo $work", output: "/home/smith/Projects" },
+    { cmd: "alias ll=\"ls -l\"", output: "" },
+    { cmd: "grep Perl animals.txt > outfile", output: "" },
+    { cmd: "cat outfile", output: "alpaca  Perl Tingkat Menengah  2012  Schwartz, Randal" },
+    { cmd: "which cp", output: "/bin/cp" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Kasih spasi di sekitar `=` saat set variabel (`work = $HOME`) — shell malah menganggap `work`
+  sebuah perintah; harus rapat: `work=$HOME/Projects`
+- Pakai `>` padahal maksudnya `>>` — `>` MENIMPA isi file sampai habis; salah simbol bisa menghapus
+  data yang susah dikumpulkan
+
+## Referensi
+
+Sumber: **Efficient Linux at the Command Line** (Daniel Barrett) — Bab 2 (Mengenal Shell):
+pencocokan pola/globbing, variabel, alias, redirection (`>`/`>>`/`<`/`2>`/`&>`), tanda kutip dan
+escape, serta `PATH`/`which`/`type`.
+
+Selanjutnya: **Jejak Langkah** — setelah kenal shell, kamu akan memanggil ulang perintah lama dengan
+cepat lewat riwayat perintah.

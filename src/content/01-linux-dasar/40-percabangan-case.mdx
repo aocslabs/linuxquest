@@ -1,0 +1,125 @@
+## Konteks Masalah
+
+Script kontrol layananmu harus menangani banyak perintah — `start`, `stop`, `restart`, `status` —
+dan rangkaian `if`/`elif`/`elif` jadi panjang berantakan, susah dibaca dan gampang salah. Saat
+pilihannya banyak dan diskrit (bukan rentang angka), tumpukan `if` bikin kode berantakan. Kamu butuh
+struktur yang lebih rapi buat mencocokkan satu nilai ke banyak kemungkinan sekaligus.
+
+## Cerita
+
+Terkadang persimpangan `if`/`elif` jadi terlalu panjang dan berantakan kalau pilihannya banyak.
+Kamu butuh **gerbang banyak pintu** — satu struktur yang langsung mencocokkan nilai ke banyak
+kemungkinan sekaligus, rapi dan jelas.
+
+## Konsep
+
+**`case`** adalah cara elegan menguji satu variabel terhadap banyak kemungkinan pola sekaligus,
+jauh lebih rapi daripada rangkaian panjang `if`/`elif`/`elif`/`elif`. Cocok dipakai ketika kamu
+punya banyak pilihan diskrit (bukan rentang angka).
+
+## Mekanisme
+
+`case` mengambil satu nilai, lalu mencocokkannya ke daftar pola dari atas ke bawah. Begitu ketemu
+pola yang cocok, dia menjalankan blok itu lalu langsung keluar (ke `esac`) — gak lanjut mengecek pola
+sisanya. Pola bisa pakai wildcard (`*.txt`) dan gabungan (`start|restart`). Pola `*)` di akhir
+menangkap "semua yang lain", jadi tempat pas buat pesan error. Hasilnya jauh lebih terbaca daripada
+belasan `elif` berjejer.
+
+## Command
+
+Struktur dasar `case`:
+
+```bash
+case "$1" in
+  start)
+    echo "Menyalakan layanan"
+    ;;
+  stop)
+    echo "Mematikan layanan"
+    ;;
+  *)
+    echo "Perintah tidak dikenal"
+    ;;
+esac
+```
+
+- Tiap pola diakhiri `)`, blok kode diakhiri `;;`, seluruh struktur ditutup `esac`
+- `*)` = pola "lainnya", menangkap semua kasus yang gak cocok pola di atas
+- Analoginya: gerbang dengan banyak pintu berlabel; masuk lewat pintu yang namanya cocok
+
+Cocokkan beberapa pola sekaligus dalam satu blok:
+
+```bash
+case "$1" in
+  start|restart)
+    echo "Menyalakan/restart layanan"
+    ;;
+  stop)
+    echo "Mematikan layanan"
+    ;;
+esac
+```
+
+- `|` memisahkan beberapa pola yang menuju blok kode yang sama
+- Analoginya: dua pintu berbeda yang ternyata mengarah ke ruangan yang sama
+
+Cocokkan pola dengan wildcard:
+
+```bash
+case "$EXT" in
+  *.txt)
+    echo "File teks"
+    ;;
+  *.jpg|*.png)
+    echo "File gambar"
+    ;;
+esac
+```
+
+- Wildcard `*` juga berfungsi di dalam pola `case`
+- Analoginya: pintu yang menerima siapa saja berlabel akhiran tertentu
+
+Contoh nyata: script kontrol layanan ala init script:
+
+```bash
+case "$1" in
+  start)   systemctl start nginx ;;
+  stop)    systemctl stop nginx ;;
+  restart) systemctl restart nginx ;;
+  *)       echo "Usage: $0 {start|stop|restart}" ;;
+esac
+```
+
+- Pola umum untuk script wrapper layanan sistem
+- Analoginya: panel kontrol dengan tombol jelas, satu tombol satu aksi
+
+**Kapan ini kepakai:**
+
+- Script kontrol layanan (`start`/`stop`/`restart`) — pola sangat umum di dunia DevOps
+- Menu interaktif dengan banyak pilihan
+- Memproses jenis file berbeda berdasarkan ekstensinya
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "./service.sh start", output: "Menyalakan layanan" },
+    { cmd: "./service.sh stop", output: "Mematikan layanan" },
+    { cmd: "./service.sh unknown", output: "Perintah tidak dikenal" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Lupa `;;` di akhir tiap blok — tanpa penutup itu, bash bingung dan struktur `case`-nya error;
+  tiap cabang wajib ditutup `;;`
+- Lupa cabang `*)` di akhir — kalau input gak cocok pola mana pun, script diam saja tanpa pesan;
+  selalu sediakan `*)` buat menangkap kasus tak terduga (mis. tampilkan cara pakai)
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 31 (Pengendalian Alur: Percabangan
+dengan `case`): struktur `case`/`esac`, pola `|` gabungan, dan wildcard dalam pola.
+
+Selanjutnya: **Kantong Ajaib** — setelah bisa mencabang banyak pilihan, kamu akan mengambil argumen
+yang dikirim ke script lewat parameter posisional (`$1`, `$2`, ...).

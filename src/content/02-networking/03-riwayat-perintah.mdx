@@ -1,0 +1,140 @@
+## Konteks Masalah
+
+Kamu baru mengetik pipeline panjang berisi lima perintah, salah satu argumennya keliru, dan sekarang
+harus mengetik ulang semuanya dari nol. Atau kamu ingat pernah pakai command rumit minggu lalu tapi
+lupa persisnya. Mengetik ulang perintah panjang berkali-kali itu musuh utama efisiensi di terminal —
+padahal shell sudah mencatat semua yang pernah kamu ketik, tinggal kamu tahu cara memanggilnya balik.
+
+## Cerita
+
+Tiap langkah yang kamu ambil di kuil ini KETINGGALAN JEJAK — dan jejak itu bisa kamu pakai lagi.
+Daripada ngetik ulang mantra panjang yang sama berkali-kali, pelajari cara memanggil kembali
+jejak langkahmu sendiri dari riwayat perintah. Ada tiga cara: susuri jejaknya pelan-pelan, ucapkan
+mantra pemanggil ("bang"), atau cari cepat pakai kata kunci.
+
+## Konsep
+
+- **Riwayat perintah** disimpan shell — jumlah maksimalnya diatur variabel `HISTSIZE` (default
+  500, bisa diubah).
+- **3 cara memanggil kembali perintah dari riwayat:**
+  1. **Navigasi kursor** (panah atas/bawah) — gampang dipelajari, tapi lambat kalau perintahnya
+     jauh di riwayat.
+  2. **Ekspansi riwayat** (`!!`, `!grep`, dst) — lebih cepat, tapi agak membingungkan di awal.
+  3. **Pencarian bertahap** (`Ctrl-R`) — simpel DAN cepat.
+- `HISTFILE` = lokasi file riwayat disimpan (biasanya `~/.bash_history`); `HISTCONTROL=ignoredups`
+  = jangan catat perintah yang berturut-turut sama persis.
+
+## Mekanisme
+
+Tiap perintah yang kamu jalankan disimpan shell ke daftar riwayat bernomor (dan ditulis ke file
+`~/.bash_history` saat shell ditutup). Panah atas, `Ctrl-R`, `!!`, dan `!42` semuanya cuma cara
+berbeda mengambil entri dari daftar itu lalu menaruhnya balik di prompt. Ekspansi riwayat (`!`)
+diproses shell SEBELUM perintah jalan — dia menukar `!!` jadi teks perintah sebelumnya, lalu
+menjalankannya seolah kamu mengetiknya sendiri.
+
+## Command
+
+Susuri riwayat perintah pakai kursor:
+
+```text
+[tekan tombol panah atas berulang kali]
+```
+
+- Tiap tekan panah atas = mundur satu perintah secara kronologis; panah bawah = maju lagi
+- Paling efisien buat manggil perintah yang BARU SAJA dijalankan — bukan yang ratusan baris lalu
+- Analoginya: telusuri jejak kaki sendiri satu-satu ke belakang
+
+Lihat & cari isi riwayat:
+
+```bash
+history
+history | grep -w cd
+```
+
+- `history` menampilkan semua perintah dengan nomor urutnya; `grep -w cd` menyaring baris yang
+  mengandung kata `cd` persis
+- Analoginya: buka buku catatan perjalanan, cari halaman yang nyebut kata kunci tertentu
+
+Jalankan ulang perintah pakai ekspansi riwayat ("bang"):
+
+```bash
+!!
+!grep
+!1203
+!-3
+```
+
+- `!!` = ulangi perintah SEBELUMNYA persis; `!grep` = ulangi perintah TERBARU yang diawali kata
+  `grep`; `!1203` = ulangi perintah nomor 1203 di riwayat (posisi absolut); `!-3` = ulangi perintah
+  3 langkah ke belakang (posisi relatif)
+- Analoginya: ucapkan mantra pemanggil buat manggil jejak langkah tertentu tanpa jalan mundur
+
+Cek dulu sebelum eksekusi (biar gak salah panggil mantra berbahaya):
+
+```bash
+!-3:p
+```
+
+- Modifikator `:p` nampilin perintahnya TANPA menjalankan — aman buat verifikasi dulu sebelum
+  beneran dieksekusi pakai `!!`
+- Analoginya: baca dulu mantra sebelum diucapkan keras-keras, biar gak salah panggil yang berbahaya
+
+Pakai kata terakhir dari perintah sebelumnya (kombo aman `ls` lalu `rm`):
+
+```bash
+ls *.txt
+rm !$
+```
+
+- `!$` ("bang dollar") = kata TERAKHIR dari perintah sebelumnya — di sini berarti "hapus apa pun
+  yang baru saja aku daftarkan dengan `ls`"
+- Verifikasi dulu pakai `ls` sebelum `rm` beneran jalan — kombo ini fitur keamanan penting
+- Analoginya: intip dulu isi peti sebelum benar-benar dibakar, biar gak salah bakar harta karun
+
+Cari perintah lama secara interaktif (pencarian bertahap):
+
+```text
+[tekan Ctrl-R, lalu ketik kata kunci]
+```
+
+- Prompt berubah jadi mode pencarian — tiap huruf yang kamu ketik langsung mempersempit hasil
+  pencarian di riwayat; tekan `Ctrl-R` lagi buat lompat ke hasil lebih lama
+- Analoginya: panggil jejak langkah lewat kata sandi rahasia — sebut sepotong kata, langsung
+  ketemu jejaknya
+
+**Kapan ini kepakai:**
+
+- Perintah barusan salah ketik dikit → panah atas, edit, Enter — jangan ngetik ulang dari nol
+- Lupa command panjang yang pernah dipakai minggu lalu → `Ctrl-R` + kata kunci, jauh lebih cepat
+  dari scroll manual
+- Mau hapus banyak file pakai pola (`*.txt`) → SELALU `ls` dulu, verifikasi, baru `rm !$`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "history | grep -w cd", output: [
+      "1000  cd $HOME/Music",
+      "1092  cd ..",
+      "1123  cd Keuangan",
+    ] },
+    { cmd: "ls *.txt", output: ["a.txt  b.txt  c.txt"] },
+    { cmd: "rm !$", output: ["rm *.txt"] },
+  ]}
+/>
+
+## Referensi
+
+Sumber: **Efficient Linux at the Command Line** (Daniel Barrett) — Bab 3 (Menjalankan Kembali
+Perintah): navigasi kursor, ekspansi riwayat (`!!`/`!grep`/`!1203`/`!-3`/`!$`/`!*`, modifikator
+`:p`), pencarian bertahap `Ctrl-R`, dan variabel `HISTSIZE`/`HISTCONTROL`/`HISTFILE`.
+
+## Jebakan Umum
+
+- Pakai `!-3`/`!!` buat perintah berbahaya (mis. `rm`) tanpa cek — salah hitung nomor bisa
+  menjalankan perintah lain; pakai modifikator `:p` dulu buat menampilkan tanpa mengeksekusi
+- Andalkan panah atas terus buat perintah yang jauh di riwayat — lambat; `Ctrl-R` + kata kunci jauh
+  lebih cepat menemukannya
+
+Selanjutnya: **Arus Deras** — setelah bisa memanggil riwayat, kamu akan bernavigasi antar direktori
+dengan super cepat.

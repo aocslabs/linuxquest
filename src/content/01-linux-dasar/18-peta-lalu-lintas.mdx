@@ -1,0 +1,81 @@
+## Konteks Masalah
+
+Koneksi ke server jauh berhasil tapi lambat banget, dan tim saling menyalahkan: "servermu lemot",
+"nggak, jaringanmu yang jelek". `ping` cuma bilang tujuan hidup atau nggak — dia gak menunjukkan di
+TITIK MANA kemacetannya. Tanpa peta rute, kamu gak bisa buktikan delay-nya ada di ISP, di jaringan
+antar-datacenter, atau di servermu sendiri. Kamu butuh alat yang menelusuri jalur paket hop demi hop.
+
+## Cerita
+
+`ping` cuma bilang "pulau tujuan hidup atau nggak". Tapi kalau balasannya lambat banget, gimana
+caranya tahu **di titik mana** kemacetannya terjadi? Kamu butuh peta lengkap rute pelayaran —
+setiap pelabuhan singgah yang dilewati sampai ke tujuan.
+
+## Konsep
+
+- **`traceroute`** = menampilkan setiap "hop" (titik persinggahan/router) yang dilalui paket data
+  dari komputermu sampai ke host tujuan.
+- Beberapa sistem pakai `tracepath` sebagai gantinya, cara kerjanya mirip.
+- Router yang tidak mau kasih info identitas (karena konfigurasi, keamanan, dll) muncul sebagai
+  tanda bintang `* * *` — bukan berarti paketnya gagal, cuma titik itu "diam saja".
+
+## Mekanisme
+
+`traceroute` bekerja dengan trik cerdik: dia mengirim paket dengan "batas umur" (TTL) yang naik satu
+per satu. Paket TTL=1 mati di router pertama yang mengirim balik pesan "kadaluarsa" — jadi ketahuan
+identitas hop 1. TTL=2 mati di hop 2, dan seterusnya, sampai paket akhirnya nyampe tujuan. Router
+yang sengaja diam gak mengirim balasan itu muncul sebagai `* * *` — bukan berarti gagal, cuma titik
+itu tidak mau memperkenalkan diri.
+
+## Command
+
+Lacak rute menuju sebuah host:
+
+```bash
+traceroute slashdot.org
+```
+
+- Tiap baris bernomor = satu hop/router yang dilewati, lengkap dengan 3 sampel waktu tempuh
+- Baris terakhir (nomor tertinggi) = host tujuan akhir kalau rute berhasil sampai
+- Kalau macet di satu titik terus (waktu melonjak drastis di satu hop dan seterusnya), itu
+  kemungkinan besar biang keladinya
+- Analoginya: daftar pelabuhan singgah, lengkap catatan waktu di tiap pelabuhan, sebelum kapal
+  akhirnya sampai ke tujuan
+
+**Kapan ini kepakai:**
+
+- `ping` ke server jauh berhasil tapi lambat → `traceroute` buat cari di hop mana delay-nya
+  menumpuk (biasanya ISP atau jaringan antar-datacenter, bukan servermu sendiri)
+- Debug kenapa dua server yang harusnya deket (satu region cloud) malah lambat konek satu sama lain
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "traceroute slashdot.org", output: [
+      "traceroute to slashdot.org (216.34.181.45), 30 hops max, 60 byte packets",
+      " 1  router.localdomain (192.168.1.1)  0.334 ms  0.320 ms  0.315 ms",
+      " 2  10.0.0.1 (10.0.0.1)  1.522 ms  1.512 ms  1.503 ms",
+      " 3  isp-gateway.net (68.100.22.1)  15.110 ms  15.011 ms  15.002 ms",
+      " 4  * * *",
+      " 5  core-router.chicago.net (12.122.2.1)  45.210 ms  45.110 ms  45.311 ms",
+      " 6  slashdot.org (216.34.181.45)  50.123 ms  50.211 ms  50.189 ms",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Panik lihat `* * *` di tengah rute — itu sering cuma router yang sengaja diam demi keamanan, BUKAN
+  tanda koneksi putus; selama baris tujuan akhir tetap muncul, rutenya sampai
+- Simpulkan servermu yang lemot dari satu traceroute — delay biasanya menumpuk di hop ISP/antar-
+  datacenter di tengah jalan, bukan di ujung; baca di hop MANA waktunya melonjak, jangan cuma lihat
+  total
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 16 (Jaringan): `traceroute`, cara membaca
+daftar hop, dan arti tanda bintang `* * *`.
+
+Selanjutnya: **Jaring Penangkap** — setelah bisa melacak rute jaringan, kamu akan mengunduh file
+langsung dari terminal tanpa browser (`wget`).

@@ -1,0 +1,72 @@
+## Konteks Masalah
+
+Pertahanan berbasis signature hanya mengenali ancaman yang SUDAH tercatat — sementara serangan baru
+(atau varian yang sedikit diubah) melenggang lewat karena belum ada di "daftar buronan". Ditambah, satu
+log yang dilihat sendiri sering tampak biasa; pola serangan baru terlihat justru saat banyak log
+dikorelasikan. Tim yang cuma mengonsumsi antivirus/feed pasif jadi selalu selangkah di belakang penyerang.
+Bab ini soal membangun kemampuan intelijen ancaman sendiri — mendeteksi pola mencurigakan yang belum pernah tercatat, bukan menunggu daftar diperbarui.
+
+## Cerita
+
+Musuh yang paling berbahaya adalah yang belum pernah kamu lihat sebelumnya. Bab ini bahas
+gimana markas bangun jaringan MATA-MATA sendiri — sistem intelijen ancaman yang bisa deteksi
+pola serangan baru, bukan cuma yang udah ada di daftar buronan lama.
+
+## Konsep
+
+- **Deteksi ancaman yang tidak dikenal** — beda dari deteksi berbasis signature (yang cuma
+  kenal ancaman lama), ini fokus ke pola perilaku yang MENCURIGAKAN meski belum pernah
+  tercatat sebelumnya.
+- **Indikator Kompromi (IOC)** — jejak/bukti yang nunjukin sistem sudah/sedang disusupi
+  (misal koneksi ke IP mencurigakan, file asing).
+- **Analisis keamanan berbasis big data** — korelasi berbagai jenis log dalam skala besar
+  buat nemuin pola serangan yang gak keliatan kalau log-nya dilihat satu-satu.
+- **TheHive** — platform open-source buat mengelola respons insiden secara kolaboratif.
+- **MISP (Malware Information Sharing Platform)** — platform intelijen ancaman open-source
+  buat berbagi indikator ancaman antar-organisasi.
+- **Apache Metron** — kerangka kerja big data buat analisis keamanan skala besar secara
+  real-time.
+- Bab ini juga ngajarin cara BANGUN sistem intelijen ancaman internal sendiri, gak cuma
+  konsumsi feed dari luar.
+
+## Mekanisme
+
+Deteksi ancaman tak dikenal bekerja dengan bergeser dari "cocokkan dengan daftar jahat yang dikenal" ke
+"cari pola perilaku mencurigakan". Kuncinya adalah korelasi: satu IOC (IP, hash file, domain, pola
+perilaku) sendiri lemah, tapi menggabungkan banyak jenis IOC di banyak log dalam skala besar (analisis
+big data, mis. Apache Metron) memunculkan pola yang tak terlihat sepotong-sepotong. Ekosistem alatnya
+saling melengkapi: MISP untuk BERBAGI indikator ancaman antar-organisasi (jadi kamu belajar dari serangan
+yang menimpa orang lain), TheHive untuk MENGELOLA respons insiden secara kolaboratif setelah indikator
+itu memicu kasus. Dengan begitu, tim tak sekadar mengonsumsi feed luar, tapi membangun kecerdasan ancaman internal sendiri.
+
+## Command
+
+Bab ini adalah katalog platform & konsep, tanpa sintaks perintah CLI spesifik di buku. Yang
+perlu kamu bawa:
+
+- IOC bukan cuma satu jenis data — bisa IP, hash file, domain, atau pola perilaku; korelasi
+  ANTAR jenis IOC ini yang bikin deteksi lebih kuat
+- TheHive dan MISP saling melengkapi: MISP buat BERBAGI info ancaman antar-organisasi,
+  TheHive buat KELOLA respons insiden setelah info itu masuk
+
+**Kapan ini kepakai:**
+
+- Organisasi kecil-menengah mau mulai bangun kapabilitas threat intelligence → mulai dari
+  MISP buat konsumsi + berbagi indikator ancaman
+- Butuh platform kolaboratif buat tim SOC mengelola kasus insiden → TheHive
+
+## Jebakan Umum
+
+- Hanya mengandalkan deteksi berbasis signature — ancaman baru/varian yang belum tercatat lolos; lengkapi
+  dengan deteksi pola perilaku (ancaman tak dikenal) dan korelasi lintas log
+- Menganggap satu IOC cukup untuk menyimpulkan kompromi — satu IP/hash sendiri bisa false positive;
+  korelasikan beberapa jenis IOC dari banyak sumber agar kesimpulannya kuat
+
+## Referensi
+
+Sumber: **Hands-On Security in DevOps** (Tony Hsu) — Bab 17 (Pemeriksaan dan Intelijen
+Ancaman): deteksi ancaman tidak dikenal, Indikator Kompromi, analisis big data, dan platform
+TheHive, MISP, serta Apache Metron.
+
+Selanjutnya: **Penipu di Pasar** — kamu akan mengenali penipuan bisnis & penyalahgunaan layanan
+yang menyerang logika bisnis, bukan celah teknis.

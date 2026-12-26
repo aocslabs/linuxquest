@@ -1,0 +1,141 @@
+## Konteks Masalah
+
+Kamu sudah paham konsep Kubernetes, tapi tanpa kluster nyata untuk berlatih, semuanya cuma teori.
+Masalahnya: membangun kluster Kubernetes produksi dari nol itu rumit — banyak komponen (API server,
+scheduler, etcd, node) yang harus dikonfigurasi & diamankan, dan salah setup bikin belajar jadi
+frustrasi. Kamu butuh cara mendapat kluster yang bisa dipakai: yang dikelola cloud untuk produksi,
+atau versi mini di laptop untuk latihan. Bab ini menunjukkan pilihan-pilihan itu.
+
+## Cerita
+
+Satu kapal aja gak cukup — kamu butuh **ARMADA**. Armada itu **kluster Kubernetes**: kumpulan
+mesin (node) yang bekerja sama ngejalanin kontainer-kontainermu. Bab ini bongkar cara bangun
+armadamu, dari cloud besar sampai versi mini di laptop.
+
+## Konsep
+
+- **Cara paling direkomendasikan buat pemula**: pakai layanan Kubernetes-as-a-Service dari
+  cloud publik (GKE di Google Cloud, AKS di Azure, EKS di AWS) — gak perlu pusing ngurus
+  management cluster sendiri.
+- **minikube** = kluster SATU NODE di dalam VM lokal — bagus buat belajar/eksperimen, tapi
+  gak nunjukkin semua aspek kluster produksi yang terdistribusi beneran.
+- **kind** (Kubernetes IN Docker) = simulasikan BEBERAPA node pakai kontainer Docker (bukan
+  VM) — pengalaman testing cepat, tapi masih pra-1.0.
+- **kubectl** = klien resmi Kubernetes, alat CLI buat interaksi ke API server — dipakai buat
+  kelola Pod, ReplicaSet, Layanan, dan cek kesehatan kluster.
+
+## Mekanisme
+
+Sebuah kluster punya **control plane** (API server, scheduler, controller, penyimpanan state etcd)
+dan sekumpulan **node worker** yang menjalankan kontainer. Layanan cloud (GKE/AKS/EKS) mengelola
+control plane untukmu, jadi kamu tinggal minta "buat kluster 3 node" dan mereka menyiapkan semuanya —
+termasuk mengonfigurasi `kubectl` lewat `get-credentials`. `kubectl` sendiri hanyalah klien: ia
+menerjemahkan perintahmu jadi panggilan HTTP ke API server, yang lalu mencatat keinginanmu di etcd
+dan membiarkan controller mewujudkannya. `minikube`/`kind` memampatkan control plane + node ke satu
+mesin lokal supaya kamu bisa berlatih tanpa cloud.
+
+## Command
+
+Bikin kluster di Google Kubernetes Engine (GKE):
+
+```bash
+gcloud config set compute/zone us-west1-a
+gcloud container clusters create kuar-cluster --num-nodes=3
+gcloud container clusters get-credentials kuar-cluster
+```
+
+- `--num-nodes=3` = kluster dengan 3 node; `get-credentials` mengatur `kubectl` supaya
+  terhubung ke kluster ini
+- Analoginya: pesan armada 3 kapal dari galangan resmi, terima kunci komandonya
+
+Bikin kluster di Azure Kubernetes Service (AKS):
+
+```bash
+az group create --name=kuar --location=westus
+az aks create --resource-group=kuar --name=kuar-cluster
+az aks get-credentials --resource-group=kuar --name=kuar-cluster
+```
+
+- Analoginya: sama, tapi lewat galangan Azure
+
+Bikin kluster di Amazon EKS pakai `eksctl`:
+
+```bash
+eksctl create cluster
+```
+
+- Instalasi kluster otomatis mengonfigurasi `kubectl` juga
+- Analoginya: pesan armada lewat galangan Amazon, satu perintah aja
+
+Bikin kluster lokal SATU NODE buat belajar (di laptop/desktop):
+
+```bash
+minikube start
+```
+
+- Bikin VM lokal, siapkan Kubernetes, atur `kubectl` otomatis nunjuk ke kluster ini
+- Analoginya: bikin miniatur armada di kolam latihan, bukan laut sungguhan
+
+Hentikan / hapus kluster minikube:
+
+```bash
+minikube stop
+minikube delete
+```
+
+- `stop` = matikan sementara; `delete` = bongkar kluster sepenuhnya
+- Analoginya: sandarkan miniatur kapal, atau bongkar total kalau udah selesai latihan
+
+Cek versi klien (`kubectl`) DAN server (API Kubernetes) sekaligus:
+
+```bash
+kubectl version
+```
+
+- Kubernetes kompatibel mundur/maju SELAMA masih dalam rentang 2 versi minor
+- Analoginya: cek buku panduan navigasi (klien) cocok sama peta laut terbaru (server) atau tidak
+
+Cek kesehatan komponen inti kluster:
+
+```bash
+kubectl get componentstatuses
+```
+
+- Diagnostik cepat buat pastikan kluster secara umum dalam kondisi baik
+- Analoginya: cek mesin utama kapal komando sebelum berlayar
+
+**Kapan ini kepakai:**
+
+- Baru mulai belajar Kubernetes → GKE/AKS/EKS (direkomendasikan) atau `minikube` (lokal, gratis)
+- Butuh test cepat multi-node tanpa VM berat → `kind`
+- Setelah kluster jadi, langkah pertama SELALU → `kubectl version` + `kubectl get
+  componentstatuses` buat pastikan semua sehat
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "minikube start", output: [
+      "Starting control plane node minikube in cluster minikube",
+      "Kubernetes 1.28.0 is now running",
+      "kubectl is now configured to use minikube",
+    ] },
+    { cmd: "kubectl version", output: "Client Version: v1.28.0\nServer Version: v1.28.0" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Mengira `minikube` (satu node) mewakili perilaku kluster produksi — banyak aspek terdistribusi
+  (penjadwalan lintas node, kegagalan node) tak muncul di sana; pakai untuk belajar, uji hal multi-node di kind/cloud
+- Lupa kompatibilitas versi klien-server — `kubectl` dan API server harus dalam rentang ~2 versi
+  minor; selisih terlalu jauh bikin perintah berperilaku aneh. Cek dengan `kubectl version`
+
+## Referensi
+
+Sumber: **Kubernetes: Up & Running** (Burns, Beda, Hightower, Evenson) — Bab 3 (Menerapkan
+Kluster Kubernetes): instalasi GKE/AKS/EKS, `minikube`, `kind`, dan `kubectl version`/`get
+componentstatuses` sebagai klien resmi Kubernetes.
+
+Selanjutnya: **Bahasa Isyarat Laut** — kluster siap; kamu akan menguasai perintah-perintah umum
+`kubectl` untuk mengendalikannya.

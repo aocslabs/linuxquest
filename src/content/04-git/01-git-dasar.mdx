@@ -1,0 +1,131 @@
+## Konteks Masalah
+
+Kamu kerja di sebuah proyek, dan tanpa version control, "menyimpan" versi berarti menyalin folder jadi
+`proyek-final`, `proyek-final-v2`, `proyek-final-BENERAN`. Berantakan, dan kalau dua orang mengedit file
+sama, salah satu pasti tertimpa. Git menyelesaikan kekacauan ini — tapi sebelum mulai, kamu harus
+memastikan Git terpasang dan memberitahunya SIAPA kamu, karena tiap perubahan yang kamu simpan akan
+menempelkan namamu sebagai penulis.
+
+## Cerita
+
+Selamat datang di **Perpustakaan Git**. Sebelum masuk ke rak-rak sejarah, kamu perlu pastikan dulu
+alatnya udah terpasang, kenalan sama baris perintah dasar yang bakal sering kepakai, dan kasih tau
+Git siapa "penulis" di balik tiap catatan yang bakal kamu buat.
+
+## Konsep
+
+- Buku ini (dan Git secara umum) diakses lewat **baris perintah** — bukan cuma klik GUI.
+- Cek dulu Git-nya udah terpasang atau belum, dan versinya cukup baru (2.28 ke atas) sebelum lanjut.
+- **`git config --global`** = atur identitasmu SEKALI, dipakai Git di SEMUA repo di komputermu.
+- Nama & email yang kamu set di sini bakal nempel di SETIAP commit yang kamu buat — jadi jangan
+  asal isi.
+
+## Mekanisme
+
+Git bekerja lewat baris perintah (`git ...`), bukan hanya klik GUI. Saat kamu jalankan `git config
+--global`, Git menyimpan pengaturan itu di file config di folder home-mu — makanya berlaku di SEMUA
+repo di komputer itu, cukup diatur sekali. Nama & email yang kamu set jadi "tanda tangan penulis" yang
+ditempelkan permanen ke tiap commit yang kamu buat nanti; itu sebabnya harus diisi dengan benar sejak
+awal, sebelum commit pertama.
+
+## Command
+
+Cek dulu Git sudah terpasang dan versinya cukup baru:
+
+```bash
+git version
+```
+
+- Kalau muncul nomor versi (misal `git versi 2.35.1`), berarti Git sudah terpasang — cek apakah
+  versinya 2.28 ke atas
+- Kalau muncul pesan error (perintah gak dikenali), berarti Git BELUM terpasang di komputermu
+- Kalau belum terpasang ATAU versinya lebih lama dari 2.28: buku ini merujuk ke repositori resmi
+  pendampingnya (`github.com/gitlearningjourney/learning-git`) yang punya langkah instalasi
+  spesifik per sistem operasi — ikuti panduan di sana sesuai OS-mu (macOS/Windows/Linux)
+- Analoginya: cek dulu apakah kamu udah punya kartu anggota perpustakaan sebelum masuk
+
+Bersihkan layar terminal biar gak penuh:
+
+```bash
+clear
+```
+
+- Analoginya: bersihkan meja kerja sebelum mulai tugas baru
+
+Cek posisimu sekarang & lihat isi folder:
+
+```bash
+pwd
+ls -a
+```
+
+- `pwd` = di mana kamu berdiri sekarang; `ls -a` = lihat semua file TERMASUK yang tersembunyi
+  (nama diawali titik, kayak folder `.git` nanti)
+- Analoginya: cek alamat + intip semua rak, termasuk yang tersembunyi di sudut
+
+Buat folder proyek baru & masuk ke dalamnya:
+
+```bash
+mkdir proyek-rainbow
+cd proyek-rainbow
+```
+
+- Analoginya: bikin rak baru khusus buat proyek ini, lalu berdiri di depannya
+
+Kenalkan dirimu ke Git (sekali saja, berlaku selamanya):
+
+```bash
+git config --global user.name "Nama Kamu"
+git config --global user.email "kamu@email.com"
+```
+
+- `--global` = berlaku buat SEMUA repo Git di komputer ini, bukan cuma satu proyek
+- Nama & email ini yang bakal muncul di tiap commit-mu nanti
+- Analoginya: daftarkan nama penulis resmi sebelum mulai nulis buku apa pun di perpustakaan ini
+
+Cek identitas yang udah kamu set:
+
+```bash
+git config --global --list
+```
+
+- Nampilin semua variabel di config global Git-mu, termasuk `user.name`/`user.email`
+- Analoginya: buka kartu anggota perpustakaan, cek data diri yang tercatat
+
+**Kapan ini kepakai:**
+
+- Komputer baru, belum pernah pakai Git → `git version` dulu buat cek, baru lanjut kalau sudah ada
+- Pertama kali install Git di komputer baru → wajib set `user.name`/`user.email` dulu sebelum commit
+- Kerja di banyak proyek Git berbeda → config global ini otomatis kepakai di semuanya
+- Salah nama penulis di commit lama → pengaturan config gak ngubah histori lama, cuma buat commit
+  BARU ke depan
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "git version", output: ["git versi 2.35.1"] },
+    { cmd: "git config --global user.name \"Adam\"", output: "" },
+    { cmd: "git config --global user.email \"adam@email.com\"", output: "" },
+    { cmd: "git config --global --list", output: [
+      "user.name=Adam",
+      "user.email=adam@email.com",
+    ] },
+  ]}
+/>
+
+## Referensi
+
+Sumber: **Learning Git** (Anna Skoulikari) — Bab 1 (Git dan Baris Perintah): cek instalasi lewat
+`git version` (dengan rujukan ke repo pendamping buku untuk instalasi per-OS), perintah shell dasar
+(`clear`/`pwd`/`ls`/`cd`/`mkdir`) dan `git config --global` (nama, email, `--list`).
+
+## Jebakan Umum
+
+- Lupa set `user.name`/`user.email` sebelum commit — commit-mu tercatat dengan penulis kosong/salah,
+  dan itu nempel permanen di riwayat; atur `git config --global` dulu sebelum commit pertama
+- Kira Git hanya bisa lewat aplikasi GUI — banyak operasi penting cuma jelas lewat baris perintah;
+  buku ini (dan misi-misi berikutnya) fokus ke CLI karena itu yang mengungkap cara kerja Git
+
+Selanjutnya: **Rak Pribadi** — setelah Git siap, kamu akan membuat repositori lokal pertamamu untuk
+melacak sebuah proyek.

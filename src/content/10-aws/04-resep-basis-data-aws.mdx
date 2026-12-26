@@ -1,0 +1,118 @@
+## Konteks Masalah
+
+Menjalankan database sendiri di server itu beban berat: kamu harus menambal keamanannya, mengatur
+backup, dan berjaga saat mesinnya mati tengah malam — dan satu kesalahan bisa menghilangkan data
+pelanggan selamanya. Ditambah, saat trafik baca melonjak (laporan, dashboard), satu database bisa
+kewalahan. Kamu butuh database yang di-backup otomatis, bisa dipulihkan dari titik mana pun, dan bisa
+digandakan untuk membagi beban baca — tanpa kamu mengurus mesinnya. Itulah RDS dan layanan database AWS.
+
+## Cerita
+
+Resep tanpa CATATAN gak bisa diulang dengan konsisten. Bab ini ngajarin gimana AWS nyimpen
+"buku besar" resep dapurmu — basis data terkelola yang otomatis di-backup, bisa
+digandakan buat baca cepat, bahkan bisa "hidup lagi" dari cadangan kapan saja.
+
+## Konsep
+
+- **RDS (Relational Database Service)** = database terkelola AWS (MySQL, PostgreSQL, dll) —
+  AWS yang urus patching, backup, dan high availability.
+- **DB Snapshot** = cadangan penuh database di satu titik waktu, bisa dipakai buat restore
+  atau bikin database baru dari situ.
+- **Read Replica** = salinan database HANYA-BACA, buat sebar beban query baca dari database
+  utama (yang tetap pegang tulis/write).
+- **DMS (Database Migration Service)** = layanan buat migrasi data dari database lama ke
+  database AWS, bisa sambil database lama tetap jalan (replikasi berkelanjutan).
+- **Secrets rotation** = ganti password database otomatis secara berkala lewat Lambda,
+  gak perlu ganti manual dan sebar ulang ke semua aplikasi.
+
+## Mekanisme
+
+"Terkelola" di RDS berarti AWS yang menjalankan mesin database dan pekerjaan operasionalnya — patching,
+backup terjadwal, dan failover — sementara kamu fokus ke data & query. Snapshot adalah salinan penuh di
+satu titik waktu yang bisa dipakai me-restore atau membuat instance baru, jadi ia jaring pengaman sebelum
+perubahan berisiko. **Read replica** bekerja karena RDS mereplikasikan tulisan dari database utama ke
+salinan hanya-baca secara asinkron; aplikasi mengarahkan query baca ke replica agar database utama tak
+kewalahan, tapi semua tulisan tetap ke primary. **DMS** memindahkan data dari database lama sambil terus
+mereplikasi perubahan, sehingga migrasi bisa terjadi tanpa mematikan sistem lama dulu.
+
+## Command
+
+Buat snapshot database sebelum melakukan perubahan besar:
+
+```bash
+aws rds create-db-snapshot \
+  --db-instance-identifier awscookbook-db \
+  --db-snapshot-identifier awscookbook-db-snapshot-1
+```
+
+- Bikin cadangan penuh database di titik waktu ini — kalau ada yang salah, bisa balik ke sini
+- Analoginya: foto seluruh buku resep sebelum kamu coret-coret revisi baru
+
+Salin snapshot ke region lain (buat disaster recovery):
+
+```bash
+aws rds copy-db-snapshot \
+  --source-db-snapshot-identifier $SNAPSHOT_ARN \
+  --target-db-snapshot-identifier awscookbook-db-snapshot-dr
+```
+
+- Menduplikasi cadangan ke lokasi lain, jaga-jaga kalau region utama bermasalah
+- Analoginya: simpan salinan buku resep di gudang cabang kota lain
+
+Bikin read replica buat sebar beban baca:
+
+```bash
+aws rds create-db-instance-read-replica \
+  --db-instance-identifier awscookbook-db-replica \
+  --source-db-instance-identifier awscookbook-db
+```
+
+- Replica ini otomatis sinkron dari database utama, HANYA bisa dibaca (bukan ditulis)
+- Analoginya: bikin fotokopi buku resep buat dibaca banyak koki sekaligus, aslinya tetap
+  dipegang satu orang yang boleh nulis revisi
+
+Cek status migrasi data dari database lama:
+
+```bash
+aws dms describe-replication-tasks
+aws dms start-replication-task --replication-task-arn $TASK_ARN \
+  --start-replication-task-type start-replication
+```
+
+- `describe-replication-tasks` cek progres migrasi; `start-replication-task` mulai
+  pindahin data dari sumber ke database AWS
+- Analoginya: pindahan gudang lama ke gudang baru sambil dapur lama tetap beroperasi
+
+**Kapan ini kepakai:**
+
+- Sebelum migrasi skema besar → snapshot dulu buat jaga-jaga
+- Aplikasi banyak query baca (laporan, dashboard) → tambah read replica, jangan bebani DB utama
+- Pindah dari database on-premise ke AWS tanpa downtime lama → pakai DMS
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "aws rds create-db-snapshot --db-instance-identifier awscookbook-db --db-snapshot-identifier awscookbook-db-snapshot-1", output: [
+      "{ \"DBSnapshot\": { \"Status\": \"creating\", \"DBSnapshotIdentifier\": \"awscookbook-db-snapshot-1\" } }",
+    ] },
+    { cmd: "aws rds create-db-instance-read-replica --db-instance-identifier awscookbook-db-replica --source-db-instance-identifier awscookbook-db", output: [
+      "{ \"DBInstance\": { \"DBInstanceStatus\": \"creating\", \"ReadReplicaSourceDBInstanceIdentifier\": \"awscookbook-db\" } }",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Mengarahkan query TULIS ke read replica — replica hanya-baca dan tulisannya gagal; kirim write ke
+  primary, sebar hanya query baca ke replica
+- Mengandalkan read replica sebagai "backup" — replica menyalin juga penghapusan/kerusakan data secara
+  langsung; untuk pemulihan gunakan snapshot (titik waktu), bukan replica
+
+## Referensi
+
+Sumber: **AWS Cookbook** (Culkin, Zazon & Ferguson) — Bab 4 (Basis Data): RDS snapshot & copy,
+read replica, dan migrasi data lewat DMS.
+
+Selanjutnya: **Resep Tanpa Dapur** — kamu akan menjalankan kode tanpa mengelola server sama sekali
+lewat serverless (Lambda, Fargate).

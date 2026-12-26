@@ -1,0 +1,98 @@
+## Konteks Masalah
+
+Kamu perlu menjelajah folder di server dan mengambil beberapa file — tapi kamu gak tahu persis nama
+file mana yang ada di sana, jadi `scp` (yang butuh nama file tepat) terasa merepotkan. Program `ftp`
+lawas bisa interaktif, tapi mengirim password polos tanpa enkripsi — berbahaya. Kamu butuh sesi
+transfer file yang interaktif (bisa `ls`, `get`, `put`) sekaligus aman lewat enkripsi.
+
+## Cerita
+
+Kadang kamu gak cuma mau kirim satu peti (`scp`), tapi bongkar-muat berkali-kali — naik-turunkan
+banyak barang lewat pipa komunikasi yang sama, sambil ngobrol interaktif kayak lagi di gudang
+sungguhan. Buat itu kamu buka **`sftp`** — pengganti aman program `ftp` lawas, tapi jalan lewat
+terowongan SSH yang sudah kamu kenal.
+
+## Konsep
+
+- **`sftp`** = mirip `ftp` (sesi interaktif upload/download), tapi semua lalu lintasnya lewat
+  terowongan terenkripsi SSH.
+- Keunggulan dibanding `ftp` klasik: gak butuh server FTP terpisah, cukup server SSH yang sudah
+  jalan — dan gak pernah kirim password polos tanpa enkripsi.
+- Begitu masuk sesi `sftp>`, kamu punya perintah sendiri: `ls`, `get`, `put`, `lcd`, `bye`.
+
+## Mekanisme
+
+`sftp` menumpang di server SSH yang sudah jalan — gak perlu server FTP terpisah. Begitu koneksi SSH
+terbentuk, `sftp` membuka sesi interaktif dengan prompt `sftp>` sendiri, tempat kamu menjalankan
+perintah transfer (`ls`/`get`/`put`) yang semuanya lewat saluran terenkripsi. Karena semuanya lewat
+SSH, gak ada password atau file yang dikirim polos — beda dari `ftp` klasik yang telanjang.
+
+## Command
+
+Buka sesi transfer file interaktif ke server:
+
+```bash
+sftp remote-sys
+```
+
+- Setelah login, kamu masuk ke prompt khusus `sftp>` — bukan shell biasa
+- Analoginya: buka gudang rahasia yang khusus buat bongkar-muat peti, bukan buat jalan-jalan
+
+Lihat isi direktori di server, lalu ambil satu berkas:
+
+```bash
+sftp> ls
+sftp> get laporan.pdf
+```
+
+- `ls` di dalam sesi `sftp` menampilkan isi direktori kerja di server jarak jauh
+- `get nama_berkas` menarik berkas itu ke komputer lokal
+- Analoginya: buka peti gudang, lihat isinya, angkut satu barang ke kapalmu
+
+Keluar dari sesi:
+
+```bash
+sftp> bye
+```
+
+- Menutup koneksi `sftp` dan kembali ke shell lokal
+- Perintah `exit`/`quit` juga bisa dipakai
+
+**Kapan ini kepakai:**
+
+- Butuh jelajah & ambil beberapa file dari server secara interaktif, bukan cuma satu file cepat
+  (kalau cuma satu file, `scp` lebih ringkas)
+- Banyak file manager grafis (GNOME/KDE) mendukung URI `sftp://` buat browse file server jarak jauh
+  langsung dari aplikasi grafis
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "sftp remote-sys", output: [
+      "Connected to remote-sys.",
+      "sftp>",
+    ] },
+    { cmd: "sftp> ls", output: "laporan.pdf   backup.tar.gz" },
+    { cmd: "sftp> get laporan.pdf", output: [
+      "Fetching /home/me/laporan.pdf to laporan.pdf",
+      "laporan.pdf    100%  512KB   3.1MB/s   00:00",
+    ] },
+    { cmd: "sftp> bye", output: "" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Bingung `ls` di dalam `sftp` nunjukin file yang mana — di dalam sesi, `ls` menampilkan folder di
+  server JAUH; buat lihat folder lokalmu pakai `lls`, dan pindah folder lokal pakai `lcd`
+- Pakai `sftp` buat sekadar ambil SATU file yang namanya sudah kamu tahu — itu berlebihan; `scp`
+  lebih ringkas buat transfer satu-dua file tanpa sesi interaktif
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 16 (Jaringan): `sftp` sebagai pengganti
+aman `ftp`, perintah dasar di dalam sesinya (`ls`, `get`, `bye`).
+
+Selanjutnya: **Anjing Pelacak** — selesai menjelajah jaringan, kamu kembali ke daratan dan belajar
+mencari file di seluruh sistem (`find`/`locate`).

@@ -1,0 +1,135 @@
+## Konteks Masalah
+
+Pipeline nyata terdiri dari beberapa job — build, test, deploy — dan mereka HARUS bertukar data:
+hasil build dipakai job test, hasil test dipakai job deploy. Tapi ingat, tiap job jalan di runner
+terpisah yang bersih, jadi file yang dibuat satu job LENYAP begitu job itu selesai; job berikutnya
+tak bisa "melihatnya" begitu saja. Ditambah lagi, mengunduh dependency dari nol tiap run itu lambat
+dan boros. Kamu butuh cara memindahkan file antar job (artifact) dan mempercepat run berulang (cache) —
+itulah yang dibahas bab ini.
+
+## Cerita
+
+Jarang ada pipeline yang selesai cuma satu job. Biasanya ada job build, job test, job deploy —
+dan mereka butuh SALING TUKAR data: hasil build dipakai job test, hasil test dipakai job deploy.
+Bab ini bongkar gimana data mengalir di ban berjalan pabrikmu.
+
+## Konsep
+
+- **Input** = nilai eksplisit yang disediakan pengguna/proses ke workflow, diakses lewat
+  `${{ inputs.<nama> }}` — beda dari nilai konteks/env default.
+- **Artifact** = file/modul perantara yang disimpan selama eksekusi workflow, bisa diunggah di
+  satu job dan diunduh di job lain (atau diambil manual setelah run selesai).
+- **Cache** = penyimpanan konten (mis. dependency yang sudah di-download) supaya run
+  berikutnya LEBIH CEPAT, gak perlu download ulang dari nol.
+- Trigger `workflow_call` = bikin workflow bisa dipanggil dari workflow LAIN (reusable).
+  `workflow_dispatch` = bikin workflow bisa dipicu MANUAL dari tab Actions.
+
+## Mekanisme
+
+Karena tiap job punya runner sendiri yang dibuang setelah selesai, memindahkan file antar job butuh
+"penitipan" di luar runner. `upload-artifact` mengunggah folder/file ke penyimpanan sementara milik
+run itu; `download-artifact` di job lain menariknya kembali — jadi hasil build "berjalan" ke job test.
+**Cache** berbeda tujuannya: ia menyimpan konten yang mahal dibangun (mis. dependency ter-download)
+lintas RUN, dikunci oleh sebuah `key` — biasanya hash file lock, supaya cache otomatis "basi" saat
+dependency berubah dan run tetap benar. Sementara `inputs` (lewat `workflow_dispatch`/`workflow_call`)
+membiarkan data masuk ke workflow dari pemicu manual atau workflow pemanggil.
+
+## Command
+
+Definisikan input untuk workflow yang bisa dipanggil manual atau dari workflow lain:
+
+```yaml
+on:
+  workflow_dispatch:
+    inputs:
+      title:
+        description: 'Judul masalah'
+        required: true
+```
+
+- `workflow_dispatch` menambahkan tombol "Run workflow" manual di tab Actions
+- Analoginya: pasang tombol darurat yang bisa dipencet manual kapan saja
+
+Akses nilai input di dalam step:
+
+```yaml
+steps:
+  - run: echo "Judul: ${{ inputs.title }}"
+```
+
+- `inputs.<nama>` mengambil nilai yang disediakan saat workflow dipicu
+- Analoginya: baca formulir yang diisi sebelum mesin dinyalakan
+
+Unggah artifact supaya bisa dipakai job lain (atau diunduh manual nanti):
+
+```yaml
+- uses: actions/upload-artifact@v3
+  with:
+    name: build-output
+    path: dist/
+```
+
+- Menyimpan folder `dist/` sebagai artifact bernama `build-output`
+- Analoginya: kirim hasil produksi ke gudang penyimpanan sementara
+
+Unduh artifact yang sudah diunggah job lain:
+
+```yaml
+- uses: actions/download-artifact@v3
+  with:
+    name: build-output
+```
+
+- Job lain bisa ambil artifact yang sama untuk lanjut diproses (mis. testing/deploy)
+- Analoginya: ambil barang dari gudang buat lanjut ke stasiun berikutnya
+
+Simpan cache dependency supaya run berikutnya lebih cepat:
+
+```yaml
+- uses: actions/cache@v3
+  with:
+    path: ~/.npm
+    key: npm-${{ hashFiles('package-lock.json') }}
+```
+
+- `key` biasanya berbasis hash file lock, supaya cache otomatis "basi" kalau dependency berubah
+- Analoginya: simpan stok bahan baku yang sering dipakai, gak perlu beli baru tiap kali
+
+**Kapan ini kepakai:**
+
+- Workflow perlu dipicu manual sesuai kebutuhan (bukan cuma otomatis) → `workflow_dispatch`
+- Job build hasilkan file yang dipakai job test/deploy → `upload-artifact` + `download-artifact`
+- Install dependency makan waktu lama tiap run → `actions/cache` biar gak install ulang tiap kali
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "cat .github/workflows/build.yml", output: [
+      "jobs:",
+      "  build:",
+      "    steps:",
+      "      - run: npm run build",
+      "      - uses: actions/upload-artifact@v3",
+      "        with:",
+      "          name: build-output",
+      "          path: dist/",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Mengira file dari job build otomatis terlihat oleh job test — runner terpisah membuangnya; kamu
+  harus `upload-artifact` di build lalu `download-artifact` di test agar datanya berpindah
+- Memakai `key` cache yang tak berubah saat dependency berubah (mis. key statis, bukan hash lock) —
+  run memakai cache basi dan hasilnya salah; kunci cache dengan `hashFiles(...)` file lock-nya
+
+## Referensi
+
+Sumber: **Learning GitHub Actions** (Brent Laster) — Bab 7 (Mengelola Data dalam Alur Kerja):
+input/output workflow (`inputs`), `workflow_call`/`workflow_dispatch`, artifact
+(`upload-artifact`/`download-artifact`), dan cache (`actions/cache`).
+
+Selanjutnya: **Tuas Kendali** — kamu akan mengendalikan alur eksekusi: urutan job, kondisi, dan
+matriks.

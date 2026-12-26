@@ -1,0 +1,100 @@
+## Konteks Masalah
+
+Suatu hari kontainer di produksi "hang" — tidak merespons, tapi kamu tak tahu apakah prosesnya masih
+hidup, macet, atau sudah jadi zombie. Banyak orang refleks `docker exec` masuk ke dalam, padahal kalau
+kontainernya bermasalah kamu mungkin tak bisa masuk sama sekali. Kabar baiknya: kontainer bukan VM
+terisolasi penuh — prosesnya cuma proses biasa di host yang berbagi kernel yang sama, jadi kamu bisa
+memeriksanya dari LUAR dengan alat Linux yang sudah kamu kenal.
+
+## Cerita
+
+Cepat atau lambat, kontainermu bakal berulah di produksi. Kabar baiknya: debug kontainer itu gak
+jauh beda dari debug proses biasa di Linux — kamu cuma butuh alat yang tepat. Kontainer bukan VM
+terisolasi penuh; mereka berbagi kernel yang sama dengan host, jadi kamu bisa lihat banyak hal dari
+LUAR kontainer tanpa perlu masuk ke dalamnya.
+
+## Konsep
+
+- Proses di dalam kontainer **hanyalah proses biasa** di host Linux — bukan sesuatu yang berjalan
+  di "dunia terpisah".
+- **Namespace UID** bisa bikin bingung: UID yang sama (mis. UID 7) bisa berarti user berbeda di
+  host vs di dalam kontainer (`lp` di host Ubuntu, tapi `halt` di kontainer Fedora).
+- Tiap kontainer yang jalan diwakili satu proses `containerd-shim-runc-v2` di host.
+
+## Mekanisme
+
+Karena isolasi kontainer dibuat dari namespace kernel (bukan mesin terpisah), proses di dalam kontainer
+sebenarnya tetap terdaftar di tabel proses host — cuma "dibungkus" namespace-nya sendiri. Itulah kenapa
+`docker container top` dan `ps axlfww` di host bisa melihatnya tanpa kamu perlu masuk ke kontainer.
+Yang menipu adalah namespace UID: angka UID yang sama dipetakan ke nama user berbeda di host vs di dalam
+kontainer, jadi kolom UID harus dibaca relatif ke kontainernya. Dari sisi host, tiap kontainer tampak
+sebagai pohon `dockerd` → `containerd-shim` → proses aplikasi, plus `docker-proxy` untuk port yang dipetakan.
+
+## Command
+
+Lihat proses yang jalan DI DALAM sebuah kontainer, dari luar:
+
+```bash
+docker container top nginx-debug
+```
+
+- Nampilin output mirip `ps` tapi khusus proses kontainer itu — gak perlu `exec` masuk dulu
+- Kolom `UID` bisa nyesatkan: cek namanya relatif ke kontainer, BUKAN ke sistem host
+- Analoginya: intip dari jendela kapal, lihat kru kerja tanpa perlu naik ke geladak
+
+Lihat SEMUA proses di host, termasuk yang jalan di kontainer, dalam bentuk pohon:
+
+```bash
+ps axlfww
+```
+
+- Format pohon nunjukin `dockerd` → `containerd-shim-runc-v2` → proses aplikasi di dalamnya
+- Tiap kontainer dengan port yang dipetakan juga punya proses `docker-proxy` sendiri
+- Analoginya: peta struktur seluruh pelabuhan — kapal induk, kapal kecil, semuanya kelihatan
+
+Lihat struktur proses Docker lebih ringkas:
+
+```bash
+pstree `pidof dockerd`
+```
+
+- Versi ringkas dari `ps axlfww`, proses duplikat digabung jadi notasi `N*` (mis. `7*` = 7 proses sama)
+- Tambah `-p` buat nampilin PID tiap proses: `pstree -p \`pidof dockerd\``
+- Analoginya: peta ringkas pelabuhan, cukup buat lihat hubungan antar kapal tanpa detail berlebih
+
+**Kapan ini kepakai:**
+
+- Kontainer nginx kelihatan "hang" tapi gak tau prosesnya masih hidup atau nggak → `docker
+  container top`
+- Server penuh proses campur aduk (kontainer + non-kontainer) → `ps axlfww` buat pisahin mana punya siapa
+- Curiga ada proses zombie/menggantung terkait Docker → `pstree \`pidof dockerd\`` buat lihat
+  strukturnya cepat
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "docker container run --rm -d --name nginx-debug nginx:latest", output: "796b282bfed3" },
+    { cmd: "docker container top nginx-debug", output: [
+      "UID    PID   PPID  CMD",
+      "root   2027  2002  nginx: master process",
+      "uuidd  2085  2027  nginx: worker process",
+    ] },
+    { cmd: "docker container stop nginx-debug", output: "" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Salah membaca kolom UID di `docker container top` sebagai user host — UID yang sama bisa berarti
+  user berbeda di dalam kontainer; tafsirkan relatif ke kontainernya, bukan ke sistem host
+- Refleks `docker exec` masuk ke kontainer yang bermasalah — kalau kontainernya rusak kamu mungkin
+  gagal masuk; periksa dari luar dulu (`top`/`ps`/`logs`) yang tetap bekerja meski kontainer sekarat
+
+## Referensi
+
+Sumber: **Docker: Up & Running** (Kane & Matthias) — Bab 7 (Mendebug Kontainer): `docker
+container top`, namespace UID, `ps axlfww`, `pstree`.
+
+Selanjutnya: **Armada Terpadu** — setelah bisa men-debug satu kontainer, kamu akan menjalankan
+banyak kontainer sekaligus dengan Docker Compose.

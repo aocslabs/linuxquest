@@ -1,0 +1,106 @@
+## Konteks Masalah
+
+Dua masalah data yang khas: pertama, data yang mengalir terus-menerus (log, klik, sensor) datang lebih
+cepat daripada yang bisa ditangani satu server — kalau kamu memprosesnya langsung, lonjakan trafik bikin
+data hilang. Kedua, kamu punya tumpukan file mentah (CSV/JSON) di S3 tapi tak bisa "menanyai"-nya seperti
+database tanpa lebih dulu tahu strukturnya. Memindahkan semua ke database dulu itu mahal dan lambat.
+AWS menawarkan menampung aliran data (Kinesis) dan menemukan struktur data mentah otomatis (Glue) agar bisa di-query — inti bab ini.
+
+## Cerita
+
+Data itu "emas baru" — tapi emas mentah gak berguna kalau gak diolah. Bab ini ngajarin cara
+AWS menangkap ALIRAN data yang terus mengalir masuk (kayak sungai), dan cara nemuin
+struktur di tumpukan data mentah biar bisa "ditanya" pakai bahasa query biasa.
+
+## Konsep
+
+- **Kinesis Data Stream** = layanan buat menangkap data yang mengalir TERUS-MENERUS secara
+  real-time (log, klik, sensor) — data masuk sebagai "record" ke dalam stream.
+- **Shard** = "jalur" di dalam stream Kinesis — tiap shard punya kapasitas throughput sendiri,
+  makin banyak shard, makin besar data yang bisa ditampung bersamaan.
+- **Glue Crawler** = "robot penjelajah" yang otomatis nyari struktur (skema) dari data mentah
+  di S3, lalu catat ke Glue Data Catalog.
+- **Glue Data Catalog** = "katalog" metadata terpusat — begitu Crawler selesai, data mentah
+  jadi bisa di-query kayak tabel biasa (misalnya lewat Athena).
+
+## Mekanisme
+
+Kinesis bertindak sebagai penyangga (buffer) yang tahan lonjakan: produsen menaruh record ke dalam
+stream, dan konsumen membacanya sesuai kecepatan mereka sendiri — jadi ledakan data tak langsung
+membebani pemroses. Kapasitasnya dibagi per **shard**; tiap shard punya batas throughput, jadi kamu
+menambah shard untuk menampung lebih banyak aliran paralel. Di sisi lain, Glue **Crawler** memindai file
+mentah di S3, menyimpulkan skemanya (kolom & tipe), dan mencatatnya ke **Data Catalog** — sebuah lapisan
+metadata. Setelah katalog terisi, alat seperti Athena bisa menjalankan SQL LANGSUNG di atas file S3 tanpa
+memuatnya ke database dulu, karena katalog itu yang memberi tahu "file ini sebenarnya tabel dengan bentuk seperti apa".
+
+## Command
+
+Bikin stream Kinesis dan kirim data ke dalamnya:
+
+```bash
+aws kinesis create-stream --stream-name AWSCookbook701 --shard-count 1
+aws kinesis put-record --stream-name AWSCookbook701 \
+  --partition-key "1" --data "SGVsbG8sIHRoaXMgaXMgYSB0ZXN0IQ=="
+```
+
+- `create-stream` bikin "sungai" tempat data mengalir masuk; `put-record` ngirim satu
+  keping data (dalam bentuk base64) ke stream itu
+- Analoginya: buka sungai baru, lalu lempar satu botol pesan ke aliran airnya
+
+Lihat ringkasan stream dan ambil data yang masuk:
+
+```bash
+aws kinesis describe-stream-summary --stream-name AWSCookbook701
+aws kinesis get-records --shard-iterator $SHARD_ITERATOR --limit 10
+```
+
+- `describe-stream-summary` cek status & jumlah shard; `get-records` ambil data yang
+  udah masuk ke stream lewat "iterator" (penunjuk posisi baca)
+- Analoginya: cek debit sungai, lalu ambil botol pesan yang lewat dari titik tertentu
+
+Jalankan Crawler buat nemuin struktur data mentah:
+
+```bash
+aws glue get-crawler --name awscookbook703
+aws glue get-table --database-name awscookbook703 --name data
+```
+
+- `get-crawler` cek status robot penjelajah (sudah selesai memindai atau belum);
+  `get-table` lihat skema tabel yang berhasil ditemukan robotnya dari data mentah
+- Analoginya: robot penjelajah masuk gudang data mentah, balik bawa laporan "ini isinya,
+  ini strukturnya" — baru setelah itu data bisa "ditanya" kayak tabel biasa
+
+**Kapan ini kepakai:**
+
+- Data masuk terus-menerus real-time (log aplikasi, event klik) → Kinesis Data Stream
+- Punya banyak file mentah di S3 (CSV/JSON) tapi belum tahu strukturnya → Glue Crawler
+- Mau query data mentah di S3 pakai SQL tanpa pindahin ke database → Glue Catalog + Athena
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "aws kinesis create-stream --stream-name AWSCookbook701 --shard-count 1", output: [] },
+    { cmd: "aws kinesis put-record --stream-name AWSCookbook701 --partition-key 1 --data SGVsbG8=", output: [
+      "{ \"ShardId\": \"shardId-000000000000\", \"SequenceNumber\": \"49590...\" }",
+    ] },
+    { cmd: "aws kinesis describe-stream-summary --stream-name AWSCookbook701", output: [
+      "StreamStatus: ACTIVE   OpenShardCount: 1",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Menyediakan shard Kinesis terlalu sedikit untuk beban puncak — throughput terlampaui dan record
+  tertolak/hilang; ukur laju data dan tambah shard sesuai kebutuhan (throughput per shard terbatas)
+- Menjalankan Crawler sekali lalu mengira skema selalu terbaru — kalau struktur data mentah berubah,
+  katalog jadi usang; jadwalkan Crawler ulang atau jalankan setelah format data berubah
+
+## Referensi
+
+Sumber: **AWS Cookbook** (Culkin, Zazon & Ferguson) — Bab 7 (Big Data): Kinesis Data Stream
+(create/put/get record), dan Glue Crawler + Data Catalog buat nemuin struktur data mentah.
+
+Selanjutnya: **Resep Otak Buatan** — kamu akan memakai layanan AI/ML AWS (SageMaker, Rekognition,
+Comprehend) tanpa membangun model dari nol.

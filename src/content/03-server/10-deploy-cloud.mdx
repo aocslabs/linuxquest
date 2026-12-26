@@ -1,0 +1,88 @@
+## Konteks Masalah
+
+Di cloud, server auto-scaling muncul dan hilang otomatis — kadang belasan per jam saat trafik naik.
+Kalau tiap server baru harus kamu install & config Nginx manual, itu mustahil diikuti dan pasti ada
+yang salah config. Dan kalau satu node mati, trafik yang terlanjur diarahkan ke sana jadi error. Kamu
+butuh cara supaya Nginx otomatis terpasang benar di tiap server baru, dan trafik hanya diarahkan ke node yang sehat.
+
+## Cerita
+
+Kastilmu sekarang mau dibangun di awan (cloud) — server yang bisa muncul-hilang dalam
+hitungan menit lewat API. Gimana caranya Nginx tetap terpasang rapi tiap kali server baru lahir,
+dan gimana lalu lintas tetap terarah walau server-server itu terus berganti?
+
+## Konsep
+
+- **Tiga pola provisioning** server di cloud:
+  - *Provision at boot* — mulai dari image polos, install & config semua pas nyala (lambat, rawan error)
+  - *Fully baked* — semua udah ke-install pas image dibuat (boot cepat, tapi kurang fleksibel)
+  - *Partially baked* — software di-install di image, config environment-specific pas boot (kombinasi
+    terbaik: cepat DAN fleksibel)
+- **DNS-based load balancing** (mis. Route 53) = arahkan trafik ke banyak node Nginx aktif tanpa
+  butuh load balancer terpisah, sekaligus bisa health-check dan failover otomatis.
+- **NLB sandwich** = pola umum: Nginx di Auto Scaling group di belakang Network Load Balancer,
+  aplikasi juga di belakang NLB-nya sendiri — Nginx jadi "jantung" lalu lintas antar layer.
+
+## Mekanisme
+
+Kuncinya di POLA provisioning. "Partially baked": kamu buat image server (AMI) yang sudah berisi Nginx
+terpasang, tapi config spesifik-environment diisi saat boot lewat skrip — jadi boot cepat DAN fleksibel.
+Skrip boot itu men-template config, `nginx -t` untuk memastikan valid, lalu reload. Untuk trafik,
+DNS-based load balancing (mis. Route 53) rutin health-check tiap node; node yang gagal dicabut dari
+rotasi DNS otomatis, jadi trafik cuma mengalir ke node sehat tanpa load balancer terpisah.
+
+## Command
+
+Uji & terapkan config yang di-*bake* ke image server baru saat boot:
+
+```bash
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+- Pola umum di skrip *boot-time provisioning* (mis. AWS EC2 `UserData`): config sudah di-template
+  sesuai environment, lalu di-tes dan di-reload otomatis
+- Kalau `nginx -t` gagal, skrip provisioning HARUS berhenti — jangan lanjut boot dengan config rusak
+- Analoginya: sebelum kastil baru dibuka buat umum, cek dulu semua gerbang terpasang benar
+
+Cek node Nginx mana yang lagi sehat sebelum trafik diarahkan ke sana (simulasi health check):
+
+```bash
+curl -f -o /dev/null -s -w "%{http_code}\n" http://nginx-node.internal/health
+```
+
+- `-f` = curl gagal (exit code bukan 0) kalau HTTP status error — cocok dipakai skrip health check
+- Prinsip ini yang dipakai layanan kayak Route 53 buat keluarkan node yang gagal dari rotasi DNS
+- Analoginya: penjaga rutin keliling cek tiap pos, pos yang gak jawab dicoret dari daftar aktif
+
+**Kapan ini kepakai:**
+
+- Auto-scaling group nambah server Nginx baru otomatis → pola *partially baked* AMI + boot script
+  yang jalankan `nginx -t` + reload
+- Butuh high-availability TANPA load balancer tambahan → DNS-based routing dengan health check
+- Arsitektur microservices di cloud, Nginx jadi reverse proxy sentral antar layer → pola NLB sandwich
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "sudo nginx -t && sudo systemctl reload nginx", output: [
+      "nginx: configuration file /etc/nginx/nginx.conf test is successful",
+    ] },
+    { cmd: "curl -f -o /dev/null -s -w '%{http_code}\\n' http://nginx-node.internal/health", output: "200" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Lanjutkan boot server walau `nginx -t` gagal — server ikut rotasi dengan config rusak dan melayani
+  error; skrip provisioning HARUS berhenti kalau `nginx -t` gagal (`nginx -t && reload`)
+- Andalkan "provision at boot" murni (install semua dari nol saat nyala) untuk auto-scaling cepat —
+  lambat dan rawan gagal saat repo/jaringan bermasalah; pakai image "partially baked" yang Nginx-nya sudah terpasang
+
+## Referensi
+
+Sumber: **NGINX Cookbook** (Derek DeJonghe) — Bab 10 (Cloud Deployments): pola provisioning AMI
+(*provision-at-boot*/*fully baked*/*partially baked*), DNS-based load balancing (Route 53), dan
+pola arsitektur NLB sandwich.
+
+Selanjutnya: **Ruang Rapat** — setelah deploy ke cloud, kamu akan menjalankan Nginx di dalam kontainer.

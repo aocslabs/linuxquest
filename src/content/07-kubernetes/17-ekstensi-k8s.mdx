@@ -1,0 +1,130 @@
+## Konteks Masalah
+
+Objek bawaan Kubernetes (Pod, Service, Job) mencakup banyak kebutuhan umum — tapi tidak semuanya. Tim-mu
+mungkin punya konsep sendiri: "LoadTest", "Backup", "Database" yang ingin dikelola secara deklaratif
+lewat `kubectl` dan tunduk RBAC, persis seperti objek bawaan. Membangun sistem terpisah untuk itu berarti
+membuang semua kemudahan API Kubernetes. Selain itu, kadang kamu ingin menegakkan aturan pada SEMUA
+objek yang dibuat (mis. wajib punya label tertentu). Kubernetes menyediakan titik ekstensi resmi —
+CRD dan admission controller — untuk memperluas dirinya sendiri.
+
+## Cerita
+
+Kubernetes udah punya banyak objek bawaan — Pod, Service, Job, dll. Tapi kadang kamu butuh
+tipe objek yang SAMA SEKALI BARU, khusus buat kebutuhanmu sendiri. Kamu masuk **bengkel
+modifikasi** — tempat bikin peralatan armada custom lewat CustomResourceDefinition.
+
+## Konsep
+
+- **2 titik ekstensi utama** yang dibahas bab ini: **admission controller** (intersep &
+  boleh TOLAK/UBAH request SEBELUM objek ditulis ke storage) dan **CustomResourceDefinition
+  (CRD)** (nambah tipe OBJEK API yang SAMA SEKALI BARU).
+- Memperluas kluster BUTUH hak akses SANGAT TINGGI — jangan kasih ke user/kode sembarangan,
+  karena admission controller bisa lihat SEMUA objek yang dibuat (rawan disalahgunakan buat
+  curi Secret).
+- **CustomResourceDefinition (CRD)** = meta-resource — resource yang MENDEFINISIKAN resource
+  lain. Nama-nya HARUS format `<bentuk-jamak>.<api-group>` buat jamin keunikan.
+- Sekali CRD dibuat, sumber daya kustommu bisa dipakai PERSIS kayak objek bawaan: lewat
+  `kubectl`, tunduk RBAC, bisa di-namespace.
+- Kamu GAK WAJIB definisikan skema validasi buat CRD (walau bisa pakai OpenAPI/Swagger) —
+  buat validasi lebih ketat, pakai admission controller custom.
+
+## Mekanisme
+
+Saat sebuah request tiba di API server, ia melewati rantai **admission controller** SEBELUM objek
+ditulis ke etcd — di titik ini controller bisa menolak atau bahkan mengubah objek (mis. menyuntikkan
+sidecar). **CRD** bekerja beda: ia mendaftarkan tipe objek baru ke API server, jadi setelah CRD dibuat,
+API server tahu cara menyimpan & menyajikan resource `LoadTest`-mu — lengkap dengan dukungan `kubectl`,
+RBAC, dan namespace, tanpa kode server tambahan. Karena keduanya menyentuh jantung API (admission
+controller melihat SEMUA objek yang lewat, termasuk Secret), memperluas kluster butuh hak akses sangat
+tinggi dan harus diperlakukan sebagai risiko keamanan serius.
+
+## Command
+
+Definisikan CustomResourceDefinition buat resource baru `LoadTest`:
+
+```yaml
+apiVersion: apiextensions.k8s.io/v1beta1
+kind: CustomResourceDefinition
+metadata:
+  name: loadtests.beta.kuar.com
+spec:
+  group: beta.kuar.com
+  versions:
+    - name: v1
+      served: true
+      storage: true
+  scope: Namespaced
+  names:
+    plural: loadtests
+    singular: loadtest
+    kind: LoadTest
+    shortNames:
+      - lt
+```
+
+- Nama `metadata.name` WAJIB `<plural>.<group>` — di sini `loadtests.beta.kuar.com`
+- `storage: true` cuma boleh SATU versi; `shortNames` bikin alias singkat buat `kubectl`
+- Analoginya: daftarkan jenis peralatan baru ke katalog resmi bengkel, kasih nama & singkatan
+
+Terapkan CRD, lalu cek resource-nya (masih kosong, cuma TIPE-nya yang terdaftar):
+
+```bash
+kubectl create -f loadtest-crd.yaml
+kubectl get loadtests
+```
+
+- Sebelum CRD dibuat, `kubectl get loadtests` bakal ERROR (tipe belum dikenal)
+- Setelah CRD dibuat, `kubectl get loadtests` JALAN tapi masih kosong (belum ada instance)
+- Analoginya: katalog peralatan baru udah terdaftar, tapi gudangnya masih kosong
+
+Bikin INSTANCE dari resource custom itu:
+
+```yaml
+apiVersion: beta.kuar.com/v1
+kind: LoadTest
+metadata:
+  name: my-loadtest
+spec:
+  service: my-service
+  scheme: https
+  requestsPerSecond: 1000
+  paths:
+    - /index.html
+    - /login.html
+```
+
+- Ditulis & dipakai PERSIS kayak objek bawaan — `apiVersion` sesuai `group/version` dari CRD
+- Analoginya: pesan satu unit peralatan sesuai spesifikasi yang udah didaftarkan
+
+**Kapan ini kepakai:**
+
+- Butuh objek API custom buat workflow spesifik timmu (mis. "LoadTest", "Backup") → CRD
+- Mau otomatis nyisipin sidecar/validasi ke SEMUA Pod yang dibuat → admission controller
+- Sebelum instal ekstensi pihak ketiga → HATI-HATI, admission controller bisa akses SEMUA objek
+  termasuk Secret
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "kubectl create -f loadtest-crd.yaml", output: "customresourcedefinition.apiextensions.k8s.io/loadtests.beta.kuar.com created" },
+    { cmd: "kubectl get loadtests", output: "No resources found in default namespace." },
+    { cmd: "kubectl create -f loadtest.yaml", output: "loadtest.beta.kuar.com/my-loadtest created" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Memasang ekstensi/admission controller pihak ketiga tanpa memeriksanya — ia bisa melihat & mengubah
+  SEMUA objek (termasuk mencuri Secret); pasang hanya yang tepercaya dan pahami hak akses yang diberikan
+- Salah menamai CRD (bukan `<plural>.<group>`) atau menandai `storage: true` di lebih dari satu versi —
+  CRD ditolak atau berperilaku aneh; ikuti aturan penamaan & tandai tepat satu versi sebagai storage
+
+## Referensi
+
+Sumber: **Kubernetes: Up & Running** (Burns, Beda, Hightower, Evenson) — Bab 17 (Memperluas
+Kubernetes): admission controller vs CustomResourceDefinition, alur permintaan API, penamaan
+CRD (`<plural>.<group>`), dan pembuatan instance resource kustom.
+
+Selanjutnya: **Menara Komando Jarak Jauh** — kamu akan mengendalikan kluster lewat kode memakai
+client library Kubernetes.

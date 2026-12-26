@@ -1,0 +1,134 @@
+## Konteks Masalah
+
+Karena HCL deklaratif, membuat 3 server mirip berarti menyalin blok `resource` tiga kali — melelahkan
+dan gampang salah saat salah satu perlu diubah. Lebih rumit lagi kalau jumlahnya harus mengikuti sebuah
+daftar, atau sebuah resource cuma boleh ada di produksi, bukan di dev. Dan mengganti resource yang salah
+urutan (hapus dulu, baru bikin) bisa menyebabkan downtime. Kamu butuh "mantra" untuk perulangan &
+kondisi agar konfigurasi jadi dinamis, bukan tembok blok yang diduplikasi manual.
+
+## Cerita
+
+HCL itu bahasa **deklaratif** — kamu bilang APA yang kamu mau, bukan LANGKAH-langkah
+bikinnya. Masalahnya: gimana caranya bikin 3 server yang mirip tanpa copy-paste 3 blok
+`resource`? Gimana caranya bikin resource cuma muncul KALAU kondisi tertentu? Bab ini kasih
+kamu mantra buat itu.
+
+## Konsep
+
+- Terraform TIDAK PUNYA for-loop tradisional kayak bahasa pemrograman umum — tapi punya
+  primitif khusus buat perulangan & kondisi:
+  - **`count`** — meta-parameter tertua & paling sederhana, cuma tentukan BERAPA salinan
+    resource yang dibuat
+  - **`for_each`** — loop atas resource, blok inline, ATAU module, berdasarkan map/set
+  - **`for` expression** — loop atas list/map buat TRANSFORMASI data (bukan bikin resource)
+- **`count.index`** = indeks tiap "iterasi" (0, 1, 2, ...) — dipakai buat bikin tiap salinan resource
+  unik (mis. nama beda-beda).
+- **`create_before_destroy`** (lifecycle block) = trik zero-downtime deployment: bikin resource
+  BARU dulu, baru hapus yang LAMA — bukan sebaliknya.
+- **Ternary operator** (`kondisi ? nilai_true : nilai_false`) = cara Terraform bikin "if-statement"
+  buat konfigurasi resource secara kondisional.
+
+## Mekanisme
+
+Karena Terraform deklaratif, "loop"-nya bukan perulangan yang berjalan langkah-demi-langkah, melainkan
+meta-parameter yang memberitahu Terraform berapa banyak salinan sebuah resource harus ada. `count = 3`
+membuat tiga instance yang dilacak state sebagai `resource[0]`, `[1]`, `[2]`, dan `count.index` memberi
+tiap salinan pembeda. Bedanya `for_each` melacak salinan berdasarkan kunci (dari map/set), bukan indeks
+angka — lebih aman saat daftar berubah di tengah. Ternary hanyalah ekspresi nilai: ia memilih salah satu
+nilai berdasarkan kondisi, bukan menjalankan cabang kode. Dan `create_before_destroy` mengubah urutan
+penggantian resource — bikin yang baru dulu, baru bongkar yang lama — untuk menghindari downtime.
+
+## Command
+
+Bikin banyak salinan resource yang sama pakai `count`:
+
+```hcl
+resource "aws_iam_user" "example" {
+  count = 3
+  name  = "neo.${count.index}"
+}
+```
+
+- `count = 3` bikin 3 salinan; `count.index` (0, 1, 2) bikin tiap nama unik (`neo.0`, `neo.1`, `neo.2`)
+- Analoginya: cetak 3 bangunan kembar, tapi tiap satu dikasih nomor plat beda
+
+Bikin salinan resource dari daftar nilai kustom pakai `variable` + `count`:
+
+```hcl
+variable "user_names" {
+  type    = list(string)
+  default = ["neo", "trinity", "morpheus"]
+}
+
+resource "aws_iam_user" "example" {
+  count = length(var.user_names)
+  name  = var.user_names[count.index]
+}
+```
+
+- `length()` menghitung jumlah item; `var.user_names[count.index]` ambil nama sesuai indeks
+- Analoginya: daftar nama tamu, satu bangunan per nama di daftar
+
+Pastikan zero-downtime saat resource diganti (bikin baru dulu, baru bongkar lama):
+
+```hcl
+resource "aws_launch_configuration" "example" {
+  image_id = "ami-123456"
+
+  lifecycle {
+    create_before_destroy = true
+  }
+}
+```
+
+- Tanpa ini, Terraform default HAPUS DULU baru bikin baru — bisa bikin downtime
+- Analoginya: bangun rumah baru dulu sebelum keluarga pindah, jangan bongkar rumah lama duluan
+
+Konfigurasi kondisional pakai ternary (mirip if-statement):
+
+```hcl
+resource "aws_instance" "example" {
+  instance_type = var.is_production ? "m5.large" : "t2.micro"
+}
+```
+
+- `kondisi ? nilai_jika_benar : nilai_jika_salah`
+- Analoginya: pilih ukuran bangunan sesuai apakah ini kota produksi atau cuma latihan
+
+**Kapan ini kepakai:**
+
+- Butuh N salinan resource yang mirip (IAM user, server) → `count` atau `for_each`
+- Ganti konfigurasi resource TANPA downtime → `lifecycle { create_before_destroy = true }`
+- Konfigurasi beda tergantung environment (prod vs dev) → ternary operator
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "terraform plan", output: [
+      "# aws_iam_user.example[0] will be created",
+      "  + name = \"neo.0\"",
+      "# aws_iam_user.example[1] will be created",
+      "  + name = \"neo.1\"",
+      "# aws_iam_user.example[2] will be created",
+      "  + name = \"neo.2\"",
+      "Plan: 3 to add, 0 to change, 0 to destroy.",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Memakai `count` untuk daftar yang isinya bisa berubah di tengah — menghapus satu item menggeser
+  indeks semua yang lain, dan Terraform mengira banyak resource harus dibuat ulang; pakai `for_each` (berbasis kunci) untuk daftar yang dinamis
+- Mengganti resource tanpa `create_before_destroy` pada layanan yang harus selalu hidup — default-nya
+  hapus-dulu bikin downtime; tambahkan lifecycle itu untuk penggantian zero-downtime
+
+## Referensi
+
+Sumber: **Terraform: Up and Running** (Yevgeniy Brikman) — Chapter 5 (Terraform Tips and
+Tricks: Loops, If-Statements, Deployment, and Gotchas): `count`, `count.index`, `for_each`,
+`create_before_destroy`, dan ternary operator.
+
+Selanjutnya: **Peti Rahasia** — kamu akan belajar mengelola rahasia (password, kunci API) di
+Terraform dengan aman.

@@ -1,0 +1,70 @@
+## Konteks Masalah
+
+Semua teknik di bab-bab sebelumnya terdengar bagus di atas kertas — tapi apa buktinya benar-benar
+menyelamatkan sistem nyata? Bab ini menjawabnya lewat kisah studio film raksasa yang lumpuh total:
+tanpa kontrol versi, tanpa build, tanpa test, tanpa monitoring — daftar "anti-DevOps" lengkap. Cerita
+ini ada supaya kamu melihat prinsip yang kamu pelajari bekerja di dunia nyata, bukan cuma teori.
+
+## Cerita
+
+Perjalananmu di Bengkel Automasi hampir kelar. Sebelum lulus, dengar dulu **cerita veteran** —
+kisah nyata studio film raksasa yang lumpuh total karena sistemnya berantakan, dan gimana
+prinsip DevOps yang udah kamu pelajari benar-benar menyelamatkannya.
+
+## Konsep
+
+- **Efek Dunning-Kruger**: bias kognitif di mana orang menilai kemampuannya lebih tinggi dari
+  kenyataan (survei StackOverflow 2019: 70% developer merasa DI ATAS rata-rata — mustahil
+  secara statistik). Pelajarannya: **jangan percaya kognisi manusia, percayalah pada otomasi**.
+- Studi kasus studio film: sistem lumpuh total karena TIDAK ADA kontrol versi, TIDAK ADA
+  sistem build, TIDAK ADA pengujian, fungsi 1000+ baris, TIDAK ADA monitoring — daftar
+  "anti-DevOps" lengkap.
+- Solusinya BUKAN satu solusi ajaib — tapi **satu hal yang benar, dikerjakan satu per satu**:
+  pasang CI + load testing di staging duluan, baru masalah lain kelihatan jelas.
+- Studi kasus health-check yang JUSTRU bikin masalah: kode pemeriksaan (ORM buatan sendiri)
+  menghasilkan query SQL yang tumbuh EKSPONENSIAL — ditemukan justru LEWAT monitoring
+  yang mereka pasang. Ironi: alat yang dibuat untuk mendeteksi masalah, MEMBONGKAR masalah
+  yang lebih dalam.
+- Setelah kode masuk kontrol versi + strategi deployment berbasis branch + linting/testing di
+  tiap check-in → visibilitas masalah kinerja meningkat DRAMATIS, solusi jadi jelas.
+
+**Urutan pemulihan studio film (studi kasus, urut sesuai cerita):**
+
+1. Setup CI + load testing otomatis di staging (langkah pertama, paling berdampak)
+2. Ditemukan bug: health-check harian bikin query SQL tumbuh eksponensial → diperbaiki
+3. Load testing mengungkap: versi MySQL lama bikin database macet di beban kecil → upgrade
+4. Kode masuk version control + branching strategy + linting/testing tiap check-in
+5. Masalah performa di lokasi remote didiagnosis via analisis log IP range yang presisi
+
+**Kapan pelajaran ini kepakai:**
+
+- Sistem legacy tanpa test/versioning yang tiba-tiba krisis → jangan panik, benerin SATU hal
+  dulu (biasanya: pasang CI), baru lanjut ke masalah berikutnya yang jadi kelihatan
+  
+- Yakin banget kode sendiri "pasti benar" tanpa bukti → ingat Dunning-Kruger, percaya
+  otomasi/test, bukan keyakinan pribadi
+- Monitoring baru dipasang justru MEMICU insiden baru → itu wajar, artinya monitoring-mu
+  bekerja, bongkar akar masalahnya (seperti kasus ORM eksponensial di atas)
+
+## Mekanisme
+
+Bab ini kumpulan kisah & wawancara, jadi tidak ada mekanisme perintah teknis di sini — "mekanisme"-nya
+justru bersifat organisasi: pola pemulihan yang berulang di tiap kasus adalah memperbaiki SATU hal
+paling berdampak dulu (biasanya memasang CI + load testing), yang lalu membuat masalah-masalah
+tersembunyi lain menjadi terlihat, satu per satu, sampai sistem pulih.
+
+## Jebakan Umum
+
+- Mencoba membenahi sistem kacau dengan memperbaiki segalanya sekaligus — malah kewalahan dan tak ada
+  yang tuntas; benahi satu hal paling berdampak dulu (biasanya CI), baru masalah berikutnya kelihatan jelas
+- Percaya penuh pada keyakinan diri "kodeku pasti benar" tanpa bukti — ingat efek Dunning-Kruger;
+  percayalah pada otomasi & test, bukan perasaan
+
+## Referensi
+
+Sumber: **Python for DevOps** (Noah Gift dkk) — Bab 16 (Kisah-kisah dan Wawancara DevOps):
+Efek Dunning-Kruger, studi kasus pemulihan studio film (CI, load testing, kontrol versi,
+linting/testing per check-in), dan kasus bug health-check yang menghasilkan query eksponensial.
+
+Selanjutnya: **BOSS FIGHT — Bengkel Automasi** — uji seluruh ilmu Python & automasimu (16 bab) di
+boss untuk membuka Area 6 (Pelabuhan Container).

@@ -1,0 +1,70 @@
+## Konteks Masalah
+
+Kamu selesai mengerjakan fitur di branch-mu, tapi langsung menggabungkannya ke `main` tanpa ditinjau
+siapa pun itu berisiko — bug bisa lolos, dan gak ada catatan diskusi kenapa perubahan itu dibuat. Di
+tim, kamu butuh rekan meninjau kodemu DULU sebelum masuk ke jalur utama. Tapi gak semua reviewer jago
+Git untuk menarik & memeriksa branch-mu manual. Kamu butuh cara mengajukan perubahan yang bisa ditinjau siapa saja lewat web.
+
+## Cerita
+
+Ini bab terakhir perjalananmu di Perpustakaan Git. Kamu udah bisa commit, branch, remote, merge,
+sampai rebase — tinggal satu potongan puzzle lagi: gimana caranya editor (rekan tim) meninjau
+naskahmu SEBELUM masuk ke buku utama, tanpa mereka harus jago Git sama sekali. Jawabannya: **Pull
+Request**.
+
+## Konsep
+
+- **Pull Request (PR)** = usulan resmi untuk menggabungkan sebuah branch ke branch lain, dikelola
+  lewat antarmuka WEB layanan hosting — bukan lewat perintah Git.
+- PR punya fitur **komentar**: rekan bisa kasih catatan di baris tertentu, mulai diskusi, tanpa
+  perlu tahu cara pakai Git sama sekali.
+- Meski namanya mengandung kata "pull", **PR TIDAK ADA HUBUNGANNYA langsung dengan perintah
+  `git pull`** — ini murni istilah/fitur di layanan hosting.
+- Push commit baru ke branch yang sedang di-PR akan OTOMATIS memperbarui PR itu juga — gak perlu
+  bikin PR baru tiap kali ada perbaikan.
+- Default kebanyakan layanan hosting: PR digabung dengan opsi **non-fast-forward** — artinya
+  SELALU dibuat commit penggabungan khusus, meski sebenarnya bisa fast-forward, supaya jelas
+  terlihat di riwayat kapan & di mana PR itu digabung.
+
+## Mekanisme
+
+Pull Request adalah fitur LAYANAN HOSTING (GitHub/GitLab/Bitbucket), bukan perintah Git — makanya gak
+ada `git pull-request`. Alurnya: kamu push branch-mu ke remote, lalu di web membuat PR yang "mengusulkan"
+menggabungkan branch itu ke `main`. Layanan hosting menampilkan diff perubahanmu dan membiarkan rekan
+berkomentar per baris, tanpa perlu clone. Yang praktis: tiap kali kamu push commit baru ke branch itu,
+PR-nya OTOMATIS ter-update — jadi perbaikan setelah review gak perlu bikin PR baru.
+
+## Command
+
+Bab ini murni tentang alur kerja & fitur UI layanan hosting — gak ada perintah Git baru yang
+diperkenalkan. Yang perlu kamu ingat adalah URUTAN alurnya, memakai perintah-perintah yang SUDAH
+kamu kuasai dari bab-bab sebelumnya:
+
+1. Kerjakan fitur di branch sendiri, commit seperti biasa (Bab 3)
+2. `git push` branch itu ke remote (Bab 7) — ini yang membuat branch-nya muncul di layanan hosting
+3. Buka situs layanan hosting, buat Pull Request dari branch itu ke `main`
+4. Rekan tim meninjau & kasih komentar lewat web, kamu baca & diskusi di sana
+5. Ada masukan? Perbaiki di lokal, commit lagi, `git push` lagi — PR otomatis ter-update
+6. Setelah disetujui, PR digabung (biasanya lewat tombol di web, non-fast-forward)
+
+**Kapan ini kepakai:**
+
+- Kontribusi ke proyek tim/open-source → SELALU lewat branch + PR, jangan langsung push ke `main`
+- Editor/reviewer belum jago Git → PR tetap bisa mereka tinjau lewat web, tanpa clone sama sekali
+- Ada perbaikan setelah review → cukup push commit baru ke branch yang sama, PR ikut ter-update
+
+## Jebakan Umum
+
+- Kira "Pull Request" berhubungan dengan perintah `git pull` — sama sekali tidak; PR adalah fitur
+  web layanan hosting, `git pull` adalah perintah menarik update. Jangan tertukar.
+- Bikin PR baru tiap kali ada perbaikan setelah review — gak perlu; cukup push commit baru ke branch
+  yang sama, PR yang ada otomatis ter-update
+
+## Referensi
+
+Sumber: **Learning Git** (Anna Skoulikari) — Bab 12 (Permintaan Penarikan/Permintaan Penyatuan):
+kegunaan Pull Request, fitur komentar & review lewat UI, catatan bahwa PR tidak terkait langsung
+dengan `git pull`, serta penggabungan PR dengan opsi non-fast-forward.
+
+Selanjutnya: **BOSS FIGHT — Perpustakaan Git** — uji seluruh alur Git-mu (12 bab) di boss untuk
+membuka Area 5 (Bengkel Automasi).

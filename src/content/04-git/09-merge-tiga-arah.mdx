@@ -1,0 +1,98 @@
+## Konteks Masalah
+
+Kamu dan rekan tim sama-sama mengedit proyek: kamu bikin commit lokal, mereka push commit ke remote.
+Kini riwayat lokal dan remote sudah bercabang berbeda — kalau kamu asal timpa, kerja salah satu hilang.
+Selain itu, mengetik `git fetch` lalu `git merge origin/main` lengkap tiap kali mau sinkron itu
+melelahkan. Kamu butuh cara menggabungkan dua jalur yang sama-sama maju dengan aman, dalam satu perintah singkat.
+
+## Cerita
+
+Tiap kali mau ambil update tim, capek juga kalau harus sebut nama remote & branch lengkap terus.
+Sekarang saatnya kasih tau Git: "branch lokalku ini, tolong otomatis lacak branch remote itu" —
+biar tinggal satu perintah pendek buat sinkron.
+
+## Konsep
+
+- **Upstream branch** = branch remote yang "dilacak" oleh branch lokalmu. Sekali diatur, Git tahu
+  ke mana harus fetch/push tanpa kamu sebut lagi.
+- **Pull** = gabungan dari `fetch` (ambil update) + `merge` (gabungkan) dalam satu perintah.
+- Proses penggabungan otomatis di balik `git pull` sering disebut **three-way merge** — Git
+  membandingkan TIGA titik: commit lokal terakhir, commit remote terbaru, dan leluhur (ancestor)
+  bersama keduanya, untuk memutuskan cara menggabungkan.
+
+## Mekanisme
+
+Saat lokal dan remote sama-sama punya commit baru, Git gak bisa cuma "geser maju" — dia melakukan
+three-way merge: membandingkan TIGA titik, yaitu commit terakhirmu, commit terbaru remote, dan
+leluhur bersama keduanya. Dari perbandingan itu Git menyatukan perubahan kedua sisi jadi satu commit
+gabungan. `git pull` cuma pembungkus: dia menjalankan `fetch` (ambil) lalu `merge` (gabung) otomatis.
+Mengatur upstream (`-u`) sekali membuat Git ingat tujuan, jadi cukup `git pull` tanpa argumen berikutnya.
+
+## Command
+
+Atur branch lokal supaya melacak branch remote tertentu:
+
+```bash
+git branch -u origin/main
+```
+
+- `-u` (upstream) = tetapkan `origin/main` sebagai branch yang dilacak oleh branch lokal aktif
+- Setelah ini, `git pull`/`git push` tanpa argumen otomatis tahu tujuannya
+- Analoginya: sambungkan rak lokalmu langsung ke rak tertentu di perpustakaan pusat
+
+Ambil DAN gabungkan update dari remote tertentu, sekali jalan:
+
+```bash
+git pull origin main
+```
+
+- Sama dengan `git fetch origin` + `git merge origin/main`, tapi satu perintah
+- Git otomatis melakukan three-way merge di belakang layar
+- Analoginya: minta kurir ambil halaman terbaru DAN langsung tempel ke bukumu
+
+Ambil dan gabungkan dari upstream yang sudah diatur (tanpa sebut nama lagi):
+
+```bash
+git pull
+```
+
+- Kalau branch lokal sudah punya upstream (lewat `-u` di atas), cukup `git pull` saja
+- Analoginya: karena rakmu sudah tersambung ke rak tertentu, cukup bilang "ambilkan update" tanpa
+  sebut alamat lengkap lagi
+
+**Kapan ini kepakai:**
+
+- Baru selesai clone atau bikin branch baru dari remote → set upstream sekali dengan `-u`
+- Kerja tim tiap hari, mau update kerjaan → `git pull` (setelah upstream diatur)
+- Belum ada upstream yang diatur / mau eksplisit → `git pull origin main` sebut lengkap
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "git branch -u origin/main", output: "Branch 'main' set up to track remote branch 'main' from 'origin'." },
+    { cmd: "git pull", output: [
+      "From https://github.com/user/proyek-rainbow",
+      " * branch            main       -> FETCH_HEAD",
+      "Merge made by the 'ort' strategy.",
+      " README.md | 3 +++",
+      " 1 file changed, 3 insertions(+)",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Jalankan `git pull` saat masih ada perubahan lokal belum di-commit — merge bisa gagal atau menimpa;
+  commit dulu (atau stash) perubahanmu sebelum pull
+- Kira setiap `git pull` selalu mulus — kalau kamu dan remote mengedit BARIS yang sama, muncul konflik
+  merge yang harus diselesaikan manual (dibahas di misi berikutnya)
+
+## Referensi
+
+Sumber: **Learning Git** (Anna Skoulikari) — Bab 9 (Penggabungan Tiga Arah): `git branch -u
+<nama_singkat>/<nama_cabang>`, `git pull <nama_singkat> <nama_cabang>`, `git pull`, dan konsep
+three-way merge di balik proses pull.
+
+Selanjutnya: **Benang Kusut** — three-way merge kadang menghasilkan konflik; kamu akan belajar
+menyelesaikannya.

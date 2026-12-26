@@ -1,0 +1,115 @@
+## Konteks Masalah
+
+Situsmu terasa lambat karena browser harus membuka banyak koneksi terpisah buat mengambil tiap file
+(CSS, JS, gambar) — dan di HTTP/1.1, request-request itu antre satu-satu per koneksi. Halaman modern
+punya puluhan aset, jadi antrean ini bikin loading tersendat. Kamu butuh cara mengalirkan banyak
+request/response sekaligus lewat satu koneksi — dan itu cuma perlu satu baris config kalau kamu tahu caranya.
+
+## Cerita
+
+Jalan raya lama (HTTP/1.1) cuma bisa lewatin satu kereta per rel dalam satu waktu. **HTTP/2**
+ngubah itu total — satu koneksi TCP bisa bawa BANYAK request/response sekaligus tanpa antre
+(*multiplexing*), plus header di-kompres biar lebih ringkas. Kastilmu bisa buka jalur ini dengan
+satu baris config.
+
+## Konsep
+
+- **Multiplexing** = banyak request+response jalan BARENGAN di satu koneksi TCP, gak perlu antre
+  satu-satu kayak HTTP/1.1.
+- HTTP/2 secara teknis gak WAJIB TLS, tapi kebanyakan browser cuma dukung HTTP/2 lewat koneksi
+  terenkripsi — praktiknya selalu dipasangkan sama HTTPS.
+- **gRPC** = protokol RPC dari Google yang jalan DI ATAS HTTP/2 — Nginx bisa jadi proxy/load
+  balancer buat panggilan gRPC juga, gak cuma HTTP biasa.
+
+## Mekanisme
+
+HTTP/1.1 mengirim request satu per satu per koneksi — kalau satu lambat, sisanya antre di belakang
+(head-of-line blocking). HTTP/2 memultipleks: banyak request+response mengalir BARENGAN dalam satu
+koneksi TCP, plus header-nya dikompresi. Nginx mengaktifkannya cukup dengan menambah parameter `http2`
+di directive `listen` yang sudah pakai `ssl`. Karena gRPC berjalan DI ATAS HTTP/2, Nginx yang sama
+juga bisa jadi proxy/load balancer buat panggilan gRPC lewat `grpc_pass`.
+
+## Command
+
+Aktifkan HTTP/2 di server block:
+
+```nginx
+server {
+    listen 443 ssl http2 default_server;
+    ssl_certificate    server.crt;
+    ssl_certificate_key server.key;
+}
+```
+
+- Cukup tambahin parameter `http2` di directive `listen` yang udah pakai `ssl`
+- Analoginya: buka jalur tol multi-lajur di gerbang yang sama, gak perlu bangun gerbang baru
+
+Teruskan panggilan gRPC ke backend:
+
+```nginx
+server {
+    listen 80 http2;
+    location / {
+        grpc_pass grpc://backend.local:50051;
+    }
+}
+```
+
+- `grpc_pass` = versi khusus `proxy_pass` buat komunikasi gRPC
+- `grpc://` = ke backend tanpa enkripsi; `grpcs://` = enkripsi end-to-end sampai ke backend
+- Analoginya: jalur ekspres khusus buat kurir cepat (gRPC), beda dari jalur tamu biasa (HTTP)
+
+Rutekan gRPC ke service berbeda berdasarkan path:
+
+```nginx
+location /mypackage.service1 {
+    grpc_pass grpc://$grpc_service1;
+}
+location /mypackage.service2 {
+    grpc_pass grpc://$grpc_service2;
+}
+location / {
+    root /usr/share/nginx/html;
+}
+```
+
+- Satu endpoint HTTP/2 bisa layani BANYAK service gRPC berbeda sekaligus, dipisah per `location`
+- `location /` tetap bisa layani konten statis biasa di endpoint yang sama
+- Analoginya: satu gerbang kastil, tapi lorong dalamnya bercabang ke ruangan berbeda sesuai tujuan
+
+Verifikasi setup HTTP/2-mu sudah benar:
+
+- Buku menyarankan dua cara: pasang plugin indikator HTTP/2 di browser Chrome/Firefox, ATAU cek
+  lewat command-line pakai utilitas **`nghttp`**
+- Analoginya: minta petugas gerbang tunjukkan cap "jalur cepat" di tiket, bukan cuma percaya
+  omongan
+
+**Kapan ini kepakai:**
+
+- Situs modern yang mau performa loading lebih cepat → aktifkan HTTP/2 di semua server block HTTPS
+- Microservices internal pakai gRPC → Nginx sebagai gateway/load balancer di depannya
+- Satu domain melayani REST API biasa DAN gRPC sekaligus → pisah lewat `location`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "sudo nginx -t", output: "nginx: configuration file /etc/nginx/nginx.conf test is successful" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Aktifkan `http2` tanpa TLS lalu heran browser gak pakai HTTP/2 — kebanyakan browser cuma dukung
+  HTTP/2 lewat koneksi terenkripsi; praktiknya HTTP/2 selalu dipasangkan dengan HTTPS
+- Verifikasi HTTP/2 cuma dengan "rasanya lebih cepat" — pakai plugin indikator HTTP/2 di browser atau
+  utilitas `nghttp` buat memastikan koneksinya benar-benar HTTP/2, bukan cuma asumsi
+
+## Referensi
+
+Sumber: **NGINX Cookbook** (Derek DeJonghe) — Bab 8 (HTTP/2): mengaktifkan `http2` di `listen`,
+`grpc_pass`/`grpcs_pass`, routing gRPC berdasarkan `location`, dan verifikasi lewat plugin browser
+atau utilitas `nghttp`.
+
+Selanjutnya: **Gudang Senjata** — setelah HTTP/2, kamu akan menyajikan streaming media (video)
+secara efisien.

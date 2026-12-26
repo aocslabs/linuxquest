@@ -1,0 +1,72 @@
+## Konteks Masalah
+
+Sistem sering dibangun dengan login seadanya, sesi yang tak dikelola benar, dan privasi sebagai fitur
+"nanti" — lalu retak saat pengguna bertambah: akun dibajak lewat session hijacking, kontrol "siapa boleh
+akses apa" ternyata longgar, atau data pribadi bocor karena tak pernah dirancang untuk dilindungi. Menempel
+perbaikan setelah menara berdiri itu rapuh dan mahal. Bab ini lewat studi kasus menunjukkan bagaimana
+keamanan & privasi diterapkan sejak fondasi pertama — Privacy by Design, bukan tambalan belakangan.
+
+## Cerita
+
+Menara yang dibangun tanpa fondasi kuat gampang roboh. Bab ini lewat studi kasus nunjukin
+gimana keamanan dan privasi HARUS dipikirkan sejak fondasi pertama sistem dibangun — bukan
+ditempel setelah menara sudah berdiri.
+
+## Konsep
+
+- **Tinjauan arsitektur yang aman** — studi kasus dimulai dari mereview arsitektur sistem
+  secara menyeluruh, bukan cuma potongan kecil.
+- **Otentikasi & otorisasi** — dua hal yang sering ketuker: otentikasi = "kamu siapa?",
+  otorisasi = "kamu boleh ngapain?" — studi kasus ini nunjukin implementasi keduanya secara
+  konkret.
+- **Manajemen sesi (session management)** — sesi login yang gak dikelola benar bisa jadi
+  celah (session hijacking, fixation).
+- **Keamanan input/output data** — validasi di titik masuk DAN keluar, karena data yang
+  "aman" masuk bisa jadi berbahaya kalau ditampilkan/dikirim ke tempat yang salah.
+- **Privasi sejak awal (Privacy by Design)** — prinsip merancang sistem dengan privasi
+  sebagai default, bukan fitur tambahan yang dipasang belakangan.
+- **Manajemen komponen pihak ketiga** — studi kasus ini juga nyorotin risiko dari
+  library/dependency eksternal yang dipakai sistem.
+
+## Mekanisme
+
+Studi kasus ini menunjukkan lapisan pertahanan bekerja bersama, dimulai dari membedakan dua hal yang
+sering tertukar: **otentikasi** ("kamu siapa?") dan **otorisasi** ("kamu boleh apa?") — sistem yang kuat
+di satu tapi lemah di yang lain tetap bobol (login benar tapi bisa mengakses data orang lain). **Manajemen
+sesi** menjaga identitas tetap terverifikasi setelah login; kalau token sesi bisa dicuri/dipalsukan
+(hijacking/fixation), otentikasi awal jadi sia-sia. **Validasi input/output** menutup jalur data
+berbahaya di kedua arah. Dan **Privacy by Design** berarti privasi jadi pengaturan DEFAULT — data pribadi
+dilindungi tanpa pengguna harus mengaktifkannya — sehingga perlindungan tak bergantung pada tindakan manual belakangan.
+
+## Command
+
+Bab ini adalah studi kasus naratif — tidak ada tool/perintah teknis baru yang diperkenalkan
+di sini (prinsip-prinsipnya sudah dibahas di Bab 6 dan 7). Yang perlu kamu bawa:
+
+- Privacy by Design berarti privasi jadi PENGATURAN DEFAULT sistem, pengguna gak perlu
+  "mengaktifkan" privasi secara manual
+- Otentikasi dan otorisasi adalah dua lapis pertahanan BERBEDA — sistem yang cuma kuat di
+  satu sisi tetap rentan
+
+**Kapan ini kepakai:**
+
+- Merancang sistem baru yang menyimpan data pengguna → terapkan Privacy by Design sejak
+  hari pertama, bukan setelah ada komplain
+- Sistem sudah punya login tapi kontrol "siapa boleh akses apa" masih longgar → itu gap
+  otorisasi, bukan otentikasi
+
+## Jebakan Umum
+
+- Menganggap login yang benar sudah cukup dan mengabaikan otorisasi — pengguna terautentikasi tetap
+  bisa mengakses data yang bukan haknya; terapkan kontrol "siapa boleh apa" terpisah dari "kamu siapa"
+- Menambahkan privasi sebagai fitur opsional yang harus diaktifkan pengguna — mayoritas tak pernah
+  mengaktifkannya dan data tetap terbuka; jadikan privasi default (Privacy by Design) sejak awal
+
+## Referensi
+
+Sumber: **Hands-On Security in DevOps** (Tony Hsu) — Bab 9 (Studi Kasus - Keamanan dan
+Privasi sejak Awal): tinjauan arsitektur aman, otentikasi & otorisasi, manajemen sesi,
+keamanan input/output, Privacy by Design, dan manajemen komponen pihak ketiga.
+
+Selanjutnya: **Rencana Uji Tanding** — kamu akan menyusun rencana pengujian keamanan yang
+sistematis sebelum menembak sistem sungguhan.

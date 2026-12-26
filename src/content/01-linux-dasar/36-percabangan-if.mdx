@@ -1,0 +1,121 @@
+## Konteks Masalah
+
+Script deploy-mu jalan lurus tanpa mikir — dia menghapus folder walau backup-nya belum ada, atau
+deploy ke produksi walau branch-nya salah. Sekali dijalankan di kondisi yang keliru, kerusakannya
+nyata. Script yang cuma mengeksekusi satu jalur tanpa memeriksa keadaan itu berbahaya. Kamu butuh
+kemampuan mengambil KEPUTUSAN: cek dulu kondisinya, baru bertindak sesuai situasi.
+
+## Cerita
+
+Perjalananmu sampai di sebuah **persimpangan jalan**. Robotmu harus bisa memutuskan: kalau
+kondisi A, lakukan ini; kalau tidak, lakukan itu. Inilah kekuatan pertama yang membuat script
+terasa "pintar" — bukan cuma mengeksekusi satu jalur lurus.
+
+## Konsep
+
+**Percabangan** memungkinkan script mengambil keputusan. Struktur dasarnya `if`/`then`/`else`/`fi`.
+Kondisi biasanya diuji dengan `[ ]` (atau `[[ ]]` versi bash yang lebih fleksibel) — hasilnya
+selalu berupa **status keluar** (0 = benar/sukses, bukan-0 = salah/gagal).
+
+## Mekanisme
+
+`if` di bash bekerja lewat KODE STATUS, bukan "true/false" seperti bahasa lain. Perintah `[ ... ]`
+sebenarnya sebuah program uji yang menghasilkan status keluar: 0 kalau kondisinya benar, bukan-0
+kalau salah. `if` cuma memeriksa status itu — kalau 0, jalankan blok `then`; kalau bukan, ke `else`.
+Itu sebabnya kamu bisa memakai perintah APA PUN sebagai kondisi, bukan cuma `[ ]` — `if` peduli pada
+sukses/gagalnya, bukan output-nya.
+
+## Command
+
+Percabangan sederhana:
+
+```bash
+if [ -f "config.txt" ]; then
+  echo "File ada"
+fi
+```
+
+- `-f` menguji apakah sebuah path adalah file biasa yang ada
+- Analoginya: robot mengecek dulu, baru bertindak kalau syaratnya terpenuhi
+
+Tambahkan jalur alternatif dengan `else`:
+
+```bash
+if [ -f "config.txt" ]; then
+  echo "File ada"
+else
+  echo "File tidak ada"
+fi
+```
+
+- Kalau kondisi salah, jalur `else` yang dijalankan
+- Analoginya: dua persimpangan jalan — kiri kalau A, kanan kalau bukan A
+
+Banyak kemungkinan dengan `elif`:
+
+```bash
+if [ "$SKOR" -ge 90 ]; then
+  echo "Sempurna"
+elif [ "$SKOR" -ge 60 ]; then
+  echo "Lulus"
+else
+  echo "Gagal"
+fi
+```
+
+- `elif` = "kalau bukan itu, coba cek ini" — bisa disambung berkali-kali
+- `-ge` = *greater or equal*, uji perbandingan angka
+- Analoginya: tiga persimpangan berurutan, tergantung tingkat pencapaian
+
+Gabungkan beberapa kondisi dengan AND/OR:
+
+```bash
+if [ -f "app.js" ] && [ -x "app.js" ]; then
+  echo "File ada dan bisa dijalankan"
+fi
+```
+
+- `&&` = DAN (keduanya harus benar); `||` = ATAU (salah satu cukup)
+- Analoginya: gerbang cuma terbuka kalau dua syarat sekaligus terpenuhi
+
+Uji apakah dua string sama persis:
+
+```bash
+if [ "$MODE" = "produksi" ]; then
+  echo "Mode produksi aktif"
+fi
+```
+
+- `=` membandingkan string (bukan `==` seperti bahasa lain, walau `[[ ]]` mengizinkan `==`)
+- Analoginya: cocokkan kata sandi persis huruf demi huruf
+
+**Kapan ini kepakai:**
+
+- Deploy script yang cuma jalan kalau branch-nya `main` → `if [ "$BRANCH" = "main" ]`
+- Cek file config ada sebelum dipakai, biar script gak error di tengah jalan
+- Validasi input sebelum melanjutkan proses berikutnya
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "if [ -f config.txt ]; then echo \"File ada\"; else echo \"File tidak ada\"; fi", output: "File tidak ada" },
+    { cmd: "touch config.txt" },
+    { cmd: "if [ -f config.txt ]; then echo \"File ada\"; fi", output: "File ada" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Lupa spasi di dalam `[ ]` (`[$x = "y"]` bukan `[ "$x" = "y" ]`) — `[` itu perintah, butuh spasi di
+  kiri-kanan tiap operan; tanpanya bash error atau berperilaku aneh
+- Lupa mengutip variabel dalam uji (`[ $file = "x" ]`) — kalau `$file` kosong atau ada spasi, ujinya
+  pecah; selalu `[ "$file" = "x" ]` dengan kutip ganda
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 27 (Pengendalian Alur: Percabangan
+dengan `if`): `if`/`then`/`elif`/`else`/`fi`, uji kondisi `[ ]`, dan operator `&&`/`||`.
+
+Selanjutnya: **Dengar Bisikan** — setelah script bisa memutuskan, kamu akan membuatnya menerima input
+dari pengguna (`read`).

@@ -1,0 +1,127 @@
+## Konteks Masalah
+
+Workflow-mu tak berjalan di awan abstrak — ia butuh mesin nyata dengan OS, tools, dan sumber daya.
+Kalau kamu tak paham runner, kamu bisa kaget: build gagal karena OS-nya tak punya tool yang kamu kira
+ada, atau tagihan membengkak karena diam-diam menjalankan banyak job macOS yang 10x lebih mahal dari
+Linux, atau "ubuntu-latest" ternyata bukan versi Ubuntu terbaru yang kamu harapkan. Bab ini menjelaskan
+di mana job-mu sebenarnya berjalan dan bagaimana memilih & menyiapkan mesinnya.
+
+## Cerita
+
+Workflow butuh tempat SUNGGUHAN buat jalanin pekerjaannya — mesin fisik atau virtual yang
+disebut **runner**. Ada dua opsi: pinjam mesin GitHub, atau bangun mesinmu sendiri.
+
+## Konsep
+
+- **Runner** = sistem (VM/fisik) yang dikonfigurasi buat berinteraksi dengan control plane
+  Actions dan mengeksekusi job.
+- **Runner hosted GitHub** = VM baru yang GitHub sediakan otomatis (Ubuntu, Windows Server,
+  atau macOS) — GitHub yang urus update & maintenance-nya.
+- Label `-latest` (mis. `ubuntu-latest`) = versi PRODUKSI stabil terbaru yang didukung GitHub —
+  BUKAN selalu versi terbaru dari vendor OS itu sendiri.
+- **Biaya non-Linux lebih mahal**: Windows 2x, macOS 10x dibanding Ubuntu untuk durasi yang
+  sama.
+- Kamu bisa lihat detail software bawaan tiap image runner lewat log workflow → "Set up job" →
+  "Runner Image" → "Included Software".
+
+## Mekanisme
+
+Saat sebuah job dimulai, GitHub menyiapkan runner sesuai `runs-on`-mu: untuk runner hosted, itu VM baru
+& bersih (Ubuntu/Windows/macOS) yang sudah terpasang banyak tool umum, dijalankan sekali lalu dibuang.
+Karena mesinnya segar tiap kali, apa pun yang kamu install harus dilakukan di dalam job — persis seperti
+mengetik `apt-get install` di terminal Ubuntu biasa. Label `-latest` menunjuk versi PRODUKSI stabil
+yang GitHub dukung, bukan selalu rilis terbaru vendor OS. Biaya dihitung dari menit runner, dan karena
+VM Windows/macOS lebih mahal disediakan, GitHub menagihnya berlipat (2x/10x) dibanding Linux untuk durasi yang sama.
+
+## Command
+
+Deklarasikan runner hosted GitHub paling umum (Ubuntu terbaru):
+
+```yaml
+jobs:
+  build:
+    runs-on: ubuntu-latest
+```
+
+- Cukup satu baris, GitHub yang urus penyiapan VM-nya
+- Analoginya: pinjam mesin dari gudang pusat, gak perlu rawat sendiri
+
+Tentukan versi OS spesifik (kalau butuh, bukan sekadar "latest"):
+
+```yaml
+runs-on: ubuntu-22.04
+```
+
+- Berguna kalau butuh versi OS pasti, TAPI hati-hati: label versi tertentu kadang merujuk ke versi
+  beta yang gak didukung penuh
+- Analoginya: minta model mesin spesifik, bukan sekadar "yang terbaru"
+
+Tambah software tambahan ke runner Linux di tengah job:
+
+```yaml
+jobs:
+  update-env:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install Package
+        run: |
+          sudo apt-get update
+          sudo apt-get install <nama-paket>
+```
+
+- Sama seperti kamu install paket manual di terminal Ubuntu biasa
+- Analoginya: tambah alat ke gudang mesin sebelum mulai kerja
+
+Tambah software tambahan ke runner macOS pakai Brew:
+
+```yaml
+jobs:
+  update-env:
+    runs-on: macos-latest
+    steps:
+      - name: Install tree
+        run: |
+          brew update
+          brew install --cask <nama-paket>
+```
+
+- Sama polanya, cuma package manager beda (Brew di macOS)
+- Analoginya: gudang mesin versi macOS, alat dipasang lewat Brew
+
+**Kapan ini kepakai:**
+
+- Proyek biasa, gak butuh setup khusus → `runs-on: ubuntu-latest` paling hemat & simpel
+- Butuh test lintas platform (mis. app desktop) → tambah job `runs-on: windows-latest` /
+  `macos-latest`
+- Dependency spesifik belum ada di image runner default → install manual lewat `run:` di awal job
+- Sadar biaya makin mahal buat non-Linux → pertimbangkan minimalkan job Windows/macOS
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "cat .github/workflows/ci.yml", output: [
+      "jobs:",
+      "  build:",
+      "    runs-on: ubuntu-latest",
+      "    steps:",
+      "      - run: sudo apt-get install -y tree",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Menjalankan job Windows/macOS tanpa perlu — biaya menitnya 2x/10x Linux dan cepat menghabiskan jatah;
+  pakai `ubuntu-latest` untuk yang tak butuh platform khusus
+- Mengira apa yang kamu install di satu step bertahan ke job lain — tiap job dapat runner segar yang
+  dibuang setelah selesai; install ulang di tiap job (atau simpan lewat cache/artefak)
+
+## Referensi
+
+Sumber: **Learning GitHub Actions** (Brent Laster) — Bab 5 (Runner): runner hosted GitHub vs
+self-hosted, tabel label OS (`ubuntu-latest`, `windows-latest`, `macos-latest`), biaya non-Linux,
+melihat isi image runner, dan menambah software tambahan lewat `apt-get`/`brew`.
+
+Selanjutnya: **Ruang Kontrol** — kamu akan mengatur lingkungan workflow: variabel, konteks, dan
+pengaturan yang mengendalikan jalannya job.

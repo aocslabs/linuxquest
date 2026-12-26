@@ -1,0 +1,142 @@
+## Konteks Masalah
+
+Kamu punya file data ribuan baris dan bos nanya "grade yang paling sering muncul apa?" atau "ada
+berapa subdirektori di folder ini?". Gak ada satu aplikasi tunggal yang jawab pertanyaan spesifik itu,
+dan menghitung manual mustahil. Kekuatan Linux justru muncul saat kamu menyambung perintah-perintah
+kecil jadi satu rantai — inti dari efisiensi yang bikin kerja di terminal jauh lebih cepat.
+
+## Cerita
+
+Di Windows atau macOS, kamu biasa buka satu aplikasi besar yang penuh fitur — pengolah kata,
+spreadsheet, browser — dan aplikasi itu berdiri sendiri. Linux jalan dengan filosofi berbeda:
+ribuan perintah **kecil**, masing-masing cuma jago satu hal. `cat` cuma nampilin isi berkas. `ls`
+cuma nampilin daftar berkas. `mv` cuma ganti nama.
+
+Kekuatan sebenarnya muncul waktu kamu **menggabungkan** perintah-perintah kecil itu jadi satu
+rantai. Alih-alih nanya "aplikasi mana yang harus kupakai?", kamu mulai mikir "perintah mana yang
+harus kusambung?" Selamat datang di Kuil Kecepatan — di sini kamu belajar menyambung command
+kecil jadi kombo yang jauh lebih kuat dari masing-masing command sendirian.
+
+## Konsep
+
+- **stdin** (*standard input*) — aliran data yang dibaca sebuah perintah, defaultnya dari keyboard.
+- **stdout** (*standard output*) — aliran data yang ditulis sebuah perintah, defaultnya ke layar.
+- **Pipa** (`|`) — menyambungkan stdout perintah pertama jadi stdin perintah berikutnya. Baris
+  perintah yang mengandung `|` disebut *pipeline*.
+- Perintah dalam pipeline **gak sadar** dia bagian dari rantai — `ls` mengira dia nulis ke layar,
+  padahal outputnya dialihkan ke perintah lain.
+
+## Mekanisme
+
+Tiap perintah menulis hasilnya ke "stdout" dan membaca dari "stdin", tanpa peduli ke mana itu
+mengalir. Pipa `|` menyambungkan stdout perintah pertama langsung jadi stdin perintah berikutnya —
+data mengalir dari satu ke lainnya tanpa mampir ke file atau layar. Karena tiap perintah gak sadar
+dia bagian rantai, perintah kecil yang sama bisa dirangkai dalam kombinasi tak terbatas. Itulah rahasia
+kenapa enam perintah sederhana bisa menjawab pertanyaan yang rumit.
+
+## Command
+
+Tampilkan jumlah baris, kata, dan karakter sebuah berkas:
+
+```bash
+wc animals.txt
+```
+
+- Output: `7 51 325 animals.txt` — 7 baris, 51 kata, 325 karakter
+- `-l`, `-w`, `-c` membatasi ke baris/kata/karakter saja
+- Analoginya: hitung cepat isi sebuah kotak tanpa buka semuanya satu-satu
+
+Sambungkan dua perintah pakai pipa — tampilkan isi direktori besar satu layar penuh:
+
+```bash
+ls -l /bin | less
+```
+
+- `ls -l /bin` nulis ke stdout, `less` baca dari stdin — pipa (`|`) menyambungkan keduanya
+- Analoginya: ban berjalan pabrik, output stasiun pertama langsung jadi input stasiun berikutnya
+
+Tampilkan N baris pertama sebuah berkas:
+
+```bash
+head -n3 animals.txt
+```
+
+- Tanpa `-n`, default 10 baris
+- `head` bisa baca dari stdin juga — cocok buat pipeline, mis. `ls /bin | head -n5`
+- Analoginya: intip halaman pertama buku tanpa baca semuanya
+
+Ambil kolom tertentu dari data berkolom:
+
+```bash
+cut -f2 animals.txt
+```
+
+- `-f2` = ambil kolom (*field*) ke-2, dipisah tab secara default
+- `-d,` ganti pemisah jadi koma; `-c1-3` potong berdasarkan posisi karakter, bukan kolom
+- Analoginya: ambil cuma satu kolom dari tabel excel, abaikan sisanya
+
+Saring baris yang cocok sebuah pola:
+
+```bash
+grep Nutshell animals.txt
+```
+
+- `-v` membalik: tampilkan baris yang **tidak** cocok
+- `-w` cocokkan kata utuh saja, bukan sebagian kata
+- Analoginya: cari halaman buku yang menyebut kata tertentu
+
+Urutkan baris-baris sebuah berkas:
+
+```bash
+sort animals.txt
+```
+
+- Default alfabetis naik; `-r` = menurun; `-n` = urut angka (bukan teks)
+- Kombo `sort -nr | head -n1` = cara cepat cari nilai maksimum dalam data
+- Analoginya: urutkan kartu di tangan dari kecil ke besar
+
+Hapus baris duplikat yang **berdekatan**:
+
+```bash
+uniq -c huruf
+```
+
+- `uniq` cuma gabungkan duplikat yang bersebelahan — biasanya dipasangkan setelah `sort` dulu
+- `-c` = tambahkan hitungan berapa kali tiap baris muncul
+- Analoginya: rapikan tumpukan kartu identik yang menumpuk jadi satu, sambil dicatat jumlahnya
+
+**Kapan ini kepakai:**
+
+- Hitung berapa file di sebuah direktori: `ls -1 | wc -l`
+- Cari berapa subdirektori di `/usr/lib`: `ls -l /usr/lib | cut -c1 | grep d | wc -l`
+- Cari nilai (grade) paling sering muncul di data: `sort grades | uniq -c | sort -nr | head -n1`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "wc animals.txt", output: "7 51 325 animals.txt" },
+    { cmd: "cut -f2 animals.txt | head -n3", output: [
+      "Pemrograman Python",
+      "SSH, The Secure Shell",
+      "Perl Tingkat Menengah",
+    ] },
+    { cmd: "cut -f3 animals.txt | sort -nr | head -n1", output: "2014" },
+    { cmd: "ls -l /usr/lib | cut -c1 | grep d | wc -l", output: "145" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- `uniq` gak membuang duplikat yang tersebar — dia cuma menggabung baris bersebelahan; hampir selalu
+  perlu `sort` dulu sebelum `uniq` biar duplikatnya berkumpul
+- Bikin file perantara buat tiap langkah (`ls > tmp; cut tmp > tmp2; ...`) — itu lambat dan berantakan;
+  sambung saja dengan pipa `|` biar data mengalir langsung tanpa file sampah
+
+## Referensi
+
+Sumber: **Efficient Linux at the Command Line** (Daniel Barrett) — Bab 1 (Menggabungkan
+Perintah): stdin/stdout, pipa, dan enam perintah dasar `wc`, `head`, `cut`, `grep`, `sort`, `uniq`.
+
+Selanjutnya: **Kenalan Shell** — setelah paham pipa, kamu akan mengenal lebih dalam apa yang shell
+lakukan ke perintahmu sebelum menjalankannya.

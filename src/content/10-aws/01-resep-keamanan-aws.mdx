@@ -1,0 +1,137 @@
+## Konteks Masalah
+
+Banyak kecelakaan cloud terbesar berawal dari hal sepele: satu access key admin yang bocor di repo
+publik atau laptop hilang, dan penyerang langsung menguasai seluruh akun. Memakai kunci admin untuk
+tugas harian, membuka port SSH ke internet, dan lupa mengenkripsi disk baru — semua itu meninggalkan
+pintu terbuka. Di AWS kamu bertanggung jawab atas keamanan konfigurasimu sendiri; sebelum memasak apa
+pun, dapur harus dikunci dulu. Bab ini soal mengunci pintu-pintu itu dengan benar.
+
+## Cerita
+
+Selamat datang di **Dapur Awan** — dapur raksasa bernama AWS tempat kamu meracik "hidangan"
+infrastruktur dari resep-resep siap pakai. Tapi sebelum megang pisau dan kompor, kepala koki
+punya satu aturan besi: **kunci dulu semua pintu dapur**. Kamu gak akan masak pakai kunci
+master (akun admin) buat tugas harian — itu resep bencana kalau kunci itu jatuh ke tangan
+yang salah.
+
+## Konsep
+
+- **Tanggung jawab bersama** — AWS jaga keamanan "gedung dapur" (hardware, listrik), KAMU
+  jaga keamanan "resep dan bahan" (kebijakan IAM, konfigurasi, firewall).
+- **STS (Security Token Service)** — "loket peminjaman kunci sementara" AWS; dia yang
+  menerbitkan kredensial berumur pendek saat kamu "meminjam" sebuah role.
+- **IAM Role** vs kunci admin — role bisa "dipinjam sementara" (assume role) lewat STS,
+  dapat kredensial yang KEDALUWARSA otomatis, beda dari access key yang hidup selamanya.
+- **Least privilege** — kasih akses SEMINIMAL yang dibutuhkan; `PowerUserAccess` lebih aman
+  dari `AdministratorAccess` buat kerja harian, tapi tetap arahnya ke kebijakan custom yang
+  lebih sempit lagi.
+- **SSM Session Manager** — masuk ke server EC2 TANPA buka port SSH (22) sama sekali,
+  lewat agent SSM yang terhubung ke AWS, bukan lewat internet publik.
+- **KMS (Key Management Service)** — layanan enkripsi terkelola; bisa bikin enkripsi **EBS**
+  (*Elastic Block Store* — disk virtual di EC2) jadi default di seluruh region, jadi kamu gak
+  lupa enkripsi disk baru.
+
+## Mekanisme
+
+Kunci keamanan IAM adalah kredensial berumur pendek. Alih-alih memakai access key permanen yang hidup
+selamanya (dan berbahaya kalau bocor), kamu "meminjam" sebuah **role** lewat STS — yang menerbitkan
+`AccessKeyId`/`SecretAccessKey`/`SessionToken` yang KEDALUWARSA otomatis. Jadi kalaupun kredensial sesi
+bocor, jendela bahayanya sempit. SSM Session Manager membalik model akses server: agent SSM di dalam
+EC2 memulai koneksi KELUAR ke AWS, sehingga kamu bisa membuka terminal tanpa membuka port SSH masuk
+sama sekali — tak ada port 22 yang bisa digedor dari internet. Dan enkripsi EBS default bekerja di level
+akun/region: sekali diaktifkan, tiap disk baru terenkripsi otomatis, menghapus risiko "lupa mengenkripsi".
+
+## Command
+
+Ambil identitas kamu sendiri buat dipakai di kebijakan IAM:
+
+```bash
+PRINCIPAL_ARN=$(aws sts get-caller-identity --query Arn --output text)
+```
+
+- Ambil ARN identitas yang lagi login — dipakai buat bilang "siapa yang boleh pinjam role ini"
+- Analoginya: cek kartu identitas kamu sebelum minta kunci cadangan dapur
+
+Buat IAM Role dan lampirkan kebijakan akses pengembang (bukan admin):
+
+```bash
+ROLE_ARN=$(aws iam create-role --role-name AWSCookbook101Role \
+  --assume-role-policy-document file://assume-role-policy.json \
+  --output text --query Role.Arn)
+aws iam attach-role-policy --role-name AWSCookbook101Role \
+  --policy-arn arn:aws:iam::aws:policy/PowerUserAccess
+```
+
+- `create-role` bikin role kosong dengan aturan "siapa boleh pinjam"; `attach-role-policy`
+  nempelin izin `PowerUserAccess` (kuat tapi bukan admin penuh)
+- Analoginya: bikin kunci cadangan khusus koki magang — bisa masak, gak bisa bongkar dapur
+
+Pinjam role itu buat dapat kredensial sementara:
+
+```bash
+aws sts assume-role --role-arn $ROLE_ARN --role-session-name AWSCookbook101
+```
+
+- Mengembalikan `AccessKeyId`/`SecretAccessKey`/`SessionToken` yang KEDALUWARSA otomatis
+- Analoginya: pinjam kunci sesi — otomatis dikembalikan sendiri kalau shift kerja habis
+
+Masuk ke instance EC2 tanpa buka port SSH:
+
+```bash
+aws ssm describe-instance-information
+aws ssm start-session --target $INSTANCE_ID
+```
+
+- `describe-instance-information` cek instance mana yang sudah punya agent SSM aktif;
+  `start-session` buka sesi terminal langsung tanpa SSH/port 22 kebuka ke publik
+- Analoginya: masuk dapur lewat pintu belakang terjaga, bukan pintu depan yang bisa digedor
+
+Aktifkan enkripsi disk (EBS) default buat seluruh akun:
+
+```bash
+aws kms create-alias --alias-name alias/AWSCookbook107Key --target-key-id $KMS_KEY_ID
+aws ec2 enable-ebs-encryption-by-default
+```
+
+- Bikin alias biar key gampang dirujuk; lalu paksa SEMUA disk (EBS) baru terenkripsi
+  otomatis tanpa perlu diingat manual tiap kali bikin server
+- Analoginya: kunci semua lemari bahan otomatis begitu dibeli, bukan diingat-ingat satu-satu
+
+**Kapan ini kepakai:**
+
+- Bikin user/role buat developer sehari-hari → jangan kasih akses admin penuh
+- Perlu masuk ke server produksi buat debug → pakai SSM Session Manager, jangan buka SSH publik
+- Setup akun AWS baru → aktifkan enkripsi EBS default di awal, sebelum ada disk yang lupa dienkripsi
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "PRINCIPAL_ARN=$(aws sts get-caller-identity --query Arn --output text)", output: [] },
+    { cmd: "aws iam create-role --role-name AWSCookbook101Role --assume-role-policy-document file://assume-role-policy.json", output: [
+      "{",
+      "  \"Role\": { \"RoleName\": \"AWSCookbook101Role\", \"Arn\": \"arn:aws:iam::111111111111:role/AWSCookbook101Role\" }",
+      "}",
+    ] },
+    { cmd: "aws sts assume-role --role-arn $ROLE_ARN --role-session-name AWSCookbook101", output: [
+      "{",
+      "  \"Credentials\": { \"AccessKeyId\": \"<snip>\", \"Expiration\": \"2026-07-12T23:34:56+00:00\" }",
+      "}",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Memakai access key `AdministratorAccess` untuk kerja harian (atau menaruhnya di kode/laptop) —
+  kalau bocor, seluruh akun jatuh; pakai role sementara via STS dengan least privilege (mis. `PowerUserAccess` atau lebih sempit)
+- Membuka port SSH (22) ke internet demi akses server — jadi target brute-force; pakai SSM Session
+  Manager yang tak butuh port masuk sama sekali
+
+## Referensi
+
+Sumber: **AWS Cookbook** (Culkin, Zazon & Ferguson) — Bab 1 (Keamanan): IAM Role & assume role,
+least privilege via IAM Access Analyzer, SSM Session Manager, dan enkripsi EBS default lewat KMS.
+
+Selanjutnya: **Resep Jembatan** — dapur sudah terkunci; kamu akan merakit jaringan (VPC, subnet,
+security group) tempat semua layanan terhubung.

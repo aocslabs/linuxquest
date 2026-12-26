@@ -1,0 +1,124 @@
+## Konteks Masalah
+
+Server-mu tiba-tiba error "No space left on device" dan aplikasi mulai gagal — tapi kamu gak tahu
+disk mana yang penuh. Atau kamu colok flashdisk/disk baru dan bingung kok gak muncul otomatis seperti
+di Windows. Linux gak kasih huruf drive `D:\` yang tinggal diklik; kamu harus tahu cara menyambungkan
+disk ke pohon folder dan mengecek ruang secara manual sebelum masalah penyimpanan bikin server tumbang.
+
+## Cerita
+
+Setiap negeri punya peti harta karun tersembunyi — dalam hal ini, **disk** dan partisinya. Kamu
+perlu tahu cara membaca peta harta: berapa banyak ruang yang tersisa, di mana disk tambahan bisa
+"dipasang" ke dalam peta folder utama, dan cara memeriksa kesehatannya.
+
+## Konsep
+
+Linux menyambungkan disk/partisi tambahan ke dalam pohon folder utama lewat proses bernama
+**mount** — bukan diberi huruf drive terpisah seperti `D:\`, tapi "ditempelkan" ke sebuah folder
+kosong (disebut *mount point*), seolah jadi bagian dari pohon yang sama.
+
+## Mekanisme
+
+Berbeda dari Windows yang kasih tiap disk huruf sendiri (`C:\`, `D:\`), Linux menyatukan semua disk
+dalam SATU pohon folder. Saat kamu `mount` sebuah disk ke folder kosong (mount point), isi disk itu
+"muncul" seolah jadi bagian folder tersebut. `df` membaca info ruang dari sistem berkas yang lagi
+ter-mount; `umount` melepas sambungan itu dengan aman — penting supaya data yang masih di buffer
+sempat ditulis ke disk sebelum dicabut.
+
+## Command
+
+Lihat daftar sistem berkas yang saat ini ter-mount (tanpa argumen):
+
+```bash
+mount
+```
+
+- Ketik `mount` tanpa argumen apa pun buat lihat daftar semua sistem berkas yang lagi terpasang
+- Analoginya: buka peta gedung, lihat lorong mana yang sudah tersambung ke ruangan mana
+
+Lihat daftar disk/partisi yang terpasang secara fisik:
+
+```bash
+lsblk
+```
+
+- Nampilin semua block device (disk fisik + partisinya) beserta ukuran dan titik mount-nya
+- Analoginya: buka daftar semua peti yang ada di gudang, termasuk yang belum dibuka
+
+Pasang (mount) sebuah disk ke folder tertentu:
+
+```bash
+sudo mount /dev/sdc /mnt/flash
+```
+
+- Menyambungkan partisi `/dev/sdc` ke folder `/mnt/flash` — isinya jadi bisa diakses lewat folder itu
+- Analoginya: sambungkan peti harta baru ke lorong gedung yang sudah ada
+
+Cek sisa ruang setelah disk baru ter-mount:
+
+```bash
+df
+```
+
+- Nampilin tiap sistem berkas yang ter-mount, total blok, terpakai, dan tersedia
+- Analoginya: cek isi tiap peti harta, berapa yang masih kosong
+
+Lepas sambungan disk dengan aman sebelum dicabut:
+
+```bash
+umount /dev/sdc
+```
+
+- **Selalu** umount dulu sebelum mencabut media eksternal, biar data gak korup
+- Analoginya: kunci peti dengan rapi sebelum dipindahkan
+
+Periksa kesehatan sistem berkas (biasanya saat disk bermasalah) — WAJIB umount dulu:
+
+```bash
+sudo umount /dev/sdd1
+sudo fsck /dev/sdd1
+```
+
+- `fsck` = *file system check*, mendeteksi & memperbaiki kerusakan
+- **PERINGATAN**: jangan jalankan pada partisi yang sedang ter-mount aktif — makanya `umount` dulu
+- Analoginya: periksa peti harta yang dicurigai rusak sebelum dipakai lagi
+
+**Kapan ini kepakai:**
+
+- Colok disk/flashdisk baru → `lsblk` buat lihat nama device-nya, baru `mount`
+- Server kehabisan ruang → `df` buat cek partisi mana yang penuh
+- Disk eksternal error saat dibaca → `umount` dulu, baru `fsck`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "lsblk", output: [
+      "NAME   MAJ:MIN RM  SIZE RO TYPE MOUNTPOINT",
+      "sda      8:0    0 111.8G  0 disk",
+      "sdc      8:32   1   3.8G  0 disk",
+    ] },
+    { cmd: "sudo mount /dev/sdc /mnt/flash", output: [] },
+    { cmd: "df", output: [
+      "Filesystem     1K-blocks    Used Available Use% Mounted on",
+      "/dev/sda2       98430196 45133696  48250332  49% /",
+      "/dev/sdc         3987456  1024000   2963456  26% /mnt/flash",
+    ] },
+    { cmd: "umount /dev/sdc", output: [] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Cabut flashdisk/disk eksternal tanpa `umount` dulu — data yang masih di buffer belum tertulis dan
+  bisa korup; selalu `umount` sebelum mencabut
+- Jalankan `fsck` di partisi yang masih ter-mount aktif — bisa merusak sistem berkas yang lagi
+  dipakai; `umount` dulu, baru `fsck`
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 15 (Media Penyimpanan): `mount`/`umount`,
+`lsblk`, `df`, dan `fsck`.
+
+Selanjutnya: **Radar Kapal** — kamu selesai menguasai daratan Linux; sekarang berlayar ke laut
+jaringan, mulai dari membaca alamat IP mesinmu sendiri.

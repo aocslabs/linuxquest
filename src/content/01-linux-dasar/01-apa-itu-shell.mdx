@@ -1,0 +1,138 @@
+## Konteks Masalah
+
+Kamu baru dikasih akses ke sebuah server, buka koneksinya, dan yang muncul cuma layar hitam
+dengan tulisan berkedip. Gak ada ikon, gak ada tombol Start, gak ada mouse. Bingung: harus
+ngetik apa duluan? Ini server yang benar apa bukan? Bahkan mesinnya nyala normal atau enggak
+pun kamu gak tahu. Di sinilah perintah-perintah orientasi dasar jadi penyelamat pertamamu.
+
+## Cerita
+
+Kamu seorang petualang yang baru tiba di negeri asing. Tapi negeri ini bukan tempat biasa —
+ini sebuah **komputer** yang letaknya jauh, entah di gedung data center di kota lain. Komputer
+jauh yang dipakai buat melayani banyak orang kayak gini biasa disebut **server**.
+
+Gimana kamu, yang lagi santai di rumah, bisa masuk ke komputer sejauh itu? Jawabannya lewat
+**SSH** — portal aman yang menyambungkan komputermu ke server itu, seolah kamu duduk langsung
+di depannya.
+
+Begitu portal terbuka, kamu disambut... layar hitam. Cuma ada tulisan berkedip:
+`me@linuxbox:~$`. Gak ada wallpaper, gak ada ikon, gak ada mouse. Sunyi. Di negeri ini,
+satu-satunya cara bergerak adalah **berbicara lewat ketikan**. Selamat datang di gerbang pertama.
+
+## Konsep
+
+**Terminal** adalah jendela tempat kamu mengetik. Yang benar-benar menerjemahkan ketikanmu jadi
+aksi nyata namanya **shell** — juru bahasa yang menunggu perintah, menjalankannya, lalu
+menampilkan hasilnya. Shell paling umum di Linux namanya **bash** (*Bourne Again SHell*).
+
+Kenapa gak pakai GUI (klik-klik pakai mouse) saja? Karena GUI itu ibarat bahasa isyarat — bisa,
+tapi lambat dan terbatas. Command line lebih cepat, bisa diotomatisasi, dan hampir semua server
+sungguhan gak punya layar/mouse sama sekali — cuma terminal.
+
+Baca **prompt**-nya baik-baik: `me@linuxbox:~$`
+
+- `me` = kamu login sebagai user siapa
+- `linuxbox` = nama komputer/server-nya
+- `~` = kamu lagi berdiri di direktori **home** (rumahmu)
+- `$` = kamu user biasa. Kalau berubah jadi `#`, kamu jadi **root** (admin) — hati-hati
+
+## Mekanisme
+
+Setiap kali kamu ketik sesuatu lalu tekan Enter, shell (bash) mencari program yang namanya cocok
+sama ketikanmu, menjalankannya, lalu mencetak hasilnya balik ke layar. Prompt di depan kursor
+(`me@linuxbox:~$`) bukan hiasan — itu laporan real-time siapa kamu, di mesin mana, dan di folder
+mana kamu berdiri, sebelum kamu ngetik apa pun.
+
+## Command
+
+Kenalan pertama — tanya tanggal & jam sekarang:
+
+```bash
+date
+```
+
+- `date` menampilkan tanggal dan waktu sistem saat ini
+- Analoginya: lirik jam tangan sebelum mulai perjalanan
+
+Coba perintah yang salah (asal ketik), biar tahu shell gak akan diam saja:
+
+```bash
+kaekfjaeifj
+```
+
+- Shell menjawab `perintah tidak ditemukan` — dia cuma mengerti perintah yang benar-benar ada,
+  lalu ngasih kamu prompt baru buat coba lagi
+- Analoginya: ucapkan mantra asal, dunia gak merespons — tapi juru bahasanya sabar, gak marah
+- Tips: tekan panah atas buat manggil balik perintah yang barusan kamu ketik (riwayat perintah)
+
+Cek udah berapa lama server ini nyala & sesibuk apa:
+
+```bash
+uptime
+```
+
+- Nampilin jam sekarang, udah berapa lama sistem hidup, jumlah user yang login, dan beban
+  rata-rata sistem
+- Analoginya: tanya penjaga gerbang "sudah berapa lama kau jaga di sini, dan seberapa sibuk?"
+
+Cek sisa ruang penyimpanan:
+
+```bash
+df
+```
+
+- Nampilin tiap partisi disk, berapa terpakai, berapa tersisa, dan di mana dia ditempel
+  (mounted)
+- Analoginya: cek berapa banyak ruang kosong di tiap gudang kastil
+
+Cek sisa memori (RAM):
+
+```bash
+free
+```
+
+- Nampilin total memori, yang lagi dipakai, dan yang masih bebas
+- Analoginya: cek berapa banyak "tenaga" yang masih tersisa buat dipakai
+
+Akhiri sesi terminal:
+
+```bash
+exit
+```
+
+- Nutup sesi shell — bisa juga dengan menutup jendela terminal atau tekan `Ctrl-D`
+- Analoginya: pamit dan tutup portal, keluar dari negeri asing ini
+
+**Kapan ini kepakai:**
+
+- Setiap sesi kerja di server dimulai dengan login lewat SSH — inilah gerbangnya
+- `date` sering dipakai di dalam script buat menandai waktu sebuah proses
+- Baru masuk ke server asing → `uptime`/`df`/`free` buat kenalan cepat sama kondisi mesinnya
+- Terbiasa dengan prompt bikin kamu langsung sadar kamu login sebagai siapa, di server mana
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "date", output: "Kamis, 8 Maret 15:09:41 EST 2025" },
+    { cmd: "kaekfjaeifj", output: "bash: kaekfjaeifj: perintah tidak ditemukan" },
+    { cmd: "uptime", output: "15:12:22 up 3 days, 23:40, 7 users, load average: 0.37, 0.37, 0.64" },
+    { cmd: "exit", output: [] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Pakai `Ctrl-C`/`Ctrl-V` buat copy-paste di terminal — gak jalan, malah `Ctrl-C` MEMBATALKAN
+  perintah yang lagi jalan; di jendela terminal pakai `Shift-Ctrl-C`/`Shift-Ctrl-V`
+- Panik lihat pesan `perintah tidak ditemukan` — itu bukan error fatal, shell cuma bilang
+  ketikanmu salah dan ngasih prompt baru; tinggal cek ejaan lalu coba lagi
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 1 (Apa Itu Shell?): pengantar
+terminal, shell, bash, anatomi prompt, CLI vs GUI, `date`/`uptime`/`df`/`free`/`exit`, dan
+riwayat perintah dasar (panah atas).
+
+Selanjutnya: **Belajar Jalan** — kamu akan pakai kebiasaan membaca prompt dari misi ini buat
+tahu kamu lagi berdiri di direktori mana saat mulai berpindah-pindah folder.

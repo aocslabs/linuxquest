@@ -1,0 +1,149 @@
+{
+  "quizTitle": "Bikin Kunci — User & Permission",
+  "quizSynopsis": "Kepemilikan file dan izin akses read/write/execute.",
+  "questions": [
+    {
+      "question": "Tiga jenis permission pada file Linux?",
+      "questionType": "text",
+      "answerSelectionType": "single",
+      "answers": ["read, write, execute", "read, write, delete", "open, close, save", "view, edit, share"],
+      "correctAnswer": "1",
+      "messageForCorrectAnswer": "Benar!",
+      "messageForIncorrectAnswer": "Belum tepat.",
+      "explanation": "r (read), w (write), x (execute).",
+      "point": "10"
+    },
+    {
+      "question": "Pada permission, angka 7 berarti?",
+      "questionType": "text",
+      "answerSelectionType": "single",
+      "answers": ["rwx (baca, tulis, execute)", "rw- (baca, tulis)", "r-x (baca, execute)", "r-- (baca saja)"],
+      "correctAnswer": "1",
+      "messageForCorrectAnswer": "Benar!",
+      "messageForIncorrectAnswer": "Belum tepat.",
+      "explanation": "7 = 4+2+1 = rwx.",
+      "point": "10"
+    },
+    {
+      "question": "File dengan permission 644 artinya?",
+      "questionType": "text",
+      "answerSelectionType": "single",
+      "answers": ["Owner rw, group & others baca saja", "Semua bisa segalanya", "Cuma owner yang bisa akses", "Tidak ada yang bisa akses"],
+      "correctAnswer": "1",
+      "messageForCorrectAnswer": "Benar!",
+      "messageForIncorrectAnswer": "Belum tepat.",
+      "explanation": "6=rw-, 4=r--, 4=r--.",
+      "point": "10"
+    },
+    {
+      "question": "Script error 'Permission denied', cara fix agar bisa dijalankan?",
+      "questionType": "text",
+      "answerSelectionType": "single",
+      "answers": ["chmod +x script.sh", "chown script.sh", "rm script.sh", "sudo script.sh"],
+      "correctAnswer": "1",
+      "messageForCorrectAnswer": "Benar!",
+      "messageForIncorrectAnswer": "Belum tepat.",
+      "explanation": "Tambah izin execute dengan chmod +x.",
+      "point": "10"
+    },
+    {
+      "question": "Command untuk mengunci file rahasia.txt agar hanya owner yang bisa baca-tulis?",
+      "questionType": "text",
+      "answerSelectionType": "single",
+      "answers": ["chmod 600 rahasia.txt", "chmod 777 rahasia.txt", "chmod 755 rahasia.txt", "chmod 644 rahasia.txt"],
+      "correctAnswer": "1",
+      "messageForCorrectAnswer": "Benar!",
+      "messageForIncorrectAnswer": "Belum tepat.",
+      "explanation": "600 = owner rw, lainnya tidak ada akses.",
+      "point": "10"
+    },
+    {
+      "question": "Mengganti pemilik file ke user adam dan group staff?",
+      "questionType": "text",
+      "answerSelectionType": "single",
+      "answers": ["chown adam:staff file.txt", "chmod adam:staff file.txt", "sudo adam:staff file.txt", "owner adam:staff file.txt"],
+      "correctAnswer": "1",
+      "messageForCorrectAnswer": "Benar!",
+      "messageForIncorrectAnswer": "Belum tepat.",
+      "explanation": "chown mengubah owner:group.",
+      "point": "10"
+    },
+    {
+      "question": "sudo digunakan untuk?",
+      "questionType": "text",
+      "answerSelectionType": "single",
+      "answers": ["Menjalankan perintah sebagai admin/root", "Menghapus file", "Melihat proses", "Membuat folder"],
+      "correctAnswer": "1",
+      "messageForCorrectAnswer": "Benar!",
+      "messageForIncorrectAnswer": "Belum tepat.",
+      "explanation": "sudo = super user do.",
+      "point": "10"
+    },
+    {
+      "question": "Command untuk cek kamu login sebagai user siapa?",
+      "questionType": "text",
+      "answerSelectionType": "single",
+      "answers": ["whoami", "whois", "id -a", "me"],
+      "correctAnswer": "1",
+      "messageForCorrectAnswer": "Benar!",
+      "messageForIncorrectAnswer": "Belum tepat.",
+      "explanation": "whoami menampilkan user aktif.",
+      "point": "10"
+    },
+    {
+      "question": "Pada output ls -la, tiga kelompok permission itu untuk?",
+      "questionType": "text",
+      "answerSelectionType": "single",
+      "answers": ["owner, group, others", "read, write, execute", "user, admin, guest", "system, app, temp"],
+      "correctAnswer": "1",
+      "messageForCorrectAnswer": "Benar!",
+      "messageForIncorrectAnswer": "Belum tepat.",
+      "explanation": "Urutannya owner | group | others.",
+      "point": "10"
+    },
+    {
+      "question": "chmod 755 script.sh memberi others izin apa?",
+      "questionType": "text",
+      "answerSelectionType": "single",
+      "answers": ["baca & execute (r-x)", "baca, tulis, execute", "tidak ada", "tulis saja"],
+      "correctAnswer": "1",
+      "messageForCorrectAnswer": "Benar!",
+      "messageForIncorrectAnswer": "Belum tepat.",
+      "explanation": "5 = r-x.",
+      "point": "10"
+    },
+    {
+      "question": "Angka permission untuk read, write, execute berturut-turut?",
+      "questionType": "text",
+      "answerSelectionType": "single",
+      "answers": ["1, 2, 4", "4, 2, 1", "7, 6, 5", "0, 1, 2"],
+      "correctAnswer": "2",
+      "messageForCorrectAnswer": "Benar!",
+      "messageForIncorrectAnswer": "Belum tepat.",
+      "explanation": "read=4, write=2, execute=1.",
+      "point": "10"
+    },
+    {
+      "question": "Permission 777 sebaiknya dihindari karena?",
+      "questionType": "text",
+      "answerSelectionType": "single",
+      "answers": ["Semua orang bisa baca, tulis, dan execute", "Hanya owner bisa baca", "File jadi tersembunyi", "Group dihapus"],
+      "correctAnswer": "1",
+      "messageForCorrectAnswer": "Benar!",
+      "messageForIncorrectAnswer": "Belum tepat.",
+      "explanation": "777 memberi akses penuh ke owner, group, dan others.",
+      "point": "10"
+    },
+    {
+      "question": "Mengubah group file tanpa mengganti owner biasanya memakai?",
+      "questionType": "text",
+      "answerSelectionType": "single",
+      "answers": ["chmod", "chgrp", "whoami", "sudo"],
+      "correctAnswer": "2",
+      "messageForCorrectAnswer": "Benar!",
+      "messageForIncorrectAnswer": "Belum tepat.",
+      "explanation": "chgrp mengubah group file.",
+      "point": "10"
+    }
+  ]
+}

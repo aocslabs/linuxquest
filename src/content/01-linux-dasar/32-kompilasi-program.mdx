@@ -1,0 +1,110 @@
+## Konteks Masalah
+
+Kamu butuh sebuah tool yang belum tersedia di `apt`/`dnf` — cuma ada kode sumbernya di GitHub. Atau
+tim internalmu menulis program C/C++ yang harus dijalankan di server. Kode sumber gak bisa langsung
+dijalankan komputer; dia harus "ditempa" dulu jadi program biner. Kamu butuh tahu cara mengkompilasi
+kode jadi program yang bisa dijalankan — keahlian yang sering dibutuhkan saat paket siap pakai gak ada.
+
+## Cerita
+
+Terakhir dari perjalanan dasar ini: kamu belajar cara **menempa senjata dari bijih mentah**.
+Beberapa program di Linux gak datang siap pakai — mereka datang sebagai **kode sumber**, dan
+kamu perlu menempanya sendiri jadi program yang bisa dijalankan.
+
+## Konsep
+
+**Kompilasi** adalah proses mengubah kode sumber (yang bisa dibaca manusia) jadi program biner
+(yang bisa dijalankan komputer). Untuk proyek besar dengan banyak file kode sumber, developer
+biasa menuliskan resep penyusunannya dalam sebuah **Makefile**.
+
+## Mekanisme
+
+Kompilasi menerjemahkan kode sumber (teks yang dibaca manusia) jadi biner (instruksi yang dipahami
+prosesor). `gcc` melakukan penerjemahan itu untuk satu file. Tapi proyek besar punya puluhan file
+saling terkait — makanya ada `Makefile`, "resep" yang mendaftar file mana bergantung pada apa. `make`
+membaca resep itu dan cuma mengkompilasi ulang bagian yang berubah, lalu merangkainya jadi satu
+program utuh — jauh lebih cerdas daripada mengetik `gcc` manual berkali-kali.
+
+## Command
+
+Kompilasi satu file kode sumber C jadi program:
+
+```bash
+gcc -o hello hello.c
+```
+
+- `gcc` = *GNU Compiler Collection*; `-o hello` menentukan nama file hasil (output)
+- Analoginya: masukkan bijih mentah ke tungku tempa, keluar jadi pedang bernama "hello"
+
+Jalankan program hasil kompilasi:
+
+```bash
+./hello
+```
+
+- `./` diperlukan karena folder saat ini biasanya gak ada di `PATH`
+- Analoginya: ambil pedang yang baru ditempa, coba ayunkan
+
+Bangun proyek besar dari resep `Makefile` yang sudah disiapkan:
+
+```bash
+make
+```
+
+- `make` membaca `Makefile` dan menjalankan langkah-langkah kompilasi secara otomatis
+- Jauh lebih praktis dari mengetik `gcc` manual untuk puluhan file
+- Analoginya: ikuti resep tempa yang sudah ditulis master tempa, gak perlu mengira-ngira sendiri
+
+Bersihkan hasil build lama sebelum build ulang:
+
+```bash
+make clean
+```
+
+- Target `clean` (kalau didefinisikan di Makefile) menghapus file hasil build sebelumnya
+- Analoginya: bersihkan sisa-sisa tempaan lama sebelum menempa yang baru
+
+Instalasi klasik dari kode sumber (pola umum proyek open-source lama):
+
+```bash
+./configure && make && sudo make install
+```
+
+- `configure` memeriksa sistemmu & menyiapkan build, `make` mengompilasi, `make install` memasangnya
+- Analoginya: siapkan bengkel, tempa senjatanya, lalu simpan ke gudang senjata resmi
+
+**Kapan ini kepakai:**
+
+- Software belum tersedia lewat `apt`/`dnf`, cuma ada kode sumbernya di GitHub
+- Kompilasi tool internal tim dari bahasa C/C++
+- Ikuti instruksi README proyek open-source lawas yang masih pakai `./configure && make`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "gcc -o hello hello.c" },
+    { cmd: "./hello", output: "Halo, dunia!" },
+    { cmd: "make", output: [
+      "gcc -c main.c -o main.o",
+      "gcc -c utils.c -o utils.o",
+      "gcc main.o utils.o -o app",
+      "Build selesai.",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- `make` gagal dengan error "header tidak ditemukan" — sering karena library pengembangan (paket
+  `-dev`/`-devel`) belum terpasang; baca error-nya, install dependency-nya lewat package manager dulu
+- Lupa `./` saat menjalankan program hasil kompilasi (`hello` bukan `./hello`) — folder saat ini
+  biasanya gak ada di `PATH`, jadi shell gak menemukannya walau filenya ada di depan mata
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 23 (Mengkompilasi Program): `gcc`,
+`make`, `Makefile`, dan alur `./configure && make && make install`.
+
+Selanjutnya: **Robot Sederhana** — kamu masuk babak scripting: menulis skrip shell pertamamu untuk
+mengotomasi perintah.

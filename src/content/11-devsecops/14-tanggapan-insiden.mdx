@@ -1,0 +1,77 @@
+## Konteks Masalah
+
+Tak ada sistem yang 100% aman — cepat atau lambat, alarm akan berbunyi. Masalahnya, banyak tim baru
+memikirkan respons SAAT insiden sedang berlangsung: panik, tak ada playbook, dan buru-buru "membersihkan"
+sistem sampai bukti hilang dan penyerang bisa masuk lagi lewat celah yang sama. Reaksi tanpa struktur
+justru memperparah kerusakan. Kamu butuh proses respons insiden yang disiapkan SEBELUM kebakaran terjadi —
+tahu urutan langkah, siapa berbuat apa, dan bagaimana belajar darinya. Bab ini soal regu tanggap darurat itu.
+
+## Cerita
+
+Sekuat apa pun benteng, suatu saat alarm PASTI berbunyi. Bab ini ngajarin regu tanggap
+darurat: gimana bereaksi TERSTRUKTUR saat insiden keamanan beneran terjadi, bukan panik
+tanpa arah.
+
+## Konsep
+
+- **Proses respons insiden keamanan** — 4 fase utama: **persiapan**, **deteksi & analisis**,
+  **penanggulangan & pemulihan**, dan **aktivitas pasca-insiden**.
+- **Persiapan** — siapkan tim, tool, dan playbook SEBELUM insiden terjadi, bukan pas
+  kebakaran baru cari alat pemadam.
+- **Deteksi & analisis** — kenali TANDA insiden secepat mungkin, lalu analisis skala dan
+  dampaknya.
+- **Penanggulangan & pemulihan** — hentikan penyebaran masalah (containment) dulu, baru
+  pulihkan sistem ke kondisi normal.
+- **Aktivitas pasca-insiden** — evaluasi apa yang terjadi, dokumentasikan pelajaran (lessons
+  learned), perbaiki proses biar gak terulang.
+- **SIRP (Security Incident Response Platform)** — platform buat mengelola alur kerja respons
+  insiden secara terpusat.
+- **Tim SOC (Security Operations Center)** — tim khusus yang memantau dan merespons insiden
+  keamanan secara berkelanjutan.
+- **Teknik forensik insiden** — kumpulkan & analisis bukti digital buat memahami APA yang
+  sebenarnya terjadi dan SIAPA/APA penyebabnya.
+
+## Mekanisme
+
+Respons insiden mengikuti empat fase berurutan yang saling menopang. **Persiapan** dilakukan jauh sebelum
+insiden — menyiapkan tim, tool, dan playbook — karena kamu tak bisa menyusun rencana saat sedang panik.
+**Deteksi & analisis** mengenali tanda insiden lalu mengukur skala & dampaknya. **Penanggulangan
+(containment) & pemulihan** menghentikan penyebaran DULU, baru memulihkan — urutan ini krusial: kalau
+langsung membersihkan tanpa containment, bukti forensik hilang dan penyerang bisa masuk lagi lewat celah
+yang sama. Terakhir, **pasca-insiden** mengevaluasi dan mendokumentasikan pelajaran supaya insiden serupa
+tak terulang. SIRP & tim SOC menopang alur ini secara terpusat dan berkelanjutan.
+
+## Command
+
+Bab ini soal PROSES respons insiden, bukan tool dengan sintaks CLI spesifik. Yang perlu kamu
+bawa:
+
+- Fase "persiapan" adalah yang PALING sering diabaikan — playbook harus ada SEBELUM insiden,
+  bukan ditulis saat insiden sedang berlangsung
+- Containment (penanggulangan) harus lebih dulu daripada buru-buru "membersihkan" sistem —
+  kalau langsung dibersihkan tanpa containment, bukti bisa hilang dan serangan bisa terulang
+- Aktivitas pasca-insiden (lessons learned) sering dilewat padahal ini yang mencegah insiden
+  SERUPA terulang
+
+**Kapan ini kepakai:**
+
+- Organisasi belum punya playbook respons insiden → mulai dari fase persiapan sebelum
+  insiden pertama terjadi
+- Insiden sudah terjadi tapi tim langsung "bersihkan semua" tanpa analisis → itu melanggar
+  urutan fase containment-dulu-baru-pulihkan
+
+## Jebakan Umum
+
+- Menunda menyiapkan playbook sampai insiden pertama — kamu tak bisa merencanakan saat panik; fase
+  persiapan (tim, tool, playbook) harus selesai SEBELUM alarm berbunyi
+- Langsung "membersihkan" sistem sebelum containment & pengumpulan bukti — bukti forensik hilang dan
+  penyerang bisa masuk lagi lewat celah yang sama; hentikan penyebaran & amankan bukti dulu, baru pulihkan
+
+## Referensi
+
+Sumber: **Hands-On Security in DevOps** (Tony Hsu) — Bab 14 (Tanggapan terhadap Insiden):
+4 fase respons insiden (persiapan, deteksi & analisis, penanggulangan & pemulihan, pasca-
+insiden), SIRP, tim SOC, dan teknik forensik insiden.
+
+Selanjutnya: **Menara Pengintai** — kamu akan membangun pemantauan keamanan berkelanjutan untuk
+mendeteksi insiden lebih cepat.

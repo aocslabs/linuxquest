@@ -1,0 +1,130 @@
+## Konteks Masalah
+
+Kamu ingin mencoba nginx, database, atau software baru tanpa mengotori sistemmu dengan instalasi yang
+susah dibersihkan lagi. Atau kamu sudah punya image tapi bingung: bagaimana menyalakannya, melihat
+apakah jalan, membaca log-nya saat error, dan mematikannya dengan rapi? Menjalankan aplikasi langsung
+di host bikin sisa file & konflik menumpuk. Kontainer memberi ruang sekali pakai yang bisa dinyalakan,
+diperiksa, dan dibuang tanpa jejak — asal kamu tahu perintah dasarnya.
+
+## Cerita
+
+Kamu tiba di **Pelabuhan Container**. Dulu, memindahkan aplikasi antar server itu ribet — "di
+laptopku jalan, di server error". Penyebabnya: tiap tempat punya isi berbeda.
+
+Solusinya jenius: **container** — sebuah **kotak peti kemas** yang membungkus aplikasi beserta
+SEMUA kebutuhannya. Kotak ini jalan sama persis di mana pun ia mendarat. **Docker** adalah pelabuhan
+yang mengurus kotak-kotak ini: mengangkat, menjalankan, memindahkan.
+
+## Konsep
+
+- **Image** = cetakan/template siap pakai (mis. `nginx`, `python`).
+- **Container** = image yang sedang berjalan (satu instance hidup dari cetakan).
+- **Docker Hub** = gudang publik tempat mengambil image.
+- Satu image bisa menjalankan banyak container sekaligus.
+
+## Mekanisme
+
+`docker run` sebenarnya beberapa langkah dalam satu perintah: kalau image belum ada lokal ia menariknya
+(`pull`), lalu membuat kontainer baru dari image itu dan menyalakannya. Kontainer berjalan sebagai
+proses terisolasi di host; secara default ia punya jaringannya sendiri, jadi port di dalamnya tidak
+otomatis terjangkau dari luar — `-p 8080:80` yang menjembatani port host ke port kontainer. `docker
+exec` bisa "masuk" ke kontainer yang hidup karena ia menjalankan proses baru di dalam namespace
+kontainer yang sama, sementara `docker logs` sekadar membaca stdout/stderr yang ditangkap Docker dari proses utamanya.
+
+## Command
+
+Jalankan sebuah container dari image:
+
+```bash
+docker run nginx
+```
+
+- Menarik image `nginx` (kalau belum ada) lalu menjalankannya
+- Tambah `-d` untuk jalan di background, `-p 8080:80` untuk memetakan port
+- Analoginya: turunkan satu kotak siap pakai dari kapal, nyalakan
+
+Lihat container yang sedang berjalan:
+
+```bash
+docker ps
+```
+
+- Menampilkan container aktif + ID, image, port
+- `docker ps -a` menampilkan yang mati juga
+- Analoginya: lihat kotak mana yang lagi beroperasi di dermaga
+
+Tarik image tanpa langsung menjalankan:
+
+```bash
+docker pull python:3.11
+```
+
+- Mengunduh image ke mesinmu untuk dipakai nanti
+- Analoginya: stok cetakan kotak di gudang lokal
+
+Hentikan sebuah container:
+
+```bash
+docker stop <container_id>
+```
+
+- Menghentikan container yang berjalan dengan sopan
+- Analoginya: matikan mesin sebuah kotak
+
+Lihat log container:
+
+```bash
+docker logs <container_id>
+```
+
+- `logs` menampilkan output stdout/stderr dari aplikasi di dalam container
+- Cocok saat container hidup tapi aplikasinya tidak berperilaku benar
+- Analoginya: baca catatan mesin di dalam peti kemas
+
+Masuk menjalankan command di container yang hidup:
+
+```bash
+docker exec -it <container_id> sh
+```
+
+- `exec` menjalankan perintah di container yang sudah berjalan
+- `-it` membuat sesi interaktif; `sh` membuka shell sederhana
+- Analoginya: masuk ke dalam kotak yang sedang menyala untuk inspeksi langsung
+
+**Kapan ini kepakai:**
+
+- Coba software baru tanpa mengotori sistem → jalankan di container
+- Jalankan database/redis lokal buat ngembangin app
+- Deploy aplikasi yang jalan identik di semua server
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "docker run -d -p 8080:80 nginx", output: [
+      "Unable to find image 'nginx:latest' locally",
+      "latest: Pulling from library/nginx",
+      "Status: Downloaded newer image for nginx:latest",
+      "3f9a2c1e7b60c4d8a1b2c3d4e5f6a7b8",
+    ] },
+    { cmd: "docker ps", output: [
+      "CONTAINER ID   IMAGE   COMMAND                  STATUS         PORTS",
+      "3f9a2c1e7b60   nginx   \"nginx -g 'daemon off\"   Up 3 seconds   0.0.0.0:8080->80/tcp",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Menjalankan `docker run` tanpa `-p` lalu bingung kenapa aplikasi tak bisa diakses dari browser —
+  port kontainer terisolasi sampai kamu memetakannya ke host dengan `-p host:kontainer`
+- Menyimpan data penting di dalam kontainer lalu `docker stop`/hapus — data ikut hilang karena
+  lapisan tulis kontainer bersifat sementara; pakai volume untuk data yang harus bertahan
+
+## Referensi
+
+Sumber: **Docker: Up & Running** (Kane & Matthias) — Bab 5 (Bekerja dengan Kontainer): `docker run`,
+`docker ps`, `docker pull`, `docker stop`, `docker logs`, `docker exec`.
+
+Selanjutnya: **Ruang Mesin** — setelah bisa menjalankan kontainer, kamu akan menjelajahi Docker
+lebih dalam: memeriksa isi, jaringan, dan penyimpanannya.

@@ -1,0 +1,118 @@
+## Konteks Masalah
+
+Banyak tim sudah punya pipeline CI/CD bertahun-tahun di Jenkins, CircleCI, atau GitLab — ratusan job
+yang menumpuk, sebagian tak jelas lagi fungsinya. Pindah ke GitHub Actions dengan menulis ulang semuanya
+manual itu memakan waktu dan rawan salah, sementara menunda pindah berarti tim terjebak memelihara dua
+sistem. Kamu butuh cara memigrasi yang terukur — tahu dulu skala & biayanya, mengonversi otomatis, dan
+meninjau sebelum benar-benar beralih. Bab penutup ini soal pindahan itu.
+
+## Cerita
+
+Perjalananmu di Pabrik Pipeline hampir selesai. Bab terakhir ini bukan buat bangun pabrik baru
+— tapi buat **pindahan** dari pabrik lama (Jenkins, CircleCI, GitLab CI/CD, Azure Pipelines,
+Travis CI) ke GitHub Actions, tanpa harus mulai dari nol.
+
+## Konsep
+
+- GitHub Actions punya alat resmi **GitHub Actions Importer** yang bantu OTOMATISASI migrasi
+  dari 6 platform: Azure Pipelines, Bamboo (beta), CircleCI, GitLab CI/CD, Jenkins, Travis CI.
+- Persiapan migrasi mencakup 4 area: **kode sumber** (harus di GitHub dulu), **otomatisasi**
+  (bersihkan pipeline yang gak kepakai/gak jelas sebelum dipindah), **infrastruktur** (runner
+  hosted vs self-hosted, biaya), dan **pengguna** (izin akses, notifikasi ke tim).
+- Prinsip penting: JANGAN cuma copy-paste pipeline lama apa adanya — ini momen bagus buat
+  BERESIN & SEDERHANAKAN otomasi yang udah menumpuk selama ini.
+- Alur kerja Importer: **audit** (analisis skala migrasi) → **forecast** (prediksi biaya/usaha) →
+  **dry-run** (hasilkan workflow YAML tanpa benar-benar migrasi) → migrasi sungguhan.
+
+## Mekanisme
+
+GitHub Actions Importer bekerja bertahap agar migrasi tak jadi lompatan buta. `audit` menyambung ke
+platform lama-mu, memindai semua pipeline, dan melaporkan skalanya (berapa banyak, seberapa rumit) —
+jadi kamu tahu besar pekerjaan sebelum mulai. `forecast` memperkirakan biaya/usahanya. `dry-run`
+mengonversi sebuah pipeline jadi workflow YAML GitHub Actions TANPA benar-benar memindahkannya, sehingga
+kamu bisa meninjau & memperbaiki hasilnya dulu. Karena konversinya otomatis tapi tak sempurna, tahap
+tinjauan ini penting — dan sekaligus momen tepat untuk membuang pipeline usang alih-alih ikut memindahkannya.
+
+## Command
+
+Install ekstensi GitHub Actions Importer ke GitHub CLI:
+
+```bash
+gh extension install github/gh-actions-importer
+```
+
+- Sekali install, `gh actions-importer` jadi subcommand yang bisa dipanggil
+- Analoginya: pasang alat pindahan khusus ke kotak perkakas utamamu
+
+Update ekstensi importer ke versi terbaru:
+
+```bash
+gh actions-importer update
+```
+
+- Analoginya: pastikan alat pindahan pakai manual terbaru sebelum dipakai
+
+Konfigurasi kredensial buat platform sumber & tujuan:
+
+```bash
+gh actions-importer configure
+```
+
+- Interaktif, minta token akses buat platform lama (mis. Jenkins) dan GitHub
+- Analoginya: isi formulir identitas sebelum mulai proses pindahan
+
+Audit skala pipeline yang ada di platform lama:
+
+```bash
+gh actions-importer audit jenkins --output-dir tmp/audit
+```
+
+- Menganalisis SEMUA pipeline di Jenkins, hasilkan laporan skala migrasi
+- Analoginya: sensus barang di gudang lama sebelum packing
+
+Coba migrasi TANPA benar-benar memindahkan apa pun (simulasi):
+
+```bash
+gh actions-importer dry-run jenkins --source-url <url-pipeline>
+```
+
+- Menghasilkan workflow YAML hasil konversi otomatis, buat kamu tinjau dulu sebelum benar-
+  benar migrasi
+- Analoginya: coba susun barang di truk secara simulasi sebelum benar-benar diangkut
+
+**Kapan ini kepakai:**
+
+- Tim sudah pakai Jenkins/CircleCI/GitLab CI/CD bertahun-tahun, mau pindah ke Actions →
+  mulai dari `gh actions-importer audit` buat lihat skala kerjaan
+- Sebelum migrasi besar-besaran → `dry-run` dulu tiap pipeline, review hasil YAML-nya manual
+- Pipeline lama penuh skrip custom yang gak jelas fungsinya → ini momen bersihkan, bukan cuma
+  dipindah apa adanya
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "gh extension install github/gh-actions-importer", output: "Installed extension github/gh-actions-importer" },
+    { cmd: "gh actions-importer audit jenkins --output-dir tmp/audit", output: [
+      "Analyzing Jenkins instance...",
+      "Found 12 pipelines",
+      "Report written to tmp/audit/audit_summary.md",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Menyalin pipeline lama apa adanya tanpa membersihkan — kamu memindahkan sekaligus semua job usang &
+  skrip tak jelas; jadikan migrasi momen menyederhanakan, buang yang tak kepakai dulu
+- Langsung migrasi tanpa `audit`/`dry-run` — kamu tak tahu skala & hasil konversinya bisa salah; audit
+  untuk ukur pekerjaan, dry-run untuk meninjau YAML sebelum benar-benar beralih
+
+## Referensi
+
+Sumber: **Learning GitHub Actions** (Brent Laster) — Bab 14 (Migrasi ke GitHub Actions): enam
+platform yang didukung, persiapan (kode sumber/otomatisasi/infrastruktur/pengguna), dan alat
+GitHub Actions Importer (`gh actions-importer configure`/`audit`/`forecast`/`dry-run`).
+
+Selanjutnya: **BOSS FIGHT — Pabrik Pipeline** — uji seluruh ilmu GitHub Actions-mu (14 bab) di boss
+untuk membuka Area 9 (Arsitek Dunia).

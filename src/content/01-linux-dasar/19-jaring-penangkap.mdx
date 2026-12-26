@@ -1,0 +1,76 @@
+## Konteks Masalah
+
+Skrip deploy-mu perlu menarik file binary (rilis Go/Node.js) ke dalam server, atau kamu mau download
+installer/backup dari mesin lain — tapi kamu lagi di SSH session tanpa browser, dan gak mau repot
+buka sesi FTP interaktif yang minta login. Kamu butuh satu perintah yang mengunduh file langsung dari
+URL, bisa dipakai di dalam skrip tanpa interaksi manual sama sekali.
+
+## Cerita
+
+Kadang kamu cuma butuh satu hal simpel: ambil satu peti barang dari pulau lain, taruh di kapalmu,
+tanpa perlu bongkar seluruh sistem komunikasi. Buat itu, kamu lempar **jaring penangkap** —
+**`wget`**, pengunduh jaringan yang jalan sendiri tanpa perlu kamu tungguin.
+
+## Konsep
+
+- **`wget`** = unduh file lewat HTTP, HTTPS, atau FTP langsung dari terminal, non-interaktif.
+- Beda dari `ftp` yang butuh sesi login interaktif, `wget` cukup satu baris perintah dan selesai.
+- Mendukung unduhan besar, bisa jalan di latar belakang, dan bisa melanjutkan unduhan yang terputus.
+
+## Mekanisme
+
+`wget` membuka koneksi HTTP/HTTPS/FTP ke server, mengirim permintaan file, lalu menulis balasannya
+langsung ke disk sebagai file — semua tanpa perlu sesi interaktif seperti `ftp` lama. Karena dia
+non-interaktif dan bisa melanjutkan unduhan yang terputus, dia sempurna dipakai di dalam skrip: satu
+baris perintah, file jatuh ke direktori kerjamu, selesai.
+
+## Command
+
+Unduh satu file dari URL:
+
+```bash
+wget http://linuxcommand.org/index.php
+```
+
+- File tersimpan di direktori kerja saat ini, dengan nama sesuai URL-nya
+- Progress bar menunjukkan kecepatan unduh dan estimasi waktu selesai
+- Analoginya: lempar jaring ke laut, tarik lagi sambil bawa hasil tangkapan ke geladak
+
+**Kapan ini kepakai:**
+
+- Skrip deploy/CI perlu narik file binary (rilis Go, Node.js, dsb) ke dalam server/container tanpa
+  interaksi manual
+- Download installer atau backup dari server lain langsung lewat SSH session, tanpa buka browser
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "wget https://raw.githubusercontent.com/torvalds/linux/master/README", output: [
+      "Resolving raw.githubusercontent.com... 185.199.108.133",
+      "Connecting to raw.githubusercontent.com|185.199.108.133|:443... connected.",
+      "HTTP request sent, awaiting response... 200 OK",
+      "Length: 3345 (3.3K) [text/plain]",
+      "Saving to: 'README'",
+      "",
+      "README              100%[===================>]   3.27K  --.-KB/s    in 0s",
+      "",
+      "'README' saved [3345/3345]",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Lupa file tersimpan di direktori kerja SAAT INI — kalau kamu jalankan `wget` dari folder yang salah,
+  filenya "hilang" entah ke mana; cek `pwd` dulu atau pakai `-O /path/tujuan`
+- Pakai `wget` buat mengambil respons API lalu memprosesnya — `wget` menyimpannya jadi FILE, bukan
+  mengalirkan ke layar; buat kerja API/HTTP interaktif, `curl` lebih pas (dibahas nanti)
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 16 (Jaringan): `wget` sebagai pengunduh
+jaringan non-interaktif.
+
+Selanjutnya: **Terowongan Rahasia** — setelah bisa mengunduh file, kamu akan login aman ke server
+jarak jauh lewat terowongan terenkripsi (`ssh`).

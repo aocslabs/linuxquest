@@ -1,0 +1,118 @@
+## Konteks Masalah
+
+Script-mu perlu memvalidasi password minimal 8 karakter, atau memotong ekstensi dari nama file, atau
+menghitung sisa kuota disk. Memanggil program eksternal (`cut`, `sed`, `bc`) buat tiap operasi kecil
+itu boros dan lambat kalau dilakukan ribuan kali dalam loop. Bash sebenarnya bisa mengukur, memotong,
+dan mengubah string plus berhitung SENDIRI tanpa program luar — kamu cuma perlu tahu triknya.
+
+## Cerita
+
+Robotmu perlu mengukir dan menghitung — memotong sebagian teks, menggabungkan kata, dan
+melakukan aritmatika. Ini adalah **rune angka**: kumpulan trik memanipulasi string dan bilangan
+langsung di dalam bash.
+
+## Konsep
+
+Bash secara bawaan memperlakukan semua variabel sebagai string, tapi punya trik khusus buat
+memanipulasi teks (potong, ganti, ukur panjang) dan melakukan aritmatika bilangan bulat.
+
+## Mekanisme
+
+Bash memperlakukan semua variabel sebagai string, tapi menyediakan sintaks `${...}` khusus buat
+memanipulasinya tanpa program luar: `${#var}` mengukur panjang, `${var:pos:len}` memotong,
+`${var/lama/baru}` mengganti. Untuk angka, `$((...))` mengevaluasi ekspresi matematika BILANGAN BULAT
+langsung di dalam bash. Karena semua ini bawaan shell, jauh lebih cepat daripada memanggil `cut`/`sed`/
+`bc` — penting saat dijalankan ribuan kali dalam loop.
+
+## Command
+
+Hitung panjang sebuah string:
+
+```bash
+NAMA="LinuxQuest"
+echo "${#NAMA}"
+```
+
+- `${#var}` = jumlah karakter dalam variabel
+- Analoginya: ukur panjang gulungan rune
+
+Ambil sebagian dari string (substring):
+
+```bash
+echo "${NAMA:0:5}"
+```
+
+- `${var:posisi:panjang}` = potong mulai dari posisi tertentu sepanjang N karakter
+- Analoginya: potong sebagian gulungan rune, ambil bagian yang dibutuhkan saja
+
+Ganti bagian tertentu dari string:
+
+```bash
+echo "${NAMA/Linux/Devops}"
+```
+
+- `${var/lama/baru}` mengganti kemunculan PERTAMA; `${var//lama/baru}` ganti SEMUA kemunculan
+- Analoginya: ukir ulang satu kata dalam rune, sisanya tetap
+
+Gabungkan (concatenate) string:
+
+```bash
+GREETING="Halo, "$NAMA"!"
+echo "$GREETING"
+```
+
+- String yang bersebelahan otomatis tersambung jadi satu
+- Analoginya: rangkai beberapa rune jadi satu kalimat utuh
+
+Lakukan aritmatika dengan `$((...))`:
+
+```bash
+A=5
+B=3
+echo "$((A + B))"
+```
+
+- Mendukung `+`, `-`, `*`, `/`, `%` (sisa bagi) untuk bilangan BULAT
+- Analoginya: kalkulator kecil bawaan bash
+
+Perintah alternatif untuk aritmatika (gaya lama, masih sering dijumpai):
+
+```bash
+HASIL=$(expr 5 + 3)
+```
+
+- `expr` cara lama menghitung; `$((...))` (dari misi Ekspansi Shell) lebih modern & disarankan
+- Analoginya: sempoa kuno, masih berfungsi tapi ada cara yang lebih baru
+
+**Kapan ini kepakai:**
+
+- Validasi panjang password minimal 8 karakter → `${#PASS}`
+- Ganti nama domain lama ke baru di banyak string → `${var//lama/baru}`
+- Hitung total ukuran file, sisa kuota, dsb → `$((...))`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "NAMA=\"LinuxQuest\"; echo \"${#NAMA}\"", output: "10" },
+    { cmd: "echo \"${NAMA:0:5}\"", output: "Linux" },
+    { cmd: "echo \"${NAMA/Linux/Devops}\"", output: "DevopsQuest" },
+    { cmd: "echo \"$((5 + 3))\"", output: "8" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Berharap `$((...))` menghitung desimal — aritmatika bash hanya BILANGAN BULAT, `$((5/2))` hasilnya
+  `2` bukan `2.5`; buat pecahan pakai `bc` atau `awk`
+- Tertukar `${var/lama/baru}` (ganti kemunculan PERTAMA) dan `${var//lama/baru}` (ganti SEMUA) —
+  satu garis miring vs dua; salah pilih bikin sebagian teks tak ikut terganti
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 34 (String dan Bilangan): panjang
+string (`${#var}`), substring (`${var:pos:len}`), penggantian (`${var/lama/baru}`), dan
+aritmatika (`$((...))`, `expr`).
+
+Selanjutnya: **Rak Gudang** — setelah bisa mengolah string & angka, kamu akan menyimpan banyak nilai
+dalam satu variabel terstruktur: array.

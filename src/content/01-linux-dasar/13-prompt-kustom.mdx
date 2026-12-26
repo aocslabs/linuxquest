@@ -1,0 +1,112 @@
+## Konteks Masalah
+
+Kamu kerja di banyak server sekaligus, semua promptnya seragam `me@host:~$`, dan suatu hari kamu
+menjalankan perintah berbahaya di server PRODUKSI padahal maksudmu di server test — karena kamu gak
+sadar lagi di mana. Prompt bawaan sering minim info: gak jelas server mana, folder mana. Menyesuaikan
+prompt bukan sekadar gaya-gayaan — itu bikin kamu selalu sadar posisi dan mengurangi salah kamar fatal.
+
+## Cerita
+
+Prompt yang dari tadi kamu lihat — `me@linuxbox:~$` — ternyata bukan tulisan tetap. Itu
+sebenarnya sebuah **ukiran** yang bisa kamu bentuk sesuka hati: warnanya, isinya, bahkan bisa
+menampilkan waktu atau status pekerjaan terakhir. Saatnya ukir namamu sendiri di gerbang.
+
+## Konsep
+
+Bentuk prompt diatur oleh variabel bernama **`PS1`** (*Prompt String 1*). Isinya berupa
+kombinasi teks biasa + **kode escape** khusus yang diterjemahkan jadi info dinamis:
+
+- `\u` — nama user
+- `\h` — nama host (server)
+- `\w` — direktori kerja saat ini (path lengkap)
+- `\W` — cuma nama folder terakhir (bukan path lengkap)
+- `\t` — waktu saat ini
+- `\$` — tanda `$` (atau `#` kalau root)
+
+## Mekanisme
+
+Tiap kali shell mau menampilkan prompt baru, dia membaca variabel `PS1` dan menerjemahkan kode escape
+di dalamnya (`\u` jadi nama user, `\w` jadi folder saat ini, `\t` jadi jam) tepat pada saat itu juga —
+makanya promptmu bisa berubah mengikuti posisi. Kamu cuma mengubah "resep"-nya sekali; shell yang
+menyusun ulang tampilannya setiap baris. Karena `PS1` cuma variabel biasa, perubahannya hilang saat
+logout kecuali ditulis di file startup.
+
+## Command
+
+Lihat isi `PS1` saat ini:
+
+```bash
+echo $PS1
+```
+
+- Menampilkan pola mentah yang membentuk promptmu sekarang
+- Analoginya: baca cetak biru ukiran yang sedang terpasang
+
+Ubah prompt sementara (hilang kalau logout):
+
+```bash
+PS1='\u@\h:\w\$ '
+```
+
+- Set ulang `PS1` dengan kombinasi user, host, dan path lengkap
+- Analoginya: pasang ukiran baru di gerbang — tapi belum dipatenkan
+
+Tambahkan warna ke prompt (hijau untuk bagian user@host):
+
+```bash
+PS1='\[\e[32m\]\u@\h\[\e[0m\]:\w\$ '
+```
+
+- `\e[32m` mulai warna hijau, `\e[0m` reset warna; `\[`/`\]` menandai bagian non-cetak
+- Analoginya: sepuh ukiran dengan warna emas biar mencolok
+
+Tambahkan waktu ke prompt:
+
+```bash
+PS1='[\t] \u@\h:\w\$ '
+```
+
+- `\t` menyisipkan jam saat ini ke setiap prompt baru
+- Analoginya: pasang jam kecil di gerbang
+
+Bikin perubahan **permanen** dengan menaruhnya di file startup:
+
+```bash
+echo "PS1='\u@\h:\w\$ '" >> ~/.bashrc
+```
+
+- Menambahkan baris `PS1=...` ke `.bashrc` supaya otomatis aktif tiap buka terminal baru
+- Analoginya: patenkan ukiran ke buku besar kerajaan, bukan cuma dipasang sementara
+
+**Kapan ini kepakai:**
+
+- Kerja di banyak server sekaligus, biar gak salah ketik di server yang salah → tampilkan `\h`
+  mencolok di prompt
+- Lihat posisi folder cepat tanpa `pwd` berulang kali → `\w` di prompt
+- Tim yang sama-sama SSH ke server yang sama → beri warna beda per orang biar gak bingung
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "echo $PS1", output: "\\u@\\h:\\w\\$ " },
+    { cmd: "PS1='[\\t] \\u@\\h:\\w\\$ '" },
+    { cmd: "echo hasil", output: "[10:15:02] me@linuxbox:~$ " },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Lupa `\[` dan `\]` di sekitar kode warna — shell salah menghitung panjang prompt dan teksmu jadi
+  loncat/timpa aneh saat mengetik perintah panjang; kode non-cetak wajib dibungkus `\[...\]`
+- Utak-atik `PS1` cuma di terminal lalu heran hilang setelah logout — sama seperti variabel lain,
+  perubahan permanen harus ditaruh di `~/.bashrc`
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 13 (Menyesuaikan Prompt): variabel
+`PS1`, kode escape (`\u`/`\h`/`\w`/`\t`/`\$`), pewarnaan prompt, dan menyimpannya permanen di
+`.bashrc`.
+
+Selanjutnya: **Pasar Barang** — setelah terminalmu nyaman, kamu akan belajar memasang dan mengelola
+software lewat pengelola paket (`apt`/`dnf`).

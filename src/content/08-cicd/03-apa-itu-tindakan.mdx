@@ -1,0 +1,99 @@
+## Konteks Masalah
+
+Kalau tiap workflow harus menulis ulang langkah-langkah umum dari nol — meng-clone repo, memasang
+Node/Python versi tertentu, login ke registry — kamu akan menyalin skrip yang sama berulang di setiap
+proyek, dan tiap kali ada perbaikan harus menambalnya di banyak tempat. GitHub menyelesaikannya dengan
+**action**: unit siap pakai yang bisa dipanggil satu baris dan diberi parameter. Memahami apa isi
+sebuah action (dan cara memanggilnya dengan benar) adalah kunci agar workflow-mu ringkas dan bisa dipercaya.
+
+## Cerita
+
+Kamu udah tau workflow itu resep pabrik. Tapi resep itu sering "manggil" alat siap pakai —
+namanya **tindakan (action)**. Sekarang bongkar isi dalamnya: apa yang bikin sebuah repo GitHub
+bisa dipakai sebagai action, dan gimana cara pakainya.
+
+## Konsep
+
+- **Workflow vs action**: anggap action itu seperti plugin/modul, workflow itu pipeline/skrip
+  yang MEMAKAI plugin tersebut.
+- Implementasi sebuah action bisa sesederhana skrip shell kecil, atau sekompleks proyek besar
+  (contoh: action `checkout` resmi punya jutaan pemakai).
+- Kunci sebuah repo bisa jadi action: file **`action.yml`** (atau `action.yaml`) di root repo — file
+  ini "kontrak" yang merinci input, output, dan cara eksekusinya.
+- File `action.yml` punya 4 bagian utama: info dasar (nama/penulis/deskripsi), **inputs**,
+  **outputs**, dan **runs** (eksekusi) — plus bagian branding opsional (ikon).
+- Kalau sebuah input WAJIB, workflow-mu HARUS pakai `with:` saat memanggil action itu buat
+  ngasih nilainya.
+
+## Mekanisme
+
+Sebuah action pada dasarnya cuma repo GitHub yang punya file `action.yml` di root — file itu adalah
+"kontrak" yang mendeklarasikan input, output, dan cara menjalankannya (`runs`). Saat workflow-mu menulis
+`uses: actions/checkout@v3`, GitHub mengambil repo action itu pada versi yang kamu sebut (`@v3` bisa
+menunjuk branch, tag, atau SHA commit) lalu menjalankannya sebagai langkah. Nilai yang kamu berikan
+lewat `with:` dicocokkan ke `inputs` di `action.yml`-nya. Karena versi ditentukan olehmu, memilih tag
+mutable (mis. `@v3`) berarti isinya bisa berubah diam-diam, sedangkan menyematkan SHA mengunci persis kode yang jalan.
+
+## Command
+
+Panggil sebuah action dalam step workflow lewat klausul `uses`:
+
+```yaml
+steps:
+  - uses: actions/checkout@v3
+```
+
+- `actions/checkout` = jalur relatif ke repo action tersebut di GitHub (setelah `github.com/`)
+- `@v3` = versi — bisa berupa branch, tag, ATAU nilai SHA lengkap commit tertentu
+- Analoginya: panggil mesin tertentu dari gudang alat, sebut nama & versi persis yang kamu mau
+
+Beri nilai ke input yang didefinisikan action lewat `with`:
+
+```yaml
+steps:
+  - uses: actions/setup-node@v4
+    with:
+      node-version: 20
+```
+
+- `with:` meneruskan parameter ke action, sesuai yang didefinisikan di `action.yml` action itu
+- Analoginya: isi formulir sebelum menyalakan mesin — beri tahu setting yang dia butuh
+
+**Kapan ini kepakai:**
+
+- Butuh fungsionalitas siap pakai (checkout kode, setup bahasa tertentu) → cari action publik,
+  panggil dengan `uses`
+- Action butuh konfigurasi spesifik (versi bahasa, path, dll) → sediakan lewat `with`
+- Mau pastikan versi action gak berubah tiba-tiba → kunci ke tag/SHA spesifik, bukan cuma nama
+  branch yang bisa berubah isinya
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "cat .github/workflows/ci.yml", output: [
+      "jobs:",
+      "  build:",
+      "    steps:",
+      "      - uses: actions/checkout@v3",
+      "      - uses: actions/setup-node@v4",
+      "        with:",
+      "          node-version: 20",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Memanggil action dengan tag branch yang bisa berubah (mis. `@main`) — isinya bisa berganti kapan
+  saja dan diam-diam mengubah/merusak workflow-mu; pin ke tag rilis atau SHA commit untuk hasil yang stabil
+- Lupa memberi input WAJIB lewat `with:` — action gagal atau berperilaku default yang tak kamu mau;
+  cek `action.yml`-nya untuk tahu input apa yang diwajibkan
+
+## Referensi
+
+Sumber: **Learning GitHub Actions** (Brent Laster) — Bab 3 (Apa yang Ada di Dalam Sebuah
+Aksi?): perbedaan workflow vs action, struktur file `action.yml` (inputs/outputs/runs), klausul
+`uses` dengan versi (branch/tag/SHA), dan klausul `with` untuk parameter.
+
+Selanjutnya: **Jalur Perakitan 1** — kamu akan menyusun workflow pertamamu yang utuh dari nol.

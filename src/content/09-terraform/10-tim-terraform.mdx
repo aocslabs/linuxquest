@@ -1,0 +1,76 @@
+## Konteks Masalah
+
+Terraform bisa jalan mulus saat kamu sendirian — tapi di tim, hal-hal runtuh dengan cara yang tak
+terduga: satu orang mengubah infrastruktur manual lewat console saat panik, state jadi tak sinkron,
+dan tiba-tiba tak ada yang percaya lagi bahwa kode mencerminkan kenyataan. Banyak adopsi IaC gagal
+bukan karena tool-nya, tapi karena tim tak diberi waktu belajar, atau karena migrasi "big bang" yang
+tak pernah selesai. Bab penutup ini soal budaya & proses yang membuat Terraform benar-benar berhasil di tim.
+
+## Cerita
+
+Bab terakhir perjalananmu jadi Arsitek Dunia. Sejauh ini kamu kerja SENDIRIAN. Tapi dunia
+nyata butuh **Dewan Arsitek** — tim yang kerja bareng tanpa saling menimpa blueprint satu
+sama lain. Ini bab tentang budaya, proses, dan aturan emas yang bikin Terraform berhasil di tim.
+
+## Konsep
+
+- Adopsi IaC di tim BUKAN cuma soal pasang tool baru — ada BIAYA nyata: kesenjangan skill,
+  tool baru yang harus dipelajari, perubahan mindset (dari ubah LANGSUNG jadi ubah lewat
+  KODE dulu), dan opportunity cost (waktu buat ini = waktu yang gak dipakai buat proyek lain).
+- Cara meyakinkan atasan: JANGAN jual FITUR ("Terraform itu deklaratif") — jual SOLUSI buat
+  MASALAH KONKRET mereka ("saya punya cara mengurangi setengah downtime kita").
+- **Kerja incremental** = pecah migrasi jadi langkah-langkah yang MASING-MASING punya nilai
+  sendiri — BUKAN "false incrementalism" (semua langkah gak berguna sampai langkah TERAKHIR
+  selesai). Migrasi besar-besaran "big bang" hampir SELALU gagal.
+- **The Golden Rule of Terraform**: *"Branch main dari repo live HARUS jadi representasi 1:1
+  dari apa yang BENAR-BENAR ter-deploy di produksi."* — kalau ada yang ubah manual lewat
+  console, `main` langsung gak sinkron dan kepercayaan ke Terraform runtuh.
+- Kalau tim gak dikasih WAKTU buat belajar: satu orang jago Terraform, sisanya gak — begitu ada
+  outage, orang lain BALIK ke cara manual (lebih cepat buat mereka), state jadi gak sinkron, dan
+  akhirnya SELURUH investasi Terraform sia-sia.
+
+## Mekanisme
+
+The Golden Rule bekerja karena Terraform hanya bisa dipercaya kalau satu sumber kebenaran benar-benar
+mencerminkan kenyataan: branch `main` repo live = apa yang ter-deploy di produksi. Begitu seseorang
+mengubah sesuatu manual di console, state Terraform tak lagi cocok kenyataan — `plan` berikutnya bisa
+mengusulkan "memperbaiki" perubahan itu (menghapusnya) atau gagal, dan kepercayaan tim runtuh. Itu
+sebabnya SEMUA perubahan harus lewat kode + `apply`. Adopsi juga bersifat sosial, bukan cuma teknis:
+tanpa waktu belajar eksplisit, hanya satu orang yang menguasai Terraform, dan saat krisis yang lain
+kembali ke cara manual — memicu drift yang sama. Migrasi incremental (tiap langkah bernilai sendiri) menjaga momentum tanpa taruhan big-bang.
+
+## Command
+
+Bab ini murni proses & budaya tim — gak ada perintah CLI baru. Yang perlu kamu bawa:
+
+- Sebelum migrasi besar → cari SATU masalah konkret kecil dulu, selesaikan dengan Terraform,
+  pakai itu buat bangun momentum
+- SEMUA perubahan infrastruktur produksi → HARUS lewat kode + `apply`, JANGAN pernah ubah
+  manual lewat console (langgar Golden Rule)
+- Tim baru mulai adopsi IaC → alokasikan waktu belajar EKSPLISIT, jangan asumsikan orang
+  belajar sambil jalan tanpa dukungan
+
+**Kapan ini kepakai:**
+
+- Mau usulkan Terraform ke atasan → temukan masalah konkret timmu (downtime, config drift),
+  bukan cuma "tool ini keren"
+- Rencana migrasi ke IaC skala besar → pecah jadi langkah kecil yang MASING-MASING berguna
+  sendiri, bukan big bang
+- Ada yang "cuma ubah manual sebentar" di produksi lewat console → itu pelanggaran Golden
+  Rule, langsung sinkronkan lagi ke kode
+
+## Jebakan Umum
+
+- Melanggar Golden Rule dengan "cuma ubah manual sebentar" di console produksi — state langsung tak
+  sinkron dan kepercayaan ke Terraform runtuh; semua perubahan lewat kode + `apply`, tanpa kecuali
+- Memaksa migrasi IaC "big bang" tanpa alokasi waktu belajar tim — hampir selalu gagal atau berhenti
+  di tengah; pecah jadi langkah incremental yang masing-masing berguna, dan beri tim waktu belajar eksplisit
+
+## Referensi
+
+Sumber: **Terraform: Up and Running** (Yevgeniy Brikman) — Chapter 10 (How to Use Terraform
+as a Team): biaya adopsi IaC, cara meyakinkan atasan (fokus masalah bukan fitur), kerja
+incremental vs false incrementalism, dan The Golden Rule of Terraform.
+
+Selanjutnya: **BOSS FIGHT — Arsitek Dunia** — uji seluruh ilmu Terraform-mu (10 bab) di boss untuk
+membuka Area 10 (Dapur Awan).

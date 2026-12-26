@@ -1,0 +1,147 @@
+## Konteks Masalah
+
+Script backup-mu butuh nama file bertanggal otomatis, atau kamu mau menjalankan sebuah aksi ke setiap
+file yang cocok kriteria, atau menggabungkan dua daftar sejajar jadi tabel. Enam perintah dari bab
+sebelumnya bagus buat MENYARING data yang sudah ada — tapi sekarang kamu perlu MENGHASILKAN teks baru,
+MENGGABUNGKAN sumber, dan MENGUBAH bentuknya. Kotak perkakasmu perlu ditambah.
+
+## Cerita
+
+Bab 1 udah kasih kamu enam perintah dasar buat pipeline. Sekarang saatnya ukir teks lebih jauh —
+kotak perkakasmu nambah lagi: cara **menghasilkan** teks dari nol, **menggabungkan** beberapa
+sumber jadi satu, dan **mengubah** bentuknya jadi sesuatu yang lain. Ini perintah-perintah yang
+dipakai pengguna Linux berpengalaman berulang kali, bukan cuma sekali pakai.
+
+## Konsep
+
+- **Menghasilkan teks** = mencetak sesuatu ke stdout buat memulai sebuah pipeline (tanggal,
+  urutan angka, jalur file, dst) — bukan mengekstrak dari data yang sudah ada.
+- **Menggabungkan teks** = menyatukan beberapa berkas jadi satu, entah atas-bawah atau
+  berdampingan.
+- **Mengubah teks** = mengonversi isi jadi bentuk lain (karakter diganti, urutan dibalik, dsb).
+
+## Mekanisme
+
+Perintah-perintah ini masuk kategori berbeda dari bab 1. `date`/`seq`/`{1..10}` MENGHASILKAN teks
+dari nol buat memulai pipeline (bukan menyaring input). `tac`/`paste` MENGGABUNGKAN sumber — atas-bawah
+atau berdampingan. `tr`/`rev` MENGUBAH isi karakter demi karakter. Yang menarik: `{1..10}` dikerjakan
+SHELL (jadi kilat, tanpa program luar), sedang `seq` program terpisah. Menguasai kategori-kategori ini
+membuat pipeline-mu bisa dimulai dan diubah, bukan cuma disaring.
+
+## Command
+
+Cetak tanggal/waktu dalam format tertentu:
+
+```bash
+date +%Y-%m-%d
+```
+
+- Format default kalau `date` dipanggil polos; `+` diikuti kode `%Y`/`%H`/`%A` dst buat format custom
+- Analoginya: cap tanggal di surat, bisa diatur formatnya sesuka hati
+
+Cetak urutan angka:
+
+```bash
+seq 1 5
+```
+
+- Dua argumen = dari-sampai; tiga argumen (`seq 1 2 10`) = dari-lompatan-sampai
+- `-s` ganti pemisah (default baris baru); `-w` bikin lebar sama pakai nol di depan (`08`, `09`, `10`)
+- Analoginya: nomor antrian otomatis, gak perlu tulis manual satu-satu
+
+Cetak urutan angka/huruf pakai fitur shell (bukan program eksternal):
+
+```bash
+echo {1..10}
+```
+
+- `{x..y}` = dari x sampai y; `{x..y..z}` = dengan lompatan z; bisa huruf juga: `{A..Z}`
+- Beda dari kurung siku `[]` (pencocokan nama file) — kurung kurawal `{}` cuma hasilkan daftar string,
+  gak nyentuh nama file di disk sama sekali
+- Analoginya: generator nomor undian instan, tanpa nunggu program lain
+
+Jalankan sebuah perintah untuk tiap hasil pencarian file:
+
+```bash
+find /etc -type f -name "*.conf" -exec ls -l {} ";"
+```
+
+- `-type f`/`-type d` batasi ke berkas/direktori; `-name "pola"` filter nama (kutip biar shell gak
+  evaluasi duluan)
+- `-exec perintah {} ";"` jalankan `perintah` untuk tiap hasil, `{}` diganti jalur filenya
+- Tips aman: coba dulu dengan `echo rm` sebelum ganti jadi `rm` beneran buat hapus massal
+- Analoginya: petugas sensus yang datangi tiap rumah yang cocok kriteria, terus lakukan tugas
+
+Gabungkan beberapa berkas dari bawah ke atas:
+
+```bash
+tac puisi1 puisi2 puisi3
+```
+
+- Kebalikan dari `cat` (makanya namanya `tac`) — baris terakhir jadi paling atas
+- Beda dari `sort -r`: `tac` gak peduli isi baris, cocok buat balik log berurutan waktu yang gak
+  bisa diurutkan alfabet/angka
+- Analoginya: baca buku dari halaman terakhir ke halaman pertama
+
+Gabungkan berkas berdampingan jadi kolom:
+
+```bash
+paste title-words1 title-words2
+```
+
+- Pasangan dari `cut` — kalau `cut` **mengekstrak** kolom, `paste` **menyatukan** jadi kolom
+- `-d,` ganti pemisah kolom; `-s` transposisikan (baris disisipkan, bukan kolom)
+- Analoginya: gabungkan dua daftar sejajar jadi satu tabel dua kolom
+
+Ganti satu set karakter jadi set karakter lain:
+
+```bash
+echo efficient | tr a-z A-Z
+```
+
+- `tr set1 set2` — tiap karakter di `set1` diganti pasangannya di `set2`
+- `-d` hapus karakter (mis. `tr -d ' \t'` hapus spasi & tab)
+- Analoginya: mesin penerjemah huruf-per-huruf
+
+Balik urutan karakter tiap baris:
+
+```bash
+rev celebrities
+```
+
+- Trik klasik: balik baris (`rev`), potong kolom pertama (`cut`), balik lagi — buat ambil "kata
+  terakhir" dari baris yang jumlah kolomnya beda-beda
+- Analoginya: baca tulisan dari cermin
+
+**Kapan ini kepakai:**
+
+- Bikin nama file bertanggal otomatis di skrip backup: `backup-$(date +%Y%m%d).tar.gz`
+- Hapus massal file sampah dengan aman: `find . -name "*~" -exec echo rm {} ";"` dulu, baru hapus
+  beneran setelah dicek
+- Balik file log biar baris terbaru di atas: `tac access.log | head -n20`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "date +%Y-%m-%d", output: "2026-07-12" },
+    { cmd: "seq -w 8 10", output: ["08", "09", "10"] },
+    { cmd: "echo {1..5}", output: "1 2 3 4 5" },
+    { cmd: "echo efficient | tr a-z A-Z", output: "EFFICIENT" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- `find ... -exec rm {} \;` untuk hapus massal tanpa cek dulu — kalau polanya salah, kamu hapus file
+  yang salah; coba dengan `echo rm` dulu, lihat hasilnya aman, baru ganti jadi `rm`
+- Tertukar `tac` dengan `sort -r` — `tac` cuma membalik URUTAN baris apa adanya (cocok buat log
+  berbasis waktu), `sort -r` mengurutkan isi baris; hasilnya beda kalau data tak terurut
+
+## Referensi
+
+Sumber: **Efficient Linux at the Command Line** (Daniel Barrett) — Bab 5 (Memperluas Kotak Alat
+Anda): `date`, `seq`, ekspansi kurung kurawal, `find -exec`, `tac`, `paste`, `tr`, `rev`.
+
+Selanjutnya: **Warisan Leluhur** — setelah mahir mengolah teks, kamu akan paham proses induk-anak dan
+variabel lingkungan yang diwariskan.

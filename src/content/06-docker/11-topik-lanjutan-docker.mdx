@@ -1,0 +1,105 @@
+## Konteks Masalah
+
+Suatu saat kontainer di-kill mendadak tanpa error jelas, atau satu kontainer "rakus" menghabiskan CPU
+dan mengganggu tetangganya di host yang sama. Untuk men-troubleshoot ini kamu harus tahu bahwa isolasi
+kontainer bukan sihir — ia dibangun dari beberapa mekanisme kernel Linux yang mengatur jatah & batas.
+Tanpa memahami cgroups & namespace, kamu cuma bisa menebak kenapa kontainer melambat atau mati; dengan
+memahaminya, penyebabnya jadi terlihat jelas.
+
+## Cerita
+
+Kamu udah lumayan jago pakai Docker sehari-hari. Sekarang intip dulu mesin di bawah geladak —
+gimana sebenarnya kontainer itu **diisolasi** dari proses lain di host yang sama. Bukan sihir,
+cuma beberapa mekanisme kernel Linux yang kerja bareng.
+
+## Konsep
+
+Kontainer Linux itu bukan satu fitur tunggal, tapi gabungan beberapa mekanisme kernel:
+
+- **cgroups** (*control groups*) = jatah sumber daya (CPU, memori, disk I/O) buat tiap kontainer.
+  Analoginya: bayar sewa listrik/air kantor — kamu dapat jatah, gak bisa serobot punya tetangga.
+- **Namespace** = dinding pemisah antar proses — kontainer gak bisa lihat/ganggu proses kontainer
+  lain, meski sama-sama jalan di kernel yang sama.
+- **Seccomp** (*Secure Computing Mode*) = batasi system call apa aja yang boleh dipanggil proses.
+- **SELinux/AppArmor** = lapisan keamanan tambahan, kayak satpam kantor.
+
+Analoginya: komputer biasa itu kayak gudang terbuka — semua pekerja (proses) rebutan ruang dan
+sumber daya. Docker mengubahnya jadi gedung perkantoran: tiap pekerja (kontainer) punya
+kantor sendiri (namespace) dengan jatah listrik-air sendiri (cgroups).
+
+## Mekanisme
+
+Kontainer sebenarnya dua trik kernel yang bekerja bersama. **Namespace** memberi tiap kontainer
+"pandangan" terpisah atas sistem — daftar prosesnya sendiri, jaringannya sendiri, filesystem-nya
+sendiri — sehingga ia tak bisa melihat atau mengganggu kontainer lain meski satu kernel. **cgroups**
+mengatur berapa banyak sumber daya (CPU, memori, I/O) yang boleh dipakai tiap kontainer; angka di
+`docker container stats` dibaca langsung dari sini. Kalau sebuah kontainer melewati batas memori
+cgroup-nya, kernel meng-OOM-kill prosesnya — itulah kenapa kontainer bisa "mati mendadak" tanpa error aplikasi.
+
+## Command
+
+Pantau pemakaian sumber daya real-time tiap kontainer:
+
+```bash
+docker container stats
+```
+
+- Nampilin CPU%, penggunaan memori, I/O jaringan & disk — data ini SEMUANYA berasal dari cgroups
+- Tanpa argumen = semua kontainer yang jalan; kasih nama kontainer buat fokus ke satu
+- Analoginya: meteran listrik-air real-time tiap kantor di gedung
+
+Jalankan kontainer dengan beban kerja buat diamati:
+
+```bash
+docker container run -d spkane/train-os stress -v --cpu 2 --io 1 --vm 2 --vm-bytes 128M --timeout 360s
+```
+
+- Kontainer ini sengaja bikin beban CPU/memori/IO tinggi — cocok buat latihan baca metrik
+- Catat ID panjangnya (bukan ID pendek) kalau mau eksplorasi lebih lanjut ke `/sys`
+- Analoginya: suruh satu kantor kerja lembur penuh, lihat berapa listrik yang kepakai
+
+Intip cgroup mentah sebuah kontainer langsung dari kernel:
+
+```bash
+ls /sys/fs/cgroup/docker/<container_id_panjang>
+```
+
+- Butuh akses root — kamu langsung lihat file kernel yang ngatur limit CPU, memori, dll
+- File kayak `cpu.max`, `memory.max`, `pids.max` = batas mentah yang Docker set di baliknya
+- Perubahan manual di sini SEMENTARA — begitu kontainer restart, Docker terapkan ulang config aslinya
+- Analoginya: buka panel listrik gedung, lihat sekring mana yang jatah kantor mana
+
+**Kapan ini kepakai:**
+
+- Kontainer tiba-tiba lambat, curiga kehabisan CPU/memori → `docker container stats` buat cek cepat
+- Debug kenapa kontainer di-*kill* mendadak → sering karena kena limit memori cgroup (OOM kill)
+- Belajar dalam-dalam gimana isolasi Docker beneran bekerja sebelum troubleshoot masalah produksi
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "docker container stats --no-stream", output: [
+      "CONTAINER   CPU %   MEM USAGE / LIMIT   NET I/O",
+      "a1b2c3d4    2.31%   45MiB / 512MiB       1.2kB / 0B",
+    ] },
+    { cmd: "ls /sys/fs/cgroup/docker/dcbb...8e86", output: [
+      "cpu.max  cpu.stat  memory.max  memory.current  pids.max",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Menjalankan kontainer tanpa batas memori/CPU lalu heran satu kontainer melumpuhkan seluruh host —
+  tanpa limit cgroup, kontainer bebas menyerobot semua sumber daya; set batas yang wajar untuk beban produksi
+- Mengedit file cgroup manual di `/sys/fs/cgroup` berharap perubahan bertahan — begitu kontainer
+  restart, Docker menerapkan ulang config aslinya; ubah lewat opsi Docker (`--memory`, `--cpus`), bukan file mentah
+
+## Referensi
+
+Sumber: **Docker: Up & Running** (Kane & Matthias) — Bab 11 (Topik Lanjutan): cgroups, namespace,
+seccomp, SELinux/AppArmor, `docker container stats`, dan eksplorasi `/sys/fs/cgroup`.
+
+Selanjutnya: **Cakrawala Baru** — setelah menyelami dalamnya Docker, kamu akan melihat lanskap
+teknologi kontainer yang terus berkembang.

@@ -1,0 +1,103 @@
+## Konteks Masalah
+
+Saat kluster & tim kecil, mengedit objek langsung dengan `kubectl edit` terasa cepat. Tapi begitu tim
+membesar, itu jadi kekacauan: tak ada yang tahu kenapa sebuah setelan seperti itu, perubahan tak
+tercatat, dan gangguan layanan sering datang dari typo sederhana yang tak pernah di-review. Kalau
+kebenaran ada di kepala orang atau di `etcd`, kamu tak bisa mengulang, meninjau, atau mengembalikannya.
+Bab penutup ini soal menata seluruh konfigurasi armada di source control agar tim besar tetap waras.
+
+## Cerita
+
+Perjalananmu sebagai Laksamana hampir selesai. Bab terakhir ini bukan soal objek baru — tapi
+soal **peta harta karun**: gimana ATUR, SIMPAN, dan KELOLA seluruh konfigurasi armadamu di
+sistem kontrol versi, biar tim besar tetap waras.
+
+## Konsep
+
+**3 prinsip panduan mengatur aplikasi Kubernetes:**
+
+1. **Sistem berkas sebagai SUMBER KEBENARAN** — JANGAN anggap state di `etcd` (kluster)
+   sebagai kebenaran. Anggap file YAML di sistem berkas (Git) sebagai kebenaran, dan objek di
+   kluster cuma CERMINAN dari file itu. Ini bikin kluster jadi "immutable infrastructure" juga,
+   bukan cuma image kontainernya.
+2. **Tinjauan kode (code review)** buat KONFIGURASI, sama pentingnya kayak review kode
+   aplikasi — kebanyakan gangguan layanan disebabkan KESALAHAN SEDERHANA (typo,
+   konsekuensi gak terduga) yang bisa ketangkep lewat review 2 orang.
+3. **Feature flag/gate** buat rilis bertahap — kode fitur baru di-COMMIT ke branch produksi
+   SEJAK AWAL (di balik flag `if (featureFlags.myFlag) { ... }`), diaktifkan lewat PERUBAHAN
+   KONFIGURASI yang di-review, BUKAN lewat rollback biner kalau bermasalah.
+
+## Mekanisme
+
+Prinsipnya membalik arah kebenaran: bukan "kluster adalah kenyataan, file cerminannya", melainkan
+"file YAML di Git adalah kebenaran, kluster cuman cerminannya". Karena `kubectl apply` bersifat idempotent
+dan rekonsiliatif, kamu bisa memperlakukan Git sebagai sumber tunggal dan membiarkan `apply` (atau tool
+GitOps) menyelaraskan kluster ke isi Git — membuat kluster itu sendiri "immutable infrastructure".
+Konsekuensinya: tiap perubahan lewat pull request yang bisa di-review (menangkap typo sebelum produksi),
+dan fitur baru dirilis lewat feature flag yang di-commit sejak awal lalu diaktifkan via perubahan konfigurasi
+ter-review — bukan lewat rollback biner yang panik.
+
+## Command
+
+Tata letak sistem berkas — kardinalitas PERTAMA = komponen/layanan:
+
+```text
+frontend/
+service-1/
+service-2/
+```
+
+- Pisahkan per KOMPONEN dulu — landasan buat penskalaan TIM di masa depan (tiap komponen
+  bisa dipegang tim beda)
+- Analoginya: peta harta karun dibagi per PULAU, bukan dicampur semua jadi satu
+
+Di dalam tiap folder komponen — SATU objek per file YAML (bukan digabung):
+
+```text
+frontend/
+  frontend-deployment.yaml
+  frontend-service.yaml
+  frontend-ingress.yaml
+service-1/
+  service-1-deployment.yaml
+  service-1-service.yaml
+  service-1-configmap.yaml
+```
+
+- Gabung beberapa objek dalam SATU file YAML dianggap ANTIPOLA — kecuali objek-objeknya
+  KONSEPTUAL SATU KESATUAN
+- Analoginya: satu peti buat satu jenis harta — jangan campur koin, perhiasan, dan peta dalam
+  satu peti yang sama
+
+**2 strategi kelola VERSI konfigurasi**:
+
+- **Tag/branch** (fitur kontrol versi native) — struktur direktori lebih SEDERHANA, sejalan
+  sama cara orang biasa kelola revisi
+- **Kloning ke direktori terpisah per revisi** — bikin peninjauan BERSAMAAN antar revisi
+  jadi lebih gampang
+
+**Kapan ini kepakai:**
+
+- Bikin perubahan produksi TANPA review dulu → STOP, semua perubahan konfigurasi WAJIB
+  lewat pull request + review, sama kayak kode aplikasi
+- Fitur baru masih dikembangkan tapi mau HINDARI merge conflict besar → commit di balik
+  feature flag, jangan tahan branch lama-lama
+- Konfigurasi kluster diedit LANGSUNG lewat `kubectl edit` di produksi → itu ANTIPOLA, edit
+  filenya di Git dulu, baru `apply`
+
+## Jebakan Umum
+
+- Mengedit objek langsung dengan `kubectl edit` di produksi — perubahan tak tercatat & hilang saat
+  `apply` berikutnya menimpanya (drift); ubah file di Git dulu, baru `apply`, jadikan Git sumber kebenaran
+- Menggabung banyak objek berbeda dalam satu file YAML raksasa & tanpa review — antipola yang bikin
+  susah dikelola dan meloloskan typo; satu objek per file, dan wajibkan review untuk tiap perubahan konfigurasi
+
+## Referensi
+
+Sumber: **Kubernetes: Up & Running** (Burns, Beda, Hightower, Evenson) — Bab 22 (Mengatur
+Aplikasi Anda): tiga prinsip panduan (sistem berkas sebagai sumber kebenaran, tinjauan kode,
+feature flag), tata letak sistem berkas per-komponen, satu objek per file YAML, dan strategi
+pengelolaan versi konfigurasi.
+
+Selanjutnya: **BOSS FIGHT — Armada Kubernetes** — uji seluruh ilmu Kubernetes-mu (22 bab) di boss
+untuk membuka Area 8 (Pabrik Pipeline).

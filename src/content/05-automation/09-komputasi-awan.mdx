@@ -1,0 +1,73 @@
+## Konteks Masalah
+
+Dulu, mau menjalankan aplikasi berarti beli server fisik mahal di depan, tebak-tebak kapasitas, dan
+kalau salah tebak kamu rugi — kekecilan saat ramai, kebesaran saat sepi. Merawat pusat data sendiri
+(listrik, pendingin, keamanan, pengganti perangkat rusak) menyita waktu yang seharusnya dipakai
+membangun produk. Cloud lahir untuk membalik itu: sewa daya komputasi sesuai kebutuhan, bayar hanya
+yang dipakai, dan biarkan penyedia mengurus mesin fisiknya.
+
+## Cerita
+
+Robotmu udah teruji. Sekarang saatnya lepas dari bengkel lokal dan terbang ke **balon udara
+raksasa** — cloud. Di sana, kamu gak beli mesin sendiri; kamu SEWA daya komputasi sesuai
+kebutuhan, kapan pun, seluas apapun, dan bayar cuma buat yang dipakai.
+
+## Konsep
+
+- **Cloud** = layanan komputasi sesuai permintaan, bayar sesuai pakai — sama seperti listrik atau
+  air, bukan barang yang kamu beli & rawat sendiri.
+- Manfaat utama: biaya (tanpa modal awal), kecepatan, skala global, produktivitas, kinerja,
+  keandalan, keamanan.
+- **4 jenis cloud**: publik (dipakai umum), pribadi (eksklusif satu organisasi), hibrida
+  (gabungan publik+pribadi), multicloud (pakai beberapa provider cloud sekaligus).
+- **5 jenis layanan cloud**: **IaaS** (sewa mesin virtual/storage mentah), **MaaS** (metal/server
+  fisik sewaan), **PaaS** (platform siap pakai), **serverless** (jalankan fungsi tanpa kelola server),
+  **SaaS** (software siap pakai, mis. Slack/Jira).
+
+## Mekanisme
+
+Di balik "sewa sesuai pakai", penyedia cloud membeli & mengelola pusat data raksasa lalu membaginya
+ke banyak pelanggan lewat virtualisasi — satu mesin fisik besar dipotong jadi banyak mesin virtual
+yang terpisah aman. Jenis layanan (IaaS → PaaS → serverless → SaaS) sebenarnya adalah tangga "berapa
+banyak yang kamu urus sendiri": di IaaS kamu masih mengurus OS ke atas, di serverless kamu cuma
+menaruh fungsi dan penyedia yang menyalakan/mematikan mesinnya sesuai permintaan. Karena kontainer
+& IaC membungkus aplikasi + lingkungannya jadi paket yang bisa dipindah, kode yang sama bisa berjalan
+di penyedia mana pun — itulah yang membuat multicloud mungkin.
+
+## Command
+
+Bab ini murni konsep arsitektur cloud — belum ada perintah CLI baru yang diperkenalkan (praktik
+teknisnya, seperti provisioning lewat Terraform/Pulumi, dibahas di bab berikutnya). Yang perlu
+kamu bawa dari bab ini adalah kerangka BERPIKIR sebelum memilih strategi cloud:
+
+- Amazon mendefinisikan praktik terbaik DevOps sebagai: Integrasi Berkelanjutan, Pengiriman
+  Berkelanjutan, Layanan Mikro, Infrastruktur sebagai Kode, Pemantauan & Pencatatan, serta
+  Komunikasi & Kolaborasi — SEMUANYA bergantung pada keberadaan cloud
+- Prinsip ekonomi **keunggulan komparatif**: fokus ke kompetensi inti bisnismu, serahkan
+  urusan pusat data ke provider yang lebih ahli
+- IaaS paling hemat biaya untuk tim dengan skill DevOps kuat, tapi kurva belajarnya curam
+- Multicloud jadi mungkin berkat kontainer (Docker) & IaC (Terraform) — kode & environment
+  bisa "berpindah" ke provider mana pun yang bisa jalankan kontainer
+
+**Kapan ini kepakai:**
+
+- Startup baru mau mulai infrastruktur → biasanya IaaS/PaaS, hindari bangun pusat data sendiri
+- Fungsi kecil yang jarang dipanggil → pertimbangkan serverless, gak perlu server nyala terus
+- Butuh fleksibilitas pindah provider / manfaatkan harga terbaik → strategi multicloud pakai
+  kontainer + Terraform
+
+## Jebakan Umum
+
+- Mengira cloud otomatis lebih murah — tanpa mematikan sumber daya yang menganggur, tagihan "bayar
+  sesuai pakai" bisa membengkak; cloud hemat hanya kalau kamu memantau & mengatur pemakaian
+- Memilih IaaS karena "paling murah" padahal tim belum punya skill DevOps kuat — kurva belajarnya
+  curam dan malah memperlambat; cocokkan jenis layanan dengan kemampuan tim, bukan cuma harga
+
+## Referensi
+
+Sumber: **Python for DevOps** (Noah Gift dkk) — Bab 9 (Komputasi Awan): definisi & manfaat
+cloud, jenis-jenis cloud (publik/pribadi/hibrida/multicloud), dan jenis-jenis layanan cloud
+(IaaS/MaaS/PaaS/serverless/SaaS).
+
+Selanjutnya: **Cetak Biru Otomatis** — setelah paham konsep cloud, kamu akan menyediakan
+infrastrukturnya lewat kode (Infrastructure as Code) dengan Python.

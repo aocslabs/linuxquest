@@ -1,0 +1,122 @@
+## Konteks Masalah
+
+Kamu harus menemukan semua baris error di log server sepanjang ribuan baris, atau memvalidasi apakah
+input pengguna berformat email/nomor yang benar. Mencari kata harfiah saja gak cukup — kamu butuh
+mencari POLA: "baris yang dimulai dengan ERROR", "urutan 3 angka", "apa pun yang mirip email".
+Menyisir manual mustahil di data besar; kamu butuh bahasa yang bisa mendeskripsikan pola teks secara presisi.
+
+## Cerita
+
+Kamu perlu mencari pola, bukan cuma kata harfiah — semua baris yang berisi angka, semua alamat
+email, semua baris yang DIMULAI dengan kata tertentu. Untuk itu ada **mantra pola**: bahasa
+khusus bernama **ekspresi reguler** (*regex*) yang bisa mendeskripsikan pola teks secara presisi.
+
+## Konsep
+
+Regex adalah pola pencarian yang jauh lebih kuat dari wildcard biasa. Beberapa simbol dasar:
+
+- `.` — cocok dengan satu karakter apa pun
+- `*` — karakter sebelumnya boleh muncul nol kali atau lebih
+- `^` — awal baris; `$` — akhir baris
+- `[abc]` — cocok salah satu dari a, b, atau c
+- `[0-9]` — cocok satu digit angka
+
+Regex dipakai oleh banyak perintah teks (`grep`, `sed`) — mempelajarinya sekali, kepakai di
+mana-mana.
+
+## Mekanisme
+
+Regex adalah "bahasa pola" mini: tiap simbol punya arti (`^` = awal baris, `[0-9]` = satu digit,
+`*` = ulang sebelumnya). `grep` membaca file baris demi baris, mencocokkan tiap baris ke polamu, lalu
+mencetak yang cocok. Yang bikin regex kuat: pola yang sama dipakai banyak perintah (`grep`, `sed`,
+bahkan bahasa pemrograman) — belajar sekali, kepakai di mana-mana.
+
+## Command
+
+Cari baris yang mengandung pola tertentu:
+
+```bash
+grep "error" app.log
+```
+
+- `grep` = *global regular expression print*, mencari pola di dalam file
+- Analoginya: sisir naskah, tandai tiap baris yang mengandung kata kunci
+
+Cari baris yang DIMULAI dengan pola tertentu:
+
+```bash
+grep "^ERROR" app.log
+```
+
+- `^` menandai awal baris — cuma cocok kalau baris itu dimulai dengan "ERROR"
+- Analoginya: cari kalimat yang dibuka dengan kata tertentu
+
+Cari baris yang DIAKHIRI dengan pola tertentu:
+
+```bash
+grep "failed$" app.log
+```
+
+- `$` menandai akhir baris
+- Analoginya: cari kalimat yang ditutup dengan kata tertentu
+
+Cari tanpa peduli huruf besar/kecil:
+
+```bash
+grep -i "error" app.log
+```
+
+- `-i` = *ignore case*, "Error"/"ERROR"/"error" semua cocok
+- Analoginya: dengar kata itu diucapkan dengan nada apa pun
+
+Cari baris yang mengandung pola angka:
+
+```bash
+grep "[0-9]\{3\}" app.log
+```
+
+- `[0-9]` = satu digit; `\{3\}` = tepat 3 kali berturut-turut (kode error 3 digit, misalnya)
+- Analoginya: cari kalimat yang mengandung urutan 3 angka berturut-turut
+
+Tampilkan baris yang TIDAK cocok dengan pola:
+
+```bash
+grep -v "DEBUG" app.log
+```
+
+- `-v` = *invert*, kebalikan — tampilkan yang TIDAK mengandung pola
+- Analoginya: saring semua kecuali yang berlabel tertentu
+
+**Kapan ini kepakai:**
+
+- Cari semua baris error di log server → `grep -i error app.log`
+- Validasi format sebuah input (nomor telepon, email) di script
+- Bersihkan log dari baris debug yang berisik → `grep -v DEBUG`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "grep -i \"error\" app.log", output: [
+      "10:01:03 ERROR koneksi database gagal",
+      "10:02:15 Error timeout saat request",
+    ] },
+    { cmd: "grep \"^ERROR\" app.log", output: "ERROR koneksi database gagal" },
+    { cmd: "grep -v \"DEBUG\" app.log", output: "10:01:03 ERROR koneksi database gagal" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Lupa membungkus pola dengan kutip (`grep ^ERROR file`) — shell bisa salah menafsirkan simbol regex
+  seperti `*`/`^` sebelum sampai ke `grep`; selalu kutip polamu: `grep "^ERROR" file`
+- Kira `*` di regex sama dengan `*` wildcard shell — di regex `*` berarti "ulang karakter SEBELUMNYA",
+  bukan "cocok apa saja"; itu sumber kebingungan klasik pemula
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 19 (Ekspresi Reguler): dasar regex
+(`.`/`*`/`^`/`$`/`[...]`), dan penggunaannya lewat `grep` (`-i`/`-v`).
+
+Selanjutnya: **Alkimia Teks** — setelah paham pola regex, kamu akan mengolah dan mengubah teks pakai
+`sort`/`uniq`/`cut`/`sed` dan kawan-kawan.

@@ -1,0 +1,105 @@
+## Konteks Masalah
+
+Menyiapkan infrastruktur secara manual lewat klik-klik di dashboard cloud itu lambat, tidak tercatat,
+dan mustahil diulang persis sama — server staging dan produksi jadi diam-diam berbeda ("konfigurasi
+melenceng"), lalu bug muncul cuma di satu lingkungan. Kalau orang yang membuatnya keluar, tidak ada
+yang tahu kenapa setelan tertentu dipilih. IaC menjawab ini: infrastruktur ditulis sebagai kode yang
+bisa di-review, di-versi, dan dijalankan ulang untuk menghasilkan lingkungan yang identik tiap kali.
+
+## Cerita
+
+Dulu, sysadmin harus fisik bawa server ke pusat data, colok kabel satu-satu. Sekarang, kamu cukup
+tulis **cetak biru** — kode yang mendeskripsikan infrastruktur yang kamu mau — dan alat otomatis
+yang membangunnya. Ini **Infrastruktur sebagai Kode (IaC)**, dan robotmu bisa jadi arsiteknya.
+
+## Konsep
+
+- Dua kategori alat otomatisasi infrastruktur: **deklaratif** (kamu deskripsikan HASIL akhir yang
+  diinginkan — Terraform, CloudFormation, Puppet) vs **imperatif** (kamu tentukan LANGKAH
+  demi langkah — Chef, Ansible).
+- Analogi buku: deklaratif = bikin cetak biru gedung, alat yang urus caranya sampai jadi.
+  Imperatif = bangun gedung bagian demi bagian sesuai instruksi manual.
+- **Terraform** (HashiCorp) memakai bahasa sendiri, **HCL** (HashiCorp Configuration
+  Language), dan mendukung BANYAK provider cloud sekaligus (bukan cuma AWS).
+- **Pulumi** beda pendekatan: pakai bahasa pemrograman SUNGGUHAN (termasuk Python) untuk
+  mendeskripsikan infrastruktur, bukan bahasa konfigurasi khusus.
+
+## Mekanisme
+
+Alat deklaratif seperti Terraform menyimpan catatan "keadaan" (state) infrastruktur yang sudah dibuat.
+`plan` membandingkan keadaan yang KAMU tulis di kode dengan keadaan nyata di cloud, lalu menghitung
+selisihnya — apa yang perlu ditambah, diubah, atau dihapus — dan menunjukkannya sebelum menyentuh apa
+pun. `apply` baru mengeksekusi selisih itu lewat API penyedia cloud. Karena keputusan diambil dari
+selisih state, menjalankan `apply` dua kali pada kode yang sama tidak membuat sumber daya ganda —
+itulah kenapa IaC bisa diulang dengan aman, beda dari skrip imperatif yang membutakan mengulang langkah.
+
+## Command
+
+Tiga langkah inti menjalankan Terraform, SELALU dalam urutan ini:
+
+```bash
+terraform init
+```
+
+- Membaca isi tiap modul yang dirujuk file konfigurasi utama, menyiapkan provider
+- Analoginya: kumpulkan semua bahan bangunan sebelum mulai kerja
+
+```bash
+terraform plan
+```
+
+- Membuat "cetak biru" — pratinjau perubahan apa saja yang AKAN terjadi, TANPA benar-benar
+  mengeksekusinya
+- Analoginya: gambar rencana lengkap sebelum tukang mulai bangun
+
+```bash
+terraform apply
+```
+
+- Benar-benar membuat/mengubah sumber daya sesuai rencana dari `terraform plan`
+- Untuk sumber daya berat (mis. distribusi CDN), proses ini bisa makan waktu puluhan menit
+- Analoginya: mulai konstruksi sungguhan sesuai cetak biru
+
+Hapus semua sumber daya yang sudah dibuat Terraform:
+
+```bash
+terraform destroy
+```
+
+- PENTING: bucket S3 yang isinya belum kosong harus dikosongkan dulu SEBELUM `destroy`,
+  Terraform tidak akan menghapus bucket yang masih ada isinya
+- Analoginya: bongkar gedung, tapi harus dikosongkan dulu isinya sebelum dirubuhkan
+
+**Kapan ini kepakai:**
+
+- Bikin infrastruktur baru dari cetak biru kode → `init` → `plan` → `apply`, SELALU urut begitu
+- Sebelum apply, mau tahu persis apa yang akan berubah tanpa risiko → cukup `terraform plan`
+- Selesai eksperimen/demo, gak mau kena tagihan cloud lanjut → `terraform destroy`
+- Butuh dukungan banyak provider cloud sekaligus → pilih Terraform/Pulumi, bukan CloudFormation
+  (yang terikat AWS)
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "terraform init", output: "Terraform has been successfully initialized!" },
+    { cmd: "terraform plan", output: "Plan: 3 to add, 0 to change, 0 to destroy." },
+    { cmd: "terraform apply", output: "Apply complete! Resources: 3 added, 0 changed, 0 destroyed." },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Menjalankan `terraform apply` tanpa membaca hasil `plan` dulu — kamu bisa tak sengaja menghapus
+  atau mengganti sumber daya produksi; selalu periksa baris "to add/change/destroy" sebelum apply
+- Mengedit infrastruktur secara manual di dashboard cloud padahal dikelola Terraform — state jadi
+  tidak cocok dengan kenyataan dan `apply` berikutnya bisa merusak; ubah lewat kode saja
+
+## Referensi
+
+Sumber: **Python for DevOps** (Noah Gift dkk) — Bab 10 (Infrastruktur sebagai Kode): sejarah IaC,
+klasifikasi alat deklaratif vs imperatif, perbandingan Terraform/CloudFormation/Pulumi, dan alur
+`terraform init`/`plan`/`apply`/`destroy`.
+
+Selanjutnya: **Peti Kontainer** — infrastruktur siap, kini kamu akan mengemas aplikasi ke dalam
+kontainer Docker supaya berjalan sama di mana pun.

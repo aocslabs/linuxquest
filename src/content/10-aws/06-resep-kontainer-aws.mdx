@@ -1,0 +1,130 @@
+## Konteks Masalah
+
+Kamu sudah mengemas aplikasi jadi kontainer, tapi menjalankannya di produksi skala besar butuh lebih:
+tempat aman menyimpan image (bukan Docker Hub publik), sesuatu yang menempatkan & menyalakan kontainer
+di banyak mesin, dan cara merilis versi baru tanpa menjatuhkan layanan. Mengelola cluster server EC2
+sendiri untuk itu berat. AWS menyediakan ECR (gudang image ber-IAM), ECS/Fargate (menjalankan kontainer
+tanpa mengurus server), dan blue/green deployment untuk rilis aman. Bab ini merangkainya.
+
+## Cerita
+
+Kalau dapur biasa masak langsung di atas kompor, dapur modern ngemas tiap hidangan dalam
+**peti kemas** (container) — konsisten, gampang dipindah, gampang ditumpuk banyak sekaligus.
+Bab ini ngajarin cara AWS nyimpen dan menjalankan peti kemas itu dalam skala besar.
+
+## Konsep
+
+- **ECR (Elastic Container Registry)** = "gudang" buat nyimpen image container, mirip Docker
+  Hub tapi punya AWS sendiri + terintegrasi IAM.
+- **ECS (Elastic Container Service)** = layanan buat MENJALANKAN container dalam skala,
+  AWS yang atur penempatannya di cluster.
+- **Task definition** = "resep" ECS — deskripsi container apa yang dijalankan, berapa
+  CPU/memori, image mana yang dipakai.
+- **Blue/green deployment** (lewat CodeDeploy) = rilis versi baru ke target group terpisah
+  ("Green"), baru alihkan traffic setelah yakin sehat — versi lama ("Blue") tetap siap kalau
+  perlu rollback cepat.
+- **Image scanning** = ECR otomatis scan kerentanan keamanan di image sebelum dipakai produksi.
+
+## Mekanisme
+
+Alurnya: kamu push image ke ECR (yang, karena ber-IAM, hanya bisa diakses identitas berizin dan bisa
+memindai kerentanan otomatis saat push). Lalu **task definition** bertindak sebagai "resep" — mendeklarasikan
+image mana, berapa CPU/memori, dan role IAM apa yang dipakai kontainer saat jalan. Saat kamu `run-task`
+dengan launch type **Fargate**, AWS menyediakan compute-nya sendiri (kamu tak mengelola EC2), lalu
+menempatkan & menjalankan kontainer sesuai resep — itulah kenapa `--network-configuration` wajib, karena
+Fargate perlu tahu subnet & security group tempat menaruh task. Blue/green deployment menjalankan versi
+baru ("Green") di samping yang lama ("Blue"), lalu mengalihkan trafik hanya setelah Green sehat — jadi rollback cukup mengarahkan trafik balik ke Blue.
+
+## Command
+
+Bikin repository dan push image ke ECR:
+
+```bash
+aws ecr create-repository --repository-name aws-cookbook-repo
+aws ecr get-login-password | docker login --username AWS \
+  --password-stdin $ECR_REGISTRY
+docker push $ECR_REGISTRY/aws-cookbook-repo:latest
+```
+
+- `create-repository` bikin gudang image baru; `get-login-password` ambil token login
+  sementara buat Docker; lalu push image seperti biasa
+- Analoginya: bikin rak khusus di gudang, dapat kunci sementara, taruh peti kemas di sana
+
+Aktifkan pemindaian kerentanan otomatis:
+
+```bash
+aws ecr put-image-scanning-configuration \
+  --repository-name aws-cookbook-repo --image-scanning-configuration scanOnPush=true
+```
+
+- Tiap image baru yang di-push otomatis discan cari kerentanan keamanan
+- Analoginya: petugas keamanan otomatis periksa tiap peti kemas yang masuk gudang
+
+Daftarkan task definition dan jalankan di cluster ECS:
+
+```bash
+aws ecs register-task-definition --execution-role-arn \
+  "arn:aws:iam::$AWS_ACCOUNT_ID:role/AWSCookbook608ECS" \
+  --cli-input-json file://taskdef.json
+aws ecs run-task --cluster $ECS_CLUSTER_NAME \
+  --launch-type FARGATE --network-configuration \
+  "awsvpcConfiguration={subnets=[$VPC_PUBLIC_SUBNETS],securityGroups=[$VPC_DEFAULT_SECURITY_GROUP],assignPublicIp=ENABLED}" \
+  --task-definition awscookbook608
+```
+
+- `register-task-definition` daftarin "resep" containernya, dikaitkan ke IAM role yang
+  udah dibikin; `run-task` benar-benar menjalankan container itu di cluster (Fargate = tanpa
+  perlu kelola server sendiri)
+- `--network-configuration` WAJIB buat task Fargate — nentuin subnet, security group, dan
+  apakah task dikasih IP publik; tanpa flag ini task-nya GAGAL dijalankan
+- Analoginya: daftarin resep ke dapur pusat, kasih tau juga lewat lorong mana dapur itu boleh
+  diakses, baru suruh dapur pusat yang masak
+
+Cek status task yang lagi jalan:
+
+```bash
+aws ecs list-tasks --cluster $ECS_CLUSTER_ARN
+aws ecs describe-tasks --cluster $ECS_CLUSTER_NAME --tasks $TASK_ID
+```
+
+- `list-tasks` lihat ID task yang aktif; `describe-tasks` lihat detail statusnya
+  (RUNNING, PENDING, STOPPED)
+- Analoginya: cek papan status "hidangan mana yang lagi dimasak, mana yang udah siap saji"
+
+**Kapan ini kepakai:**
+
+- Simpan & bagikan image container internal tim → ECR
+- Jalankan container tanpa kelola server EC2 sendiri → ECS + Fargate
+- Rilis versi baru tanpa downtime dan bisa rollback cepat → blue/green deployment
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "aws ecr create-repository --repository-name aws-cookbook-repo", output: [
+      "{ \"repository\": { \"repositoryName\": \"aws-cookbook-repo\", \"repositoryUri\": \"111111111111.dkr.ecr.ap-southeast-1.amazonaws.com/aws-cookbook-repo\" } }",
+    ] },
+    { cmd: "aws ecs run-task --cluster AWSCookbookCluster --launch-type FARGATE --network-configuration \"awsvpcConfiguration={subnets=[subnet-abc],securityGroups=[sg-abc],assignPublicIp=ENABLED}\" --task-definition awscookbook608", output: [
+      "{ \"tasks\": [ { \"lastStatus\": \"PROVISIONING\", \"taskArn\": \"arn:aws:ecs:...:task/awscookbook608/abc123\" } ] }",
+    ] },
+    { cmd: "aws ecs describe-tasks --cluster AWSCookbookCluster --tasks abc123", output: [
+      "lastStatus: RUNNING   desiredStatus: RUNNING",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Menjalankan task Fargate tanpa `--network-configuration` yang benar — task langsung gagal karena
+  Fargate tak tahu subnet/security group-nya; selalu sertakan konfigurasi jaringan yang tepat
+- Mem-push image ke ECR tanpa mengaktifkan scan/memakai tag versi jelas — kerentanan lolos ke produksi
+  dan rollback jadi sulit; nyalakan `scanOnPush` dan beri tag versi eksplisit, bukan cuma `latest`
+
+## Referensi
+
+Sumber: **AWS Cookbook** (Culkin, Zazon & Ferguson) — Bab 6 (Kontainer): ECR (registry &
+image scanning), ECS task definition, `run-task` di Fargate, dan blue/green deployment lewat
+CodeDeploy.
+
+Selanjutnya: **Resep Emas Baru** — kamu akan mengolah data dalam skala besar (big data) dengan
+Kinesis, Glue, dan Athena.

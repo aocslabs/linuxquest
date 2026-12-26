@@ -1,0 +1,122 @@
+## Konteks Masalah
+
+Workflow yang berguna perlu tahu konteksnya — siapa yang memicunya, di branch mana, dengan setelan apa —
+dan sering butuh kredensial (token, password) untuk deploy. Dua bahaya muncul di sini: workflow yang
+membabi buta jalan di semua branch bisa men-deploy dari tempat yang salah, dan (jauh lebih parah)
+kredensial yang di-hardcode di YAML akan bocor ke siapa saja yang bisa membaca repo atau log. Kamu butuh
+cara membaca konteks dengan aman dan menyimpan rahasia agar tak pernah muncul di log — itulah isi bab ini.
+
+## Cerita
+
+Workflow dasarmu udah jalan. Sekarang kamu jadi operator ruang kontrol pabrik — atur nama
+tampilan, baca data konteks (siapa yang mentrigger, di branch mana), simpan variabel, dan
+lindungi rahasia (password, token) supaya gak bocor ke log.
+
+## Konsep
+
+- `name:` = nama tampilan workflow di tab Actions. `run-name:` = nama tampilan tiap EKSEKUSI,
+  bisa pakai data dinamis (mis. nama pemicu).
+- **Konteks** = kumpulan properti terkait kategori tertentu, diakses lewat `${{ context.property
+  }}`. Konteks penting: `github` (data event/repo), `env` (variabel), `vars` (config), `secrets`
+  (rahasia), `job`/`runner`/`matrix`/`needs`/`inputs`.
+- **`env`** = variabel lingkungan biasa, bisa didefinisikan di level workflow/job/step.
+- **`secrets`** = data rahasia (token, password) yang TIDAK tampil di log — beda dari `env` biasa,
+  wajib buat kredensial.
+- Properti konteks tertentu bisa berasal dari INPUT TIDAK TERPERCAYA (bisa disisipi kode) —
+  perlu hati-hati, dibahas lebih dalam di bab keamanan (Bab 9).
+
+## Mekanisme
+
+GitHub mengisi sekumpulan **konteks** sebelum workflow jalan — objek seperti `github` (data event/repo),
+`env`, `vars`, dan `secrets` — yang kamu baca lewat sintaks `${{ context.property }}`. Ekspresi ini
+dievaluasi saat runtime, jadi `if:` bisa memutuskan apakah sebuah step/job jalan berdasarkan kondisi
+nyata (mis. branch = main). Bedanya `secrets` dari `env` biasa: nilai secret disuntikkan tapi GitHub
+otomatis MENYAMARKANNYA di log, jadi token tak bocor. Namun sebagian data konteks berasal dari input
+yang bisa dikendalikan orang luar (mis. judul PR) — memasukkannya mentah ke perintah shell membuka celah injeksi.
+
+## Command
+
+Beri nama tampilan workflow:
+
+```yaml
+name: Pipeline
+```
+
+- Muncul di tab Actions; kalau gak diisi, defaultnya nama file workflow
+
+Beri nama dinamis tiap eksekusi, pakai data konteks:
+
+```yaml
+run-name: Pipeline dijalankan oleh @${{ github.actor }}
+```
+
+- `github.actor` = username yang memicu eksekusi
+- Analoginya: papan nama shift kerja, otomatis tulis siapa yang lagi jaga
+
+Definisikan variabel lingkungan di level workflow:
+
+```yaml
+env:
+  NODE_ENV: production
+```
+
+- Bisa juga didefinisikan di level job atau step tertentu, bukan cuma workflow
+- Diakses lewat `${{ env.NODE_ENV }}` atau `$NODE_ENV` di shell
+
+Cek kondisi pakai ekspresi konteks:
+
+```yaml
+if: ${{ github.ref == 'refs/heads/main' }}
+```
+
+- Step/job ini cuma jalan kalau kondisinya benar (di sini: branch-nya `main`)
+- Analoginya: mesin cuma nyala kalau barangnya dari jalur tertentu
+
+Pakai secret (rahasia) yang aman, gak tampil di log:
+
+```yaml
+env:
+  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+```
+
+- `secrets.GITHUB_TOKEN` = token otomatis yang GitHub sediakan tiap run
+- Bisa juga bikin secret custom (mis. `secrets.PROD_TOKEN`) lewat pengaturan repo
+- Analoginya: kunci brankas — dipakai tanpa pernah ditulis di papan pengumuman
+
+**Kapan ini kepakai:**
+
+- Mau tahu siapa yang mentrigger workflow dari nama run-nya → `run-name` + `github.actor`
+- Workflow cuma boleh deploy dari branch `main` → `if: github.ref == 'refs/heads/main'`
+- Butuh API key/password buat deploy → SELALU lewat `secrets`, JANGAN hardcode di YAML
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "cat .github/workflows/deploy.yml", output: [
+      "name: Pipeline",
+      "run-name: Pipeline dijalankan oleh @${{ github.actor }}",
+      "jobs:",
+      "  deploy:",
+      "    if: ${{ github.ref == 'refs/heads/main' }}",
+      "    env:",
+      "      TOKEN: ${{ secrets.PROD_TOKEN }}",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Hardcode token/password langsung di YAML (bukan `secrets`) — nilainya terbaca siapa pun yang bisa
+  melihat repo & muncul di log; SELALU lewat `secrets`, yang otomatis disamarkan di log
+- Menyisipkan data konteks tak tepercaya (mis. `github.event.pull_request.title`) mentah ke `run:` —
+  bisa jadi injeksi shell; teruskan lewat `env` lalu pakai variabel-nya, jangan tempel langsung ke perintah
+
+## Referensi
+
+Sumber: **Learning GitHub Actions** (Brent Laster) — Bab 6 (Mengelola Lingkungan Alur Kerja
+Anda): `name`/`run-name`, tabel konteks (github/env/vars/job/runner/secrets/matrix/needs/
+inputs), variabel lingkungan `env`, ekspresi kondisional `if`, dan penggunaan `secrets`.
+
+Selanjutnya: **Ban Berjalan Data** — kamu akan memindahkan data antar step & job lewat output,
+artefak, dan cache.

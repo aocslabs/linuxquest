@@ -1,0 +1,120 @@
+## Konteks Masalah
+
+Dulu setiap rilis berarti seseorang menyalin file secara manual ke server, gampang lupa langkah, dan
+sering "jalan di laptopku tapi rusak di produksi". Situs WordPress di studi kasus buku ini bahkan
+berkali-kali diretas dan lambat karena database dinamisnya rawan. Deploy manual yang penuh langkah
+rentan salah manusia; kamu butuh mesin yang mengambil kode dari repo, menguji, membangun, lalu
+merilisnya sendiri secara konsisten — itulah CI/CD.
+
+## Cerita
+
+Robotmu udah jago berbagai perkakas. Sekarang saatnya rakit **jalur rakitan otomatis** —
+begitu kamu commit kode, sistem lain yang ambil alih: build, test, deploy, semua tanpa kamu
+pencet tombol manual satu-satu. Ini jantung DevOps modern: **CI/CD**.
+
+## Konsep
+
+- **CI (Continuous Integration)** = sistem yang meng-*clone* kode dari kontrol versi (mis. GitHub),
+  membangunnya jadi artefak (biner, tar, image Docker), dan menjalankan uji unit/integrasi.
+- **CD (Continuous Deployment)** = men-*deploy* artefak hasil CI ke lingkungan target — otomatis
+  untuk non-produksi, biasanya butuh persetujuan manual untuk produksi.
+- Studi kasus buku ini: mengonversi situs WordPress yang sering diretas & lambat menjadi situs
+  **statis** pakai Hugo, di-*deploy* otomatis ke cloud — jauh lebih cepat & aman.
+- Static site generator seperti Hugo mengompilasi Markdown jadi HTML/CSS siap pakai —
+  gak butuh database yang rawan diretas.
+
+## Mekanisme
+
+Sistem CI memantau repo kode; begitu ada commit baru, ia meng-clone kode ke lingkungan bersih,
+menjalankan langkah build & test yang kamu definisikan, dan menghasilkan artefak (biner, tar, image).
+Karena lingkungannya selalu bersih dan sama, "jalan di laptopku" tidak bisa lagi menutupi masalah —
+kalau test lolos di CI, ia lolos di mana saja. CD melanjutkan: mengambil artefak yang sudah teruji itu
+dan menempatkannya ke lingkungan target. Static site generator seperti Hugo cocok di sini karena ia
+mengubah Markdown jadi HTML statis sekali build — tidak ada database atau backend yang perlu dijaga di produksi.
+
+## Command
+
+Cek versi Hugo terpasang (verifikasi instalasi):
+
+```bash
+hugo version
+```
+
+- Menampilkan versi Hugo Static Site Generator yang jalan
+- Analoginya: cek label mesin sebelum dipakai
+
+Inisialisasi kerangka proyek Hugo baru:
+
+```bash
+hugo new site quickstart
+```
+
+- Membuat struktur folder situs baru bernama `quickstart`
+- Analoginya: bangun kerangka pabrik kosong, siap diisi konten
+
+Build situs jadi HTML/CSS statis:
+
+```bash
+hugo
+```
+
+- Mengompilasi seluruh file Markdown jadi HTML+CSS, SANGAT cepat dibanding render dinamis
+- Hasilnya siap di-upload ke penyimpanan statis (mis. S3) tanpa perlu server backend
+- Analoginya: jalankan mesin cetak, keluar produk jadi siap kirim
+
+Contoh skrip Python untuk mengonversi data lama (mis. dump database WordPress) jadi konten
+baru secara otomatis:
+
+```python
+import os
+import shutil
+
+def convert_posts(records):
+    for rec in records:
+        title = str(rec['title'])
+        # tulis ulang setiap record jadi file Markdown baru
+        print(f"Mengonversi: {title}")
+```
+
+- Ini contoh pola umum: skrip Python jadi "jembatan" antara sistem lama dan sistem baru dalam
+  pipeline migrasi/konversi
+- Analoginya: robot penerjemah yang mengubah naskah lama ke format baru, satu per satu
+
+**Kapan ini kepakai:**
+
+- Migrasi dari sistem dinamis rawan (WordPress) ke situs statis yang cepat & aman → Hugo + skrip
+  konversi Python
+- Build harus konsisten & cepat sebelum deploy → jalankan `hugo` sebagai bagian dari pipeline CI
+- Proses konversi data berulang & rawan salah kalau manual → bungkus jadi skrip Python
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "hugo version", output: "Hugo Static Site Generator v0.57.2/extended" },
+    { cmd: "hugo new site quickstart", output: "Congratulations! Your new Hugo site is created in quickstart." },
+    { cmd: "hugo", output: [
+      "Start building sites …",
+      "Pages            | 12",
+      "Static files      | 8",
+      "Total in 89 ms",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Menyamakan CI dengan CD lalu men-deploy langsung ke produksi otomatis tanpa gerbang persetujuan —
+  bug yang lolos test bisa langsung menghantam pelanggan; produksi biasanya butuh langkah persetujuan
+  manual, non-produksi boleh otomatis penuh
+- Membangun artefak di lingkungan yang tidak bersih (memakai cache/dependency lama) — hasilnya tidak
+  bisa direproduksi dan bug muncul acak; biarkan CI membangun dari lingkungan bersih tiap kali
+
+## Referensi
+
+Sumber: **Python for DevOps** (Noah Gift dkk) — Bab 6 (Integrasi Berkelanjutan dan Penerapan
+Berkelanjutan): konsep CI vs CD, studi kasus konversi WordPress ke Hugo (static site generator),
+dan skrip Python untuk migrasi/konversi data sebagai bagian pipeline.
+
+Selanjutnya: **Menara Pengawas** — setelah kode terkirim otomatis, kamu akan memantau & mencatat
+(monitoring & logging) apa yang terjadi di produksi.

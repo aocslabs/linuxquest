@@ -1,0 +1,136 @@
+## Konteks Masalah
+
+Skrip automasi-mu jarang berdiri sendiri — dia harus tahu jalan di OS mana dia berjalan, membaca
+konfigurasi rahasia (kunci API) yang TIDAK boleh ditulis langsung di kode, dan sering perlu memanggil
+alat lain seperti `git` atau `docker`. Kalau kamu hardcode kunci API di kode lalu push ke repo, rahasia
+itu bocor ke semua orang. Python perlu jembatan yang aman ke sistem operasi dan ke perintah shell di luar dirinya.
+
+## Cerita
+
+Robot Python-mu jago baca-tulis file. Sekarang saatnya dia belajar **ngobrol sama shell** —
+jalankan perintah shell dari dalam Python, baca info sistem, dan bahkan jadi alat baris perintah
+sendiri yang bisa dipanggil orang lain kayak perintah biasa.
+
+## Konsep
+
+- **`sys`** = modul untuk berinteraksi dengan interpreter Python itu sendiri (platform, versi,
+  argumen baris perintah).
+- **`os`** = modul untuk berinteraksi dengan sistem operasi (direktori kerja, variabel
+  lingkungan, user login).
+- **`subprocess`** = modul untuk menjalankan aplikasi/perintah LUAR Python dan mengambil
+  hasilnya.
+- Blok `if __name__ == '__main__':` = konvensi supaya kode cuma jalan saat file dipanggil
+  langsung, bukan saat di-*import* modul lain.
+
+## Mekanisme
+
+`subprocess.run` benar-benar meminta sistem operasi membuat **proses baru** (persis seperti kamu
+mengetik perintah di shell), lalu Python menunggu proses itu selesai dan menampung keluarannya. `os.environ`
+bukan sekadar dictionary biasa — ia cerminan variabel lingkungan proses Python-mu, dan nilai yang kamu
+set di sana ikut diwariskan ke subprocess yang kamu jalankan. Trik `if __name__ == '__main__':` bekerja
+karena Python mengisi variabel `__name__` dengan `'__main__'` hanya saat file dijalankan langsung, dan
+dengan nama modulnya saat di-import — jadi satu file bisa jadi library sekaligus program.
+
+## Command
+
+Cek platform sistem operasi & argumen baris perintah:
+
+```python
+import sys
+sys.platform        # 'darwin', 'linux', dsb
+sys.version_info     # info versi Python yang jalan
+```
+
+- Berguna untuk menyesuaikan perilaku skrip tergantung OS atau versi Python
+- Analoginya: robot cek dulu ruangan macam apa yang dia masuki sebelum bertindak
+
+Dapatkan & ubah direktori kerja, baca variabel lingkungan:
+
+```python
+import os
+os.getcwd()                          # direktori kerja saat ini
+os.chdir('/tmp')                     # pindah direktori
+os.environ.get('LOGLEVEL')           # baca env var (None kalau tak ada)
+os.environ['LOGLEVEL'] = 'DEBUG'     # set env var untuk subprocess
+```
+
+- `os.environ` menyimpan variabel lingkungan; sering dipakai untuk baca setting/rahasia
+  (mis. kunci API)
+- Analoginya: robot cek alamat tempatnya berdiri + baca papan pengumuman sistem
+
+Jalankan perintah shell dari dalam Python:
+
+```python
+import subprocess
+cp = subprocess.run(['ls', '-l'], capture_output=True, universal_newlines=True)
+print(cp.stdout)
+```
+
+- `subprocess.run` membuat proses baru dan menjalankan perintahnya
+- `capture_output=True` menangkap stdout/stderr; hasilnya ada di `cp.stdout`/`cp.stderr`
+- Analoginya: robot pintar menyuruh robot shell biasa bekerja, lalu ambil laporannya
+
+Buat skrip yang HANYA jalan saat dipanggil langsung (bukan saat di-*import*):
+
+```python
+def say_it():
+    print("Hello Joe")
+
+if __name__ == '__main__':
+    say_it()
+```
+
+- Variabel `__name__` bernilai `'__main__'` HANYA kalau file dijalankan langsung
+- Kalau file ini di-*import* modul lain, blok ini TIDAK ikut jalan
+- Analoginya: robot yang cuma beraksi kalau dipanggil langsung, diam kalau cuma dilihat-lihat
+
+Jadikan skrip Python bisa dieksekusi langsung tanpa ketik `python` di depannya:
+
+```bash
+chmod +x say_it.py
+./say_it.py
+```
+
+Isi baris pertama file (shebang):
+
+```python
+#!/usr/bin/env python
+```
+
+- Shebang memberitahu shell interpreter mana yang dipakai
+- `chmod +x` memberi izin eksekusi
+- Analoginya: robot yang bisa langsung dipanggil namanya, tanpa embel-embel
+
+**Kapan ini kepakai:**
+
+- Skrip perlu tahu OS/versi Python yang jalan → `sys.platform`/`sys.version_info`
+- Baca setting/rahasia dari environment (bukan hardcode di kode) → `os.environ`
+- Skrip Python perlu manggil perintah shell (git, docker, dll) → `subprocess.run`
+- Bikin skrip yang aman di-*import* sekaligus bisa dijalankan langsung → `if __name__ ==
+  '__main__':`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "python", output: "Python 3.11.4" },
+    { cmd: ">>> import subprocess\n>>> cp = subprocess.run(['ls'], capture_output=True, universal_newlines=True)\n>>> print(cp.stdout)", output: "app.py\ndeploy.py\nrequirements.txt" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Menyusun perintah `subprocess` dari string mentah yang mengandung input pengguna (mis. `shell=True`
+  + gabungan string) — ini celah injeksi shell berbahaya; berikan perintah sebagai list argumen
+  (`['ls', '-l']`) supaya argumen tidak diinterpretasikan sebagai perintah
+- Hardcode rahasia (kunci API, password) di kode alih-alih membacanya dari `os.environ` — rahasia
+  ikut ke-commit ke repo dan bocor; simpan di environment/secret manager, baca lewat `os.environ`
+
+## Referensi
+
+Sumber: **Python for DevOps** (Noah Gift dkk) — Bab 3 (Bekerja dengan Baris Perintah): modul
+`sys`, modul `os`, modul `subprocess` (`subprocess.run`), dan konvensi `if __name__ ==
+'__main__':` untuk skrip yang bisa dieksekusi langsung.
+
+Selanjutnya: **Kotak Perkakas Linux** — kamu akan pakai kemampuan memanggil shell ini untuk
+menggabungkan Python dengan utilitas-utilitas Linux yang sudah ada.

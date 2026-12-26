@@ -1,0 +1,82 @@
+## Konteks Masalah
+
+DevOps membuat tim merilis lebih cepat dari sebelumnya — tapi keamanan sering ketinggalan, cuma dicek
+manual di akhir sebagai gerbang terakhir yang jadi bottleneck (atau dilewati demi kecepatan). Sementara
+itu, tiap teknologi baru (kontainer, IaC, cloud) menambah permukaan serangan baru yang belum dipahami
+tim. Hasilnya: celah lolos ke produksi makin sering, dan satu salah konfigurasi cloud bisa jadi bencana.
+DevSecOps lahir untuk menjawab ini — menggeser keamanan masuk ke SETIAP tahap pipeline, bukan menempelkannya di ujung.
+
+## Cerita
+
+Selamat datang di **Markas Keamanan** — divisi yang jaga seluruh benteng DevOps dari
+ancaman yang gak keliatan mata telanjang. Sebelum jadi penjaga, kamu harus paham dulu
+KENAPA markas ini dibentuk: dunia berubah cepat, dan musuh lama (peretas) sekarang punya
+senjata baru (cloud, kontainer, rilis kilat) buat menyerang.
+
+## Konsep
+
+- **Kepatuhan standar keamanan** jadi salah satu pendorong utama: **ISO 27001** (manajemen
+  keamanan informasi), **ISO 27017/27018** (keamanan & privasi cloud), **CSA** (Cloud Security
+  Alliance), **FIPS** (standar federal AS) — semuanya kayak "buku aturan resmi" yang jadi acuan
+  standar industri.
+- **CIS** (Center for Internet Security) = organisasi yang nerbitin **CIS Benchmark**, semacam
+  "resep konfigurasi aman" siap pakai buat berbagai komponen (OS, database, web server, cloud,
+  kontainer) — plus alat pemindaian (mis. CIS-CAT Lite) buat CEK apakah konfigurasimu udah
+  ngikutin resep itu. **OpenSCAP** = alat sejenis, juga nyediain pedoman konfigurasi aman plus
+  tool evaluasi/pemindaian — mirip CIS tapi dari komunitas open-source berbeda.
+- Analoginya: CIS/OpenSCAP itu kayak "buku panduan renovasi rumah tahan gempa" — bukan cuma
+  kasih tau STANDAR yang harus dipenuhi, tapi juga kasih ALAT buat ngecek rumahmu udah sesuai
+  standar itu atau belum.
+- **Teknologi baru = permukaan serangan baru** — virtualisasi, Docker/kontainer,
+  Infrastructure as Code (IaC), dan layanan cloud semuanya nambah titik yang bisa disalahgunakan
+  kalau gak dikonfigurasi hati-hati.
+- **Rilis cepat (rapid release)** ala DevOps adalah pedang bermata dua — bagus buat kecepatan
+  bisnis, tapi kalau keamanan gak ikut "dipercepat" juga, celah bisa lolos ke produksi lebih
+  sering.
+- **DevSecOps** = jawaban dari masalah ini — keamanan digeser masuk ke SETIAP tahap pipeline
+  (bukan cuma dicek di akhir), biar kecepatan DevOps gak mengorbankan keamanan.
+
+## Mekanisme
+
+Inti DevSecOps adalah "shift left": memindahkan pemeriksaan keamanan sedini mungkin dan sesering mungkin
+dalam pipeline, bukan menaruhnya sebagai satu gerbang di akhir. Standar seperti CIS Benchmark & OpenSCAP
+membuat ini konkret — mereka bukan sekadar daftar aturan, tapi juga menyediakan ALAT PEMINDAI yang bisa
+mengecek otomatis apakah konfigurasimu (OS, database, kontainer, cloud) sudah sesuai "resep aman". Karena
+pemeriksaannya bisa diotomatiskan, keamanan bisa berjalan secepat rilis DevOps alih-alih jadi bottleneck
+manual. Tiap teknologi baru (kontainer, IaC) datang dengan permukaan serangan & benchmark-nya sendiri,
+jadi tinjauan keamanan harus menyesuaikan teknologi, bukan mengasumsikan pola lama masih cukup.
+
+## Command
+
+Bab ini murni konsep pengantar — belum ada tool/perintah teknis yang diperkenalkan (itu
+dibahas mulai Bab 10 ke atas). Yang perlu kamu bawa dari bab ini:
+
+- Standar kepatuhan (ISO, CSA, FIPS, CIS/OpenSCAP) bukan sekadar formalitas — mereka jadi
+  checklist konkret buat ngukur "seberapa aman" konfigurasimu
+- Tiap teknologi baru yang diadopsi tim (kontainer, IaC, cloud) WAJIB dibarengi tinjauan
+  keamanan khusus untuk teknologi itu, bukan asumsi "keamanan lama masih cukup"
+- Kecepatan rilis DevOps menuntut keamanan yang ikut OTOMATIS di pipeline, bukan proses
+  manual terpisah yang jadi bottleneck
+
+**Kapan ini kepakai:**
+
+- Tim baru mulai adopsi Docker/cloud tanpa tinjauan keamanan → itu tanda risiko dari
+  "teknologi baru" yang dibahas bab ini
+- Rilis makin sering tapi proses security review masih manual dan lambat → saatnya pikirkan
+  DevSecOps, bukan cuma DevOps
+
+## Jebakan Umum
+
+- Menaruh keamanan hanya sebagai gerbang manual di akhir pipeline — ia jadi bottleneck yang ditekan/
+  dilewati demi kecepatan rilis; otomatiskan pemeriksaan (mis. CIS/OpenSCAP scan) dan sebar ke tiap tahap
+- Mengadopsi teknologi baru (Docker, IaC, cloud) dengan asumsi "keamanan lama masih cukup" — tiap
+  teknologi punya permukaan serangan sendiri; lakukan tinjauan keamanan khusus dan pakai benchmark yang sesuai
+
+## Referensi
+
+Sumber: **Hands-On Security in DevOps** (Tony Hsu) — Bab 1 (Faktor Pendorong dan Tantangan
+DevSecOps): kepatuhan standar keamanan (ISO 27001/27017/27018, CSA, FIPS, CIS/OpenSCAP),
+risiko dari teknologi baru (virtualisasi, Docker, IaC, cloud), dan tantangan rilis cepat.
+
+Selanjutnya: **Papan Skor Jaga** — kamu akan belajar mengukur keamanan dengan metrik yang tepat,
+supaya bisa dibuktikan bukan sekadar dirasakan.

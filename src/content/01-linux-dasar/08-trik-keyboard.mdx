@@ -1,0 +1,120 @@
+## Konteks Masalah
+
+Kamu baru saja mengetik perintah panjang, lupa `sudo` di depannya, dan sekarang harus mengetik ulang
+semuanya dari nol. Atau kamu ingat pernah pakai command rumit minggu lalu tapi lupa persisnya.
+Mengetik ulang perintah panjang berkali-kali itu buang waktu dan gampang salah ketik — padahal bash
+sudah menyimpan semua yang pernah kamu ketik, tinggal kamu tahu cara memanggilnya balik.
+
+## Cerita
+
+Petualang berpengalaman gak pernah ngetik ulang mantra panjang dari nol. Mereka punya jurus
+kilat — kombinasi tombol yang bikin gerakan di terminal jadi jauh lebih cepat. Waktunya kamu
+belajar jurus-jurus itu.
+
+## Konsep
+
+Bash menyimpan **riwayat perintah** (*history*) — setiap mantra yang pernah kamu ucapkan
+tercatat, dan bisa dipanggil lagi tanpa mengetik ulang. Selain itu bash punya editor baris
+bawaan yang membuatmu bisa memperbaiki ketikan tanpa menghapus semuanya dari awal.
+
+## Mekanisme
+
+Tiap perintah yang kamu jalankan disimpan bash ke daftar riwayat bernomor (dan ditulis ke file
+`~/.bash_history` saat shell ditutup). Panah atas, `Ctrl-R`, `!!`, dan `!42` semuanya cuma cara
+berbeda buat mengambil entri dari daftar itu lalu menaruhnya balik di prompt. `alias` bekerja beda:
+dia bikin nama pendek yang ditukar shell jadi perintah panjang tepat sebelum dijalankan.
+
+## Command
+
+Panggil lagi perintah sebelumnya:
+
+```bash
+# tekan panah atas (↑)
+```
+
+- Menampilkan perintah terakhir yang kamu ketik; tekan berkali-kali buat mundur lebih jauh
+- Analoginya: putar ulang rekaman langkah terakhirmu
+
+Cari perintah lama dari riwayat secara interaktif:
+
+```bash
+# tekan Ctrl-R lalu ketik kata kunci
+```
+
+- Pencarian mundur (*reverse search*) di riwayat; tekan `Ctrl-R` lagi buat hasil sebelumnya
+- Analoginya: telusuri jurnal petualanganmu dengan kata kunci
+
+Lihat daftar riwayat perintah:
+
+```bash
+history
+```
+
+- Menampilkan daftar bernomor semua perintah yang tersimpan
+- Jalankan lagi perintah nomor 42: `!42`
+- Analoginya: buka buku catatan penuh berisi semua mantra yang pernah diucapkan
+
+Ulangi perintah terakhir persis sama:
+
+```bash
+!!
+```
+
+- `!!` = jalankan lagi perintah sebelumnya persis sama
+- Sering dipakai dengan `sudo`: lupa `sudo`? Ketik `sudo !!`
+- Analoginya: ulangi gerakan terakhir tanpa berpikir dua kali
+
+Lompat ke awal/akhir baris saat sedang mengetik:
+
+```bash
+# Ctrl-A = ke awal baris, Ctrl-E = ke akhir baris
+```
+
+- Berguna buat mengedit perintah panjang tanpa menekan panah berkali-kali
+- Analoginya: teleportasi ke ujung kalimat, gak perlu jalan kaki
+
+Bikin singkatan buat perintah panjang yang sering diketik:
+
+```bash
+alias ll='ls -la'
+```
+
+- `alias` membuat nama pendek yang mewakili perintah panjang (permanen jika ditaruh di `.bashrc`)
+- Analoginya: kasih nama panggilan buat mantra yang panjang
+
+**Kapan ini kepakai:**
+
+- Ngetik `sudo` lupa di depan → `sudo !!`
+- Cari command panjang yang pernah dipakai minggu lalu → `Ctrl-R`
+- Perintah `git status` sering dipakai → `alias gs='git status'`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "history", output: [
+      "  41  cd /var/www",
+      "  42  ls -la",
+      "  43  systemctl status nginx",
+    ] },
+    { cmd: "!42", output: "ls -la" },
+    { cmd: "alias ll='ls -la'" },
+    { cmd: "ll", output: "drwxr-xr-x 4 me me 4096 Jan 1 10:00 ." },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Pakai `!n`/`!!` buat perintah berbahaya (mis. `rm`) tanpa cek dulu — kamu bisa salah nomor dan
+  menjalankan perintah lain; tekan Enter cuma setelah yakin yang muncul memang benar
+- Bikin `alias` cuma di sesi terminal saat itu — begitu shell ditutup, alias-nya hilang; kalau mau
+  permanen, taruh di `~/.bashrc`
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 8 (Trik Keyboard Tingkat Lanjut):
+riwayat perintah (panah atas, `Ctrl-R`, `history`, `!!`, `!n`), pengeditan baris (`Ctrl-A`/`Ctrl-E`),
+dan `alias`.
+
+Selanjutnya: **Bikin Kunci** — setelah gesit di keyboard, kamu akan belajar sistem izin: siapa boleh
+baca, tulis, dan menjalankan tiap file.

@@ -1,0 +1,114 @@
+## Konteks Masalah
+
+Workflow menjalankan kode sungguhan dengan akses ke repo dan rahasiamu — dan itu jadi target menarik.
+Skenario nyata: seseorang mem-fork repo publikmu, membuat pull request yang menyisipkan langkah jahat,
+dan kalau workflow-mu berjalan begitu saja pada PR itu, kode asing bisa membaca secret atau (di
+self-hosted runner) menyentuh mesinmu. Ditambah, `GITHUB_TOKEN` default sering diberi hak jauh lebih
+luas dari yang dibutuhkan. Otomasi sekuat ini butuh pos satpam; bab ini menutup celah-celahnya.
+
+## Cerita
+
+Otomasi yang kuat butuh **pos satpam** yang kuat juga. Actions bisa jalankan kode sungguhan di
+repo-mu — kalau sembarangan, bisa jadi celah serangan, terutama dari orang yang fork repo-mu
+dan bikin pull request jahat.
+
+## Konsep
+
+Pendekatan keamanan Actions berlapis tiga:
+
+1. **Keamanan melalui konfigurasi** — kontrol APA yang boleh dijalankan dan KAPAN
+2. **Keamanan berdasarkan desain** — pakai token/secret dengan benar, waspada input tidak
+   terpercaya, amankan dependency
+3. **Keamanan melalui pemantauan** — review pull request, pemindaian, pantau eksekusi
+
+- Pengaturan **Izin Tindakan** (di Settings → Actions → General) bisa: izinkan SEMUA action,
+  matikan sepenuhnya, batasi ke repo milik sendiri, atau izinkan kriteria tertentu (mis. cuma
+  action buatan GitHub / pembuat terverifikasi).
+- **Kolaborator eksternal** = orang yang PUNYA akses tapi BUKAN anggota organisasimu. Kalau
+  mereka fork repo dan bikin PR, workflow-mu BISA ikut kejalankan — bahaya kalau kamu pakai
+  self-hosted runner (mereka bisa akses resource yang harusnya gak boleh).
+- **`permissions`** = klausul buat batasi hak akses `GITHUB_TOKEN` — default-nya sering terlalu
+  luas, sebaiknya dipersempit sesuai kebutuhan.
+
+## Mekanisme
+
+Tiap run otomatis mendapat `GITHUB_TOKEN` — kredensial sementara yang memberi workflow akses ke API
+GitHub repo itu. Klausul `permissions` menyetel cakupan token itu per-kategori (`contents`, `issues`,
+`pull-requests`, dll) ke `read`/`write`/`none`, jadi kamu bisa menerapkan least privilege: workflow
+hanya bisa melakukan yang benar-benar dibutuhkan, sehingga kalaupun disusupi, kerusakannya terbatas.
+Bahaya PR dari fork muncul karena workflow bisa ikut berjalan atas kode yang belum kamu percaya —
+karena itu pengaturan repo (Settings → Actions) mengontrol action apa yang boleh jalan dan apakah PR
+dari luar butuh persetujuan, sementara menyematkan action ke SHA mencegah versi tepercaya berubah diam-diam.
+
+## Command
+
+Batasi izin `GITHUB_TOKEN` secara eksplisit di level workflow:
+
+```yaml
+permissions:
+  issues: write
+  contents: read
+```
+
+- Cuma kasih izin yang BENAR-BENAR dibutuhkan workflow itu — prinsip least privilege
+- Analoginya: kasih kunci akses sesuai tugas, jangan kasih kunci brankas ke satpam pintu depan
+
+Matikan SEMUA izin default `GITHUB_TOKEN` (paling ketat):
+
+```yaml
+permissions: {}
+```
+
+- Berguna kalau workflow-mu gak perlu interaksi apa pun ke GitHub API
+- Analoginya: satpam gak dikasih kunci apa pun sampai benar-benar perlu
+
+Contoh nilai izin granular untuk kategori tertentu:
+
+```yaml
+permissions:
+  actions: read
+  pull-requests: write
+```
+
+- Tiap kategori (actions, contents, issues, pull-requests, dll) bisa diatur `read`/`write`/`none`
+  masing-masing
+- Analoginya: atur kartu akses per ruangan, bukan kartu akses semua ruangan sekaligus
+
+**Kapan ini kepakai:**
+
+- Workflow cuma perlu baca kode, gak perlu tulis apa-apa → `permissions: contents: read` saja
+- Repo publik dengan banyak kontributor luar → batasi "siapa yang bisa jalankan workflow dari
+  PR" di Settings, jangan biarkan default longgar
+- Pakai self-hosted runner → EKSTRA hati-hati dengan PR dari fork, karena resource fisikmu
+  yang dipertaruhkan
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "cat .github/workflows/ci.yml", output: [
+      "permissions:",
+      "  contents: read",
+      "  issues: write",
+      "jobs:",
+      "  build:",
+      "    runs-on: ubuntu-latest",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Membiarkan `GITHUB_TOKEN` dengan izin default yang luas — kalau workflow/action disusupi, kerusakannya
+  besar; persempit dengan `permissions:` sesuai kebutuhan (least privilege), atau `permissions: {}` bila tak perlu API
+- Menjalankan workflow atas PR dari fork tanpa penjagaan (apalagi di self-hosted runner) — kode asing
+  bisa mencuri secret/menyentuh mesinmu; batasi di Settings dan wajibkan persetujuan untuk PR eksternal
+
+## Referensi
+
+Sumber: **Learning GitHub Actions** (Brent Laster) — Bab 9 (Actions dan Keamanan): tiga lapis
+keamanan (konfigurasi/desain/pemantauan), pengaturan Izin Tindakan repo, kolaborator
+eksternal & PR dari fork, dan klausul `permissions` untuk `GITHUB_TOKEN`.
+
+Selanjutnya: **Menara Pengawas Pabrik** — kamu akan memantau & men-debug workflow saat ada yang
+gagal.

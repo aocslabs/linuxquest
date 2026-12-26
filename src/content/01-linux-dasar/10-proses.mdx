@@ -1,0 +1,197 @@
+## Konteks Masalah
+
+Server-mu tiba-tiba lemot, atau sebuah aplikasi Node.js crash tapi prosesnya nyangkut dan gak mau
+mati. Kamu perlu tahu SIAPA yang memakan CPU/memori, lalu menghentikannya — tanpa harus me-restart
+seluruh server (yang bikin semua layanan lain ikut mati). Menebak-nebak sambil me-reboot itu solusi
+kasar; kamu butuh cara melihat proses yang jalan dan mengendalikannya satu per satu.
+
+## Cerita
+
+Server-mu tiba-tiba lemot. Ada sesuatu yang memakan semua tenaga (CPU, memori). Di dunia
+ini, setiap program yang jalan itu ibarat **monster** di dungeon. Sebagian jinak (proses
+normal), sebagian mengamuk (proses yang hang dan membebani).
+
+Sebagai penjaga, kamu harus bisa **melihat semua monster** yang berkeliaran, tahu mana
+yang bikin masalah, dan bisa **menghentikannya** — dengan halus kalau bisa, dengan paksa
+kalau terpaksa. Ini jurus terakhir sebelum kamu siap melawan boss.
+
+## Konsep
+
+**Process** adalah program yang sedang berjalan. Setiap proses punya **PID** (Process ID) —
+nomor unik seperti KTP — dan seorang **pemilik**. Yang perlu kamu kuasai:
+
+- Cara **melihat** proses (sekali lihat dengan `ps`, atau live dengan `top`)
+- Bedanya **foreground** (menempel di terminal, kamu nunggu selesai) vs **background**
+  (jalan sendiri, terminal bebas dipakai)
+- Cara **menghentikan** proses dengan mengirim **sinyal**
+
+Menghentikan proses itu sebenarnya "mengirim sinyal" ke PID-nya. Sinyal yang paling sering:
+
+- **SIGTERM (15)** — minta berhenti baik-baik (default `kill`). Proses sempat beres-beres dulu
+- **SIGKILL (9)** — paksa mati seketika, tanpa negosiasi. Senjata pamungkas
+- **SIGHUP (1)** — "terminal ditutup"; banyak layanan memakainya sebagai sinyal *reload config*
+
+Kombinasi tombol yang wajib dihafal saat sebuah proses menempel di terminal:
+
+- **Ctrl-C** = kirim SIGINT, hentikan proses foreground
+- **Ctrl-Z** = jeda (suspend) proses, kembalikan kendali terminal
+
+## Mekanisme
+
+Kamu gak "membunuh" proses secara langsung — kamu mengirim SINYAL ke PID-nya, dan proses (atau kernel)
+yang menanggapinya. SIGTERM sopan: proses sempat beres-beres dulu sebelum mati. SIGKILL (9) langsung
+dieksekusi kernel tanpa memberi proses kesempatan apa pun — makanya dipakai buat yang membandel.
+`ps`/`top` cuma membaca daftar proses yang kernel simpan; `&`/`nohup` mengatur apakah proses menempel
+ke terminalmu atau lepas berdiri sendiri.
+
+## Command
+
+Lihat semua proses yang sedang jalan:
+
+```bash
+ps aux
+```
+
+- Menampilkan seluruh proses beserta pemilik, %CPU, %MEM, dan PID-nya
+- `ps aux` = format klasik yang paling informatif
+- Analoginya: buka CCTV, lihat semua monster di gedung
+
+Cari proses tertentu (saring outputnya):
+
+```bash
+ps aux | grep node
+```
+
+- `|` (**pipe**) menyalurkan output `ps` ke `grep` yang cuma menampilkan baris berisi "node"
+- Analoginya: cari satu monster spesifik pakai radar
+
+Pantau proses secara real-time:
+
+```bash
+top
+```
+
+- Seperti Task Manager: daftar proses yang terus update, diurutkan pemakaian CPU. `q` buat keluar
+- (`htop` versi lebih enak dilihat kalau terpasang)
+- Analoginya: layar CCTV live
+
+Jalankan proses di **background** dengan `&`, lalu kelola dengan `jobs`/`fg`/`bg`:
+
+```bash
+sleep 300 &
+```
+
+- `&` menaruh proses di background; terminal langsung bisa dipakai lagi
+- `jobs` = lihat daftar job background; `fg` = tarik balik ke foreground; `bg` = lanjutkan job
+  yang tadi kamu jeda (Ctrl-Z) di background
+- Analoginya: suruh pekerja lanjut di ruang belakang sambil kamu urus hal lain
+
+Hentikan proses dengan sopan (kirim SIGTERM):
+
+```bash
+kill 1234
+```
+
+- Mengirim sinyal minta-berhenti ke proses ber-PID 1234
+- Analoginya: minta monster pergi baik-baik
+
+Paksa hentikan kalau membandel (kirim SIGKILL):
+
+```bash
+kill -9 1234
+```
+
+- `-9` = SIGKILL, mati seketika. Pakai kalau `kill` biasa gak mempan (proses zombie/hang)
+- Analoginya: tembak monster langsung, tanpa peringatan
+
+Hentikan proses berdasarkan **nama**, bukan PID:
+
+```bash
+killall node
+```
+
+- `killall <nama>` menghentikan SEMUA proses dengan nama itu sekaligus
+- Analoginya: usir semua monster jenis tertentu dalam satu gerakan
+
+Lihat hubungan induk-anak antar proses:
+
+```bash
+pstree
+```
+
+- `pstree` menampilkan proses sebagai pohon (siapa menjalankan siapa)
+- Analoginya: silsilah keluarga monster
+
+Jalankan proses berat dengan prioritas rendah biar gak ganggu yang lain:
+
+```bash
+nice -n 10 ./backup.sh
+```
+
+- `nice` menurunkan prioritas CPU (angka makin besar = makin "mengalah")
+- `renice` mengubah prioritas proses yang sudah jalan
+- Analoginya: suruh pekerja berat ngalah dulu ke tugas yang lebih penting
+
+Jalankan proses yang tetap hidup walau terminal/SSH ditutup:
+
+```bash
+nohup node app.js &
+```
+
+- `nohup` bikin proses kebal sinyal SIGHUP (putus terminal); `&` menaruhnya di background
+- Analoginya: taruh monster di kandang — tetap hidup tapi gak ikut mati waktu kamu logout
+
+**Kapan ini kepakai:**
+
+- Server lemot, cari siapa makan CPU → `top`, lalu `kill` PID pelakunya
+- App Node.js crash, proses zombie nyangkut → `kill -9 PID` atau `killall -9 node`
+- Jalankan proses lama tanpa nunggu / tanpa takut putus SSH → `nohup ... &`
+- Reload konfigurasi layanan tanpa mematikannya → `kill -HUP PID`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "top", output: [
+      "top - 10:05:03 up 2 days,  3:11,  1 user,  load average: 0.42, 0.35, 0.30",
+      "Tasks:  98 total,   1 running,  97 sleeping",
+      "%Cpu(s): 45.0 us,  2.1 sy,  0.0 ni, 52.9 id",
+      "  PID USER      PR  NI    VIRT    RES  %CPU  %MEM     TIME+ COMMAND",
+      " 1234 adam      20   0  998244  85320  45.0   2.1   0:12.44 node",
+      " 1301 root      20   0   64200  12044   0.3   0.3   0:03.10 sshd",
+    ] },
+  ]}
+/>
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "ps aux | grep node", output: [
+      "adam      1234 45.0  2.1 998244 85320 ?  Sl  10:01  0:12 node app.js",
+      "adam      1560  0.0  0.0   9032  2312 pts/0 S+ 10:05  0:00 grep node",
+    ] },
+    { cmd: "kill 1234" },
+    { cmd: "ps aux | grep node", output: "adam      1571  0.0  0.0   9032  2312 pts/0 S+ 10:05  0:00 grep node" },
+    { cmd: "nohup node server.js &", output: [
+      "[1] 1601",
+      "nohup: mengabaikan input dan menambahkan keluaran ke 'nohup.out'",
+    ] },
+    { cmd: "jobs", output: "[1]+  Running                 nohup node server.js &" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Langsung pakai `kill -9` (SIGKILL) sebagai pilihan pertama — proses gak sempat menyimpan data/
+  menutup koneksi dan bisa meninggalkan file rusak; coba `kill` biasa (SIGTERM) dulu, `-9` cuma kalau
+  benar-benar membandel
+- Salah PID saat `kill` — kamu bisa mematikan proses penting (bahkan sesi SSH-mu sendiri); pastikan
+  PID-nya benar lewat `ps aux | grep` dulu sebelum mengirim sinyal
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 10 (Proses): `ps`, `top`, konsep
+foreground/background (`&`, `jobs`, `fg`, `bg`, `Ctrl-C`/`Ctrl-Z`), pengiriman sinyal dengan
+`kill` (SIGTERM/SIGKILL/SIGHUP), `killall`, `pstree`, dan prioritas `nice`/`renice`.
+
+Selanjutnya: **Ramuan Rahasia** — setelah bisa mengelola proses, kamu akan belajar lingkungan shell:
+variabel dan file konfigurasi seperti `.bashrc` yang mengatur perilaku terminalmu.

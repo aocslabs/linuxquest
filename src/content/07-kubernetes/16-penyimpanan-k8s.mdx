@@ -1,0 +1,120 @@
+## Konteks Masalah
+
+Kubernetes dirancang untuk beban stateless yang bisa dibuang & diganti — tapi dunia nyata penuh data
+yang HARUS bertahan: database, index pencarian, file pengguna. Lebih rumit lagi, seringkali database-mu
+sudah berjalan di VM lama dan belum bisa dipindah, sementara aplikasi di kluster perlu mengaksesnya
+dengan cara yang konsisten. Kalau aplikasi harus tahu "apakah database ada di dalam kluster atau di
+luar", kodenya jadi ruwet. Bab ini menunjukkan cara "mengimpor" storage eksternal agar terlihat seperti Service biasa.
+
+## Cerita
+
+Stateless itu gampang diatur. Tapi cepat atau lambat, kamu butuh SIMPAN sesuatu — database,
+index pencarian, apa pun. Bab ini bongkar cara ngintegrasiin **gudang kapal** (storage) ke
+armada Kubernetes, termasuk cara "impor" gudang yang UDAH ADA di luar kluster.
+
+## Konsep
+
+- Migrasi ke container/Kubernetes = migrasi ke arsitektur STATELESS, IMMUTABLE, DEKLARATIF
+  — pola gampang buat web app, tapi RUMIT buat storage (database butuh langkah imperatif buat
+  setup replika, leader election, dll).
+- Kamu BISA "impor" database/layanan EKSTERNAL (di luar kluster) jadi objek Service Kubernetes
+  — biar aplikasimu bisa akses lewat DNS/nama Service yang SAMA, baik itu nunjuk ke database
+  lama di VM ATAU database beneran di Kubernetes.
+- **Service tipe `ExternalName`** = bikin catatan DNS CNAME yang nunjuk ke hostname eksternal
+  (mis. `database.company.com`) — dari sudut pandang Pod, kelihatan kayak Service biasa.
+- **Service TANPA selector + Endpoints manual** = buat kasus kamu cuma punya alamat IP (bukan
+  DNS) — kamu isi `Endpoints` SENDIRI secara manual, gak otomatis kayak Service biasa.
+- **KETERBATASAN PENTING**: Service eksternal TIDAK punya health check bawaan — kamu yang
+  tanggung jawab mastiin endpoint/DNS itu beneran reliable.
+
+## Mekanisme
+
+Trik "impor" ini bekerja karena Service pada dasarnya adalah nama + daftar endpoint. Service tipe
+`ExternalName` tidak punya IP virtual sama sekali — ia hanya membuat catatan DNS CNAME yang mengalihkan
+nama Service ke hostname eksternal, jadi Pod menyambung ke database luar seolah itu Service internal.
+Untuk target yang cuma punya IP (bukan DNS), kamu buat Service TANPA selector lalu isi objek `Endpoints`
+secara manual — karena tanpa selector Kubernetes tak tahu Pod mana yang dituju, kamu yang memberitahunya.
+Karena nama Service diselesaikan per-namespace, memberi nama sama di namespace `test` dan `prod` otomatis
+menunjuk ke database yang tepat sesuai lingkungannya, tanpa mengubah kode aplikasi.
+
+## Command
+
+Impor database eksternal via DNS (Service tipe ExternalName):
+
+```yaml
+kind: Service
+apiVersion: v1
+metadata:
+  name: external-database
+spec:
+  type: ExternalName
+  externalName: database.company.com
+```
+
+- Bikin CNAME record: `external-database.svc.default.cluster` → `database.company.com`
+- Analoginya: pasang plang penunjuk arah ke gudang di luar pelabuhan, tapi tetap kelihatan kayak
+  bagian dari pelabuhan
+
+Impor database eksternal via IP (Service tanpa selector + Endpoints manual):
+
+```yaml
+kind: Service
+apiVersion: v1
+metadata:
+  name: external-ip-database
+---
+kind: Endpoints
+apiVersion: v1
+metadata:
+  name: external-ip-database
+subsets:
+  - addresses:
+      - ip: 192.168.0.1
+    ports:
+      - port: 3306
+```
+
+- Service TANPA `selector` gak otomatis dapet Endpoints — kamu WAJIB isi manual lewat objek
+  `Endpoints` terpisah, nama HARUS sama persis dengan Service-nya
+- Bisa tambah beberapa `ip` di array `addresses` buat redundansi
+- Analoginya: gudang di luar pelabuhan cuma punya koordinat GPS (IP), kamu tulis manual di
+  peta pelabuhan
+
+Konfigurasi Service database SAMA di namespace beda (test vs prod):
+
+```yaml
+metadata:
+  name: my-database
+  namespace: test   # atau: namespace: prod
+```
+
+- Pod di namespace `test` yang cari `my-database` otomatis nyambung ke
+  `my-database.test.svc.cluster.internal`; Pod di `prod` nyambung ke versi `prod`-nya
+- Analoginya: nama gudang yang SAMA di dua pelabuhan berbeda, otomatis nunjuk ke gudang
+  yang bener sesuai pelabuhannya
+
+**Kapan ini kepakai:**
+
+- Database lama masih di VM, belum mau/bisa dipindah ke Kubernetes → import jadi Service
+  `ExternalName`, aplikasi tetap konsisten pakai nama Service
+- Testing & produksi butuh konfigurasi IDENTIK tapi beda database → namespace terpisah, nama
+  Service sama
+- Storage sederhana yang gak butuh replikasi rumit → jalankan sebagai SATU Pod singleton, gak
+  kalah reliable dari database di satu VM tradisional
+
+## Jebakan Umum
+
+- Mengandalkan Service eksternal seolah Kubernetes menjaganya sehat — Service `ExternalName`/tanpa
+  selector TIDAK punya health check; kamu sendiri yang harus memastikan endpoint/DNS-nya andal
+- Membuat Service tanpa selector lalu lupa objek `Endpoints`-nya (atau salah nama) — Service jadi
+  menunjuk ke ketiadaan; nama Endpoints HARUS sama persis dengan nama Service-nya
+
+## Referensi
+
+Sumber: **Kubernetes: Up & Running** (Burns, Beda, Hightower, Evenson) — Bab 16
+(Mengintegrasikan Solusi Penyimpanan dan Kubernetes): impor layanan eksternal, Service
+`ExternalName`, Service tanpa selector + `Endpoints` manual, keterbatasan health check, dan
+singleton yang andal.
+
+Selanjutnya: **Bengkel Modifikasi** — kamu akan memperluas Kubernetes sendiri dengan resource &
+controller kustom (ekstensi).

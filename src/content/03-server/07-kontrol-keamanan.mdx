@@ -1,0 +1,130 @@
+## Konteks Masalah
+
+Situsmu masih `http://` polos, dan browser modern menandainya "Not Secure" — bikin pengunjung ragu.
+Lebih parah: semua data yang lewat (password, info kartu, sesi login) dikirim telanjang, bisa disadap
+siapa pun di jaringan antara pengunjung dan servermu. Kamu butuh mengenkripsi seluruh komunikasi jadi
+`https://` — dan dulu sertifikatnya mahal, tapi sekarang bisa gratis dan otomatis.
+
+## Cerita
+
+Gerbang kastilmu ramai, tapi tamu berbisik: "Amankah pesanku sampai ke dalam tanpa disadap?"
+Saatnya pasang **segel keamanan** — **SSL/TLS**, yang mengubah `http://` polos jadi `https://`
+bergembok.
+
+Dengan gembok ini, semua percakapan antara pengunjung dan kastilmu **terenkripsi**. Bahkan kalau
+ada mata-mata di lorong, yang dia dengar cuma gumaman acak. Kabar baiknya: sertifikat gembok ini
+bisa didapat **gratis** lewat Let's Encrypt.
+
+## Konsep
+
+- **SSL/TLS** = enkripsi antara browser pengunjung dan server → muncul `https` + ikon gembok.
+- **Sertifikat** = "KTP" server yang membuktikan identitasnya, dikeluarkan oleh CA (Certificate Authority).
+- **Let's Encrypt** = CA gratis; **certbot** = alat yang mengurus sertifikatnya otomatis.
+- Sertifikat punya masa berlaku → harus diperbarui (certbot bisa otomatis).
+
+## Mekanisme
+
+TLS bekerja lewat sepasang kunci + sertifikat: server membuktikan identitasnya dengan sertifikat yang
+ditandatangani sebuah CA (Certificate Authority) tepercaya, lalu menegosiasikan kunci enkripsi dengan
+browser. Semua data setelah itu teracak — penyadap cuma dengar gumaman acak. `certbot` mengotomasi
+seluruh proses ribet ini: dia membuktikan ke Let's Encrypt bahwa kamu memang pemilik domain, mengambil
+sertifikat gratis, mengedit config Nginx, dan bisa memperbaruinya otomatis sebelum kedaluwarsa.
+
+## Command
+
+Pasang certbot (plugin Nginx):
+
+```bash
+sudo apt install certbot python3-certbot-nginx
+```
+
+- Menyiapkan alat untuk meminta & memasang sertifikat
+- Analoginya: sewa tukang kunci ahli
+
+Minta sertifikat dan pasang otomatis ke Nginx:
+
+```bash
+sudo certbot --nginx -d domainku.com
+```
+
+- certbot mengurus sertifikat + mengedit config Nginx jadi HTTPS
+- `-d` menyebut domain yang mau diamankan
+- Analoginya: pasang gembok resmi di gerbang, surat izinnya diurus tukang
+
+Cek sertifikat yang terpasang:
+
+```bash
+sudo certbot certificates
+```
+
+- Menampilkan domain + tanggal kedaluwarsa sertifikat
+- Analoginya: lihat masa berlaku segel keamanan
+
+Uji perpanjangan otomatis:
+
+```bash
+sudo certbot renew --dry-run
+```
+
+- Simulasi perpanjangan tanpa benar-benar mengubah apa pun
+- Analoginya: latihan ganti gembok sebelum yang lama kedaluwarsa
+
+Tes konfigurasi Nginx setelah sertifikat dipasang:
+
+```bash
+sudo nginx -t
+```
+
+- Jangan reload Nginx sebelum konfigurasi TLS lolos tes
+- Kalau path sertifikat salah, perintah ini biasanya langsung kasih petunjuk
+- Analoginya: cek dulu apakah gembok dan anak kuncinya cocok sebelum gerbang dibuka
+
+Cek respons HTTPS dari terminal:
+
+```bash
+curl -I https://domainku.com
+```
+
+- Header harus menunjukkan respons HTTPS, biasanya `200`, `301`, atau `302`
+- Berguna buat memastikan browser bukan satu-satunya alat cek
+- Analoginya: kirim utusan ke gerbang bergembok dan lihat stempel balasannya
+
+**Kapan ini kepakai:**
+
+- Situs baru online → langsung pasang HTTPS, jangan biarkan `http` polos
+- Browser kasih peringatan "Not Secure" → berarti sertifikat belum/kadaluwarsa
+- Otomatiskan `renew` biar gembok gak pernah basi
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "sudo certbot --nginx -d domainku.com", output: [
+      "Requesting a certificate for domainku.com",
+      "Successfully received certificate.",
+      "Deploying certificate",
+      "Congratulations! You have successfully enabled HTTPS on https://domainku.com",
+    ] },
+    { cmd: "sudo certbot certificates", output: [
+      "Certificate Name: domainku.com",
+      "    Domains: domainku.com",
+      "    Expiry Date: 2024-04-01 (VALID: 89 days)",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Lupa mengotomasi `renew` — sertifikat Let's Encrypt cuma berlaku 90 hari; kalau lupa perpanjang,
+  situs tiba-tiba jadi "Not Secure"; pastikan auto-renew jalan (uji dengan `renew --dry-run`)
+- Reload Nginx sebelum `nginx -t` lolos setelah pasang TLS — path sertifikat yang salah bikin Nginx
+  gagal start; tes config dulu, baru reload
+
+## Referensi
+
+Sumber: **NGINX Cookbook** (Derek DeJonghe) — Bab 7 (Security Controls): mengonfigurasi HTTPS di
+Nginx. Alur **certbot**/Let's Encrypt ditulis sebagai cara gratis-dan-standar mendapatkan
+sertifikat, melengkapi konfigurasi TLS di buku.
+
+Selanjutnya: **Dapur Istana** — setelah situs aman, kamu akan mengaktifkan HTTP/2 untuk mempercepat
+pengiriman konten.

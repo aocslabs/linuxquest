@@ -1,0 +1,88 @@
+## Konteks Masalah
+
+Kamu sudah pakai Nginx buat menyebar beban ke banyak server backend — tapi Nginx-nya sendiri cuma
+satu. Kalau server Nginx itu mati (hardware rusak, reboot, crash), seluruh situs down total walau
+semua backend sehat. Kamu memindahkan masalah "titik gagal tunggal" dari backend ke load balancer.
+Kamu butuh Nginx pun punya cadangan yang otomatis mengambil alih kalau yang utama tumbang.
+
+## Cerita
+
+Satu penjaga gerbang, sekuat apapun, tetap bisa sakit atau lelah. Kalau dia satu-satunya, kastilmu
+lumpuh total begitu dia gak sanggup lagi. Solusinya: gak boleh ada **single point of failure** —
+termasuk penjaga gerbang (load balancer) itu sendiri.
+
+## Konsep
+
+- **High availability (HA)** = gak ada satu komponen pun yang jadi titik gagal tunggal — termasuk
+  Nginx sebagai load balancer harus punya cadangan.
+- Dua pola HA: **multiple active** (semua node kerja bareng) atau **active-passive failover**
+  (cadangan diam, aktif cuma pas yang utama down).
+- **`keepalived`** (NGINX Plus HA mode) = kirim *heartbeat* rutin ke server cadangan; kalau 3 kali
+  gak dijawab, cadangan ambil alih **virtual IP**.
+- Di AWS, `keepalived` gak bisa dipakai (gak dukung floating IP) → solusinya taruh Nginx di
+  belakang **Network Load Balancer (NLB)** sebagai gantinya.
+
+## Mekanisme
+
+Inti HA: hilangkan titik gagal tunggal dengan menyediakan cadangan. `keepalived` mengirim "heartbeat"
+rutin antar node; kalau node utama gak menjawab beberapa kali, node cadangan mengambil alih "virtual IP"
+— jadi pengguna tetap menghubungi alamat yang sama, tapi kini dilayani cadangan, tanpa sadar ada
+peralihan. Karena semua node harus punya config identik, `nginx-sync` menyalin config dari node utama
+ke semua peer otomatis lewat SSH. Di AWS (yang gak dukung floating IP), perannya digantikan Network Load Balancer.
+
+## Command
+
+Bikin SSH key buat sinkronisasi config antar server Nginx Plus HA:
+
+```bash
+sudo ssh-keygen -t rsa -b 2048
+sudo cat /root/.ssh/id_rsa.pub
+```
+
+- Server utama butuh akses SSH root ke server-server pasangannya buat nyebar config yang sama
+- Kunci publik ini didaftarkan ke tiap node peer biar server utama bisa `ssh` tanpa password
+- Analoginya: kastil pusat kasih kunci cadangan ke tiap benteng satelit, biar bisa update perintah
+  serentak
+
+Install paket sinkronisasi config (Ubuntu/Debian):
+
+```bash
+sudo apt-get install nginx-sync
+```
+
+- `nginx-sync` (NGINX Plus) menyamakan config di semua node HA otomatis
+- Untuk RHEL/CentOS ganti jadi `sudo yum install nginx-sync`
+- Analoginya: satu perintah, semua benteng dapat salinan aturan yang sama persis
+
+**Kapan ini kepakai:**
+
+- Load balancer Nginx sendiri jadi titik gagal tunggal → pasang `keepalived` HA mode (di luar AWS)
+  atau taruh di belakang NLB (di AWS)
+- Banyak node Nginx HA, tapi capek update config satu-satu → `nginx-sync` buat samain otomatis
+- Distribusi beban antar BEBERAPA load balancer Nginx sekaligus → DNS round robin (multi-IP di
+  satu A record), idealnya dengan health check dari penyedia DNS (mis. Route 53)
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "sudo ssh-keygen -t rsa -b 2048", output: "Your identification has been saved in /root/.ssh/id_rsa" },
+    { cmd: "sudo apt-get install nginx-sync", output: "Setting up nginx-sync ..." },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Coba pakai `keepalived` (virtual IP) di AWS — AWS gak dukung floating IP, jadi gak jalan; di AWS
+  taruh Nginx di belakang Network Load Balancer sebagai gantinya
+- Punya banyak node HA tapi config-nya diedit manual satu-satu — cepat jadi tidak sinkron dan
+  perilaku antar-node beda; pakai `nginx-sync` biar semua node identik otomatis
+
+## Referensi
+
+Sumber: **NGINX Cookbook** (Derek DeJonghe) — Bab 12 (High-Availability Deployment Modes):
+`keepalived`/HA mode, load balancing multi-LB via DNS, load balancing di AWS EC2 (NLB), dan
+sinkronisasi config `nginx-sync`.
+
+Selanjutnya: **Taman Belakang** — setelah tahan gagal, kamu akan memantau kesehatan & metrik Nginx
+secara mendalam.

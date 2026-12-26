@@ -1,0 +1,130 @@
+## Konteks Masalah
+
+Satu server sanggup menampung beberapa kontainer, tapi begitu bebannya besar atau kamu butuh
+aplikasi tetap hidup saat satu mesin mati, kamu harus menyebar kontainer ke banyak server — dan
+mengatur itu manual (kontainer mana di mesin mana, bagaimana mereka saling terhubung, siapa yang
+menyalakan ulang yang jatuh) mustahil. Kamu butuh sesuatu yang memperlakukan sekumpulan host Docker
+sebagai satu kolam sumber daya. Mode Swarm bawaan Docker melakukan itu tanpa memasang apa pun tambahan.
+
+## Cerita
+
+Satu kontainer di satu mesin itu gampang. Tapi gimana kalau kamu butuh puluhan kontainer
+tersebar di banyak server, saling terhubung, dan otomatis pindah kalau satu server mati? Di sinilah
+Pelabuhan Raksasa dibangun — Docker punya mode **Swarm** bawaan buat ngatur klaster host
+Docker sebagai satu kesatuan, tanpa install apa pun tambahan.
+
+## Konsep
+
+- **Mode Swarm** = fitur clustering BAWAAN klien Docker (beda dari "Docker Swarm classic" yang
+  lama & terpisah). Semua mesin yang punya Docker udah punya kemampuan ini.
+- **Manager** = pusat kendali klaster; **worker** = mesin yang jalanin beban kerja. Sebaiknya jumlah
+  manager **ganjil**, dan cuma satu yang jadi *leader* di satu waktu.
+- **Service** = definisi "jalanin image X sebanyak N replika" di seluruh klaster — Swarm yang
+  nentuin kontainer masing-masing ditaruh di node mana.
+- **Routing mesh** = jaringan otomatis yang rutekan trafik ke kontainer yang tepat, dari node MANA
+  PUN di klaster, walau kontainernya cuma jalan di sebagian node.
+
+## Mekanisme
+
+Di Swarm kamu tidak lagi menaruh kontainer per mesin — kamu mendeklarasikan **service** ("jalankan
+image ini 2 replika"), lalu node manager memutuskan replika-replika itu ditempatkan di worker mana
+dan terus menjaga jumlahnya tetap sesuai; kalau satu replika/node jatuh, manager menjadwalkan gantinya.
+Jaringan **overlay** menyatukan kontainer lintas mesin seolah di satu jaringan lokal, dan **routing
+mesh** membuat port yang di-publish bisa diakses dari node MANA PUN — trafik yang masuk ke node yang
+tak menjalankan kontainernya tetap diteruskan ke node yang menjalankannya. Manager ganjil dipakai agar
+klaster bisa memilih leader lewat kuorum meski ada manager yang mati.
+
+## Command
+
+Inisialisasi node manager pertama:
+
+```bash
+sudo docker swarm init --advertise-addr 172.17.4.1
+```
+
+- Menghasilkan **token join** — simpan baik-baik, dibutuhkan node lain buat gabung ke klaster
+- Kalau tokennya hilang: `sudo docker swarm join-token --quiet worker` buat ambil ulang
+- Analoginya: dirikan kantor pusat pelabuhan, keluarkan kartu akses buat cabang lain
+
+Gabungkan node lain ke klaster sebagai worker:
+
+```bash
+ssh 172.17.4.2 "sudo docker swarm join --token SWMTKN-1-... 172.17.4.1:2377"
+```
+
+- Jalankan di tiap server yang mau jadi worker, pakai token dari `swarm init`
+- Cek hasilnya: `docker node ls` — nampilin semua node + siapa yang jadi Leader
+- Analoginya: cabang pelabuhan baru daftar jadi anggota jaringan pusat
+
+Bikin jaringan khusus buat service-mu:
+
+```bash
+docker network create --driver=overlay default-net
+```
+
+- `overlay` = driver jaringan yang nyambungin kontainer LINTAS node, bukan cuma satu mesin
+- Ada jaringan `ingress` bawaan, tapi bikin network sendiri buat isolasi lebih baik
+- Analoginya: bikin jalur pelayaran khusus antar cabang pelabuhan
+
+Jalankan sebuah service dengan banyak replika:
+
+```bash
+docker service create --name quantum --replicas 2 --publish published=80,target=8080 --network default-net spkane/quantum-game:latest
+```
+
+- `--replicas 2` = Swarm otomatis sebar 2 instance kontainer ke node yang tersedia
+- `--publish` = port bisa diakses dari NODE MANAPUN di klaster berkat routing mesh, walau
+  kontainernya cuma jalan di 2 dari 3 node
+- Analoginya: pesan 2 kapal identik, Swarm yang atur ditempatkan di dermaga mana
+
+Cek di node mana saja kontainer sebuah service berakhir:
+
+```bash
+docker service ps quantum
+```
+
+- Nampilin tiap replika: image, node tempatnya jalan, status (Berjalan/Gagal)
+- `docker service ls` buat lihat ringkasan semua service di klaster
+- Analoginya: absen kapal — kapal nomor berapa ada di dermaga mana
+
+**Kapan ini kepakai:**
+
+- Butuh high availability sederhana tanpa belajar Kubernetes dulu → mode Swarm udah cukup
+- Scale aplikasi stateless ke banyak instance otomatis tersebar ke beberapa server
+- Testing konsep klaster di 3 VM lokal sebelum commit ke orkestrator yang lebih besar
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "sudo docker swarm init --advertise-addr 172.17.4.1", output: [
+      "Swarm initialized: current node is now a manager.",
+    ] },
+    { cmd: "docker node ls", output: [
+      "ID          HOSTNAME        STATUS   MANAGER STATUS",
+      "l9...82 *   ip-172-17-4-1   Ready    Leader",
+    ] },
+    { cmd: "docker service create --replicas 2 --name quantum spkane/quantum-game:latest", output: "tiwtsbf270mh83032kuhwv07c" },
+    { cmd: "docker service ps quantum", output: [
+      "NAME         NODE            DESIRED   CURRENT",
+      "quantum.1    ip-172-17-4-1   Running   Running",
+      "quantum.2    ip-172-17-4-2   Running   Running",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Kehilangan token join / hanya punya satu manager — kalau manager tunggal itu mati, klaster tak
+  bisa dikelola; pakai jumlah manager ganjil (mis. 3) dan simpan token dengan aman (`swarm join-token`)
+- Menyebar aplikasi stateful (database) begitu saja jadi banyak replika Swarm — tiap replika punya
+  penyimpanan sendiri dan datanya jadi tak konsisten; Swarm paling cocok untuk beban stateless
+
+## Referensi
+
+Sumber: **Docker: Up & Running** (Kane & Matthias) — Bab 10 (Kontainer dalam Skala Besar): mode
+Docker Swarm — `swarm init`, `swarm join`, `node ls`, `network create --driver=overlay`, `service
+create`, `service ps`.
+
+Selanjutnya: **Peta Harta Tersembunyi** — setelah menguasai skala, kamu akan menyelami topik-topik
+lanjutan Docker yang jarang terlihat.

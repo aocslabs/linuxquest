@@ -1,0 +1,142 @@
+## Konteks Masalah
+
+Kamu punya banyak aplikasi web di kluster dan ingin semuanya bisa diakses dari internet. Cara naif:
+beri tiap aplikasi Service `LoadBalancer` sendiri — tapi itu berarti satu IP publik (dan tagihan cloud)
+per aplikasi, boros dan sulit dikelola. Lagi pula Service biasa cuma meneruskan koneksi mentah Layer 4;
+ia tak bisa membaca hostname/URL untuk mengarahkan `toko.example.com` ke satu aplikasi dan
+`blog.example.com` ke yang lain. Kamu butuh satu pintu masuk pintar yang membaca request HTTP dan
+merutekannya — itulah Ingress.
+
+## Cerita
+
+Service biasa cuma kerja di Layer 4 (TCP/UDP) — tiap aplikasi butuh port/load balancer sendiri.
+Kalau mau host BANYAK aplikasi HTTP di SATU alamat, kamu butuh **pelabuhan masuk** yang
+pintar baca alamat tujuan: **Ingress**.
+
+## Konsep
+
+- **Service** biasa cuma teruskan koneksi TCP/UDP MENTAH (Layer 4) — gak baca isi request.
+  Buat host banyak aplikasi HTTP (Layer 7) di satu alamat, itu makan banyak resource kalau tiap
+  aplikasi punya LoadBalancer sendiri.
+- **Ingress** = sistem load balancing HTTP bawaan Kubernetes, implementasi pola "virtual
+  hosting" — satu titik masuk, routing berdasarkan HOSTNAME atau PATH URL.
+- **2 komponen Ingress**: **proxy Ingress** (diekspos ke luar via `LoadBalancer`, benar-benar
+  neruskan trafik) + **operator/controller Ingress** (baca objek Ingress, konfigurasi ulang
+  proxy sesuai aturan).
+- Kubernetes TIDAK punya "Ingress controller standar" bawaan — kamu WAJIB install
+  implementasi sendiri (mis. **Contour**, yang mengonfigurasi Envoy).
+
+## Mekanisme
+
+Ingress bekerja lewat dua bagian yang bekerja sama. Objek **Ingress** hanyalah aturan deklaratif
+("host ini → Service itu, path ini → Service lain") — ia tak melakukan apa-apa sendiri. Yang benar-benar
+meneruskan trafik adalah **Ingress controller**: sebuah proxy (mis. Envoy via Contour) yang diekspos
+ke luar lewat satu LoadBalancer, terus-menerus membaca objek Ingress, dan mengonfigurasi ulang dirinya
+sesuai aturan itu. Jadi satu IP publik cukup untuk banyak aplikasi — proxy membaca hostname/path tiap
+request (Layer 7) dan memutuskan Service mana yang dituju. Karena Kubernetes tak menyertakan controller
+bawaan, kamu harus memasang salah satu implementasinya dulu.
+
+## Command
+
+Install Contour sebagai Ingress controller (butuh izin cluster-admin):
+
+```bash
+kubectl apply -f https://projectcontour.io/quickstart/contour.yaml
+```
+
+- Bikin namespace `projectcontour`, deployment (2 replika), dan Service `LoadBalancer` eksternal
+- Analoginya: bangun pelabuhan masuk resmi buat seluruh armada
+
+Cek alamat eksternal Ingress controller:
+
+```bash
+kubectl get -n projectcontour service envoy -o wide
+```
+
+- Kolom `EXTERNAL-IP` bisa berupa IP (GCP/Azure) atau hostname (AWS)
+- Analoginya: cek koordinat pelabuhan yang baru dibangun
+
+Manifest Ingress paling sederhana — semua trafik ke SATU backend:
+
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: simple-ingress
+spec:
+  defaultBackend:
+    service:
+      name: alpaca
+      port:
+        number: 8080
+```
+
+- Analoginya: satu pelabuhan, semua kapal masuk diarahkan ke satu dermaga
+
+Ingress berbasis HOSTNAME — routing beda domain ke Service beda:
+
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: host-ingress
+spec:
+  rules:
+    - host: alpaca.example.com
+      http:
+        paths:
+          - pathType: Prefix
+            path: /
+            backend:
+              service:
+                name: alpaca
+                port:
+                  number: 8080
+```
+
+- `alpaca.example.com` diarahkan khusus ke Service `alpaca`
+- Analoginya: dermaga dibagi berdasarkan nama pelabuhan asal kapal
+
+Terapkan & verifikasi Ingress:
+
+```bash
+kubectl apply -f host-ingress.yaml
+kubectl get ingress
+kubectl describe ingress host-ingress
+```
+
+- `describe` nunjukin host, path, dan backend yang terhubung
+- Analoginya: cek papan pengumuman jalur pelabuhan
+
+**Kapan ini kepakai:**
+
+- Banyak aplikasi HTTP, mau satu titik masuk (satu IP/domain) → Ingress, bukan LoadBalancer
+  per aplikasi
+- Routing berdasarkan subdomain (`alpaca.example.com` vs `bandicoot.example.com`) → aturan
+  `host` di Ingress
+- Routing berdasarkan path dalam SATU domain (`/a` vs `/b`) → aturan `path` di Ingress
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "kubectl apply -f host-ingress.yaml", output: "ingress.networking.k8s.io/host-ingress created" },
+    { cmd: "kubectl get ingress", output: "NAME           HOSTS                 ADDRESS   PORTS\nhost-ingress   alpaca.example.com    80        54s" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Membuat objek Ingress tanpa memasang Ingress controller dulu — aturannya ada tapi tak ada yang
+  menjalankannya, jadi trafik tak pernah sampai; pasang controller (mis. Contour) sebelum berharap Ingress bekerja
+- Memakai LoadBalancer per aplikasi untuk banyak layanan HTTP — boros IP publik & biaya; satukan di
+  balik satu Ingress dengan aturan host/path
+
+## Referensi
+
+Sumber: **Kubernetes: Up & Running** (Burns, Beda, Hightower, Evenson) — Bab 8
+(Penyeimbangan Beban HTTP dengan Ingress): Service Layer 4 vs Ingress Layer 7, komponen
+proxy+controller Ingress, instalasi Contour, dan manifest Ingress berbasis host/path.
+
+Selanjutnya: **Formasi Kapal Kembar** — akses masuk siap; kamu akan menjaga banyak salinan Pod
+identik tetap hidup dengan ReplicaSet.

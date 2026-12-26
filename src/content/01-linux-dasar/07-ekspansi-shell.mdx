@@ -1,0 +1,113 @@
+## Konteks Masalah
+
+Kamu pernah bingung: kenapa `ls *.txt` bisa tahu semua file `.txt` tanpa kamu sebutkan satu-satu?
+Atau kenapa `echo $HOME` malah nampilin `/home/kamu` bukan tulisan "$HOME"? Kalau gak paham apa yang
+shell lakukan ke ketikanmu SEBELUM perintah jalan, kamu bakal sering kaget hasilnya beda dari yang
+diharapkan — dan itu sumber bug yang bikin frustrasi di skrip nanti.
+
+## Cerita
+
+Shell ternyata punya mata elang — sebelum menjalankan perintahmu, dia diam-diam **membaca dan
+mengubah** apa yang kamu ketik. Kata-kata ajaib tertentu diterjemahkan jadi sesuatu yang lain
+sebelum mantra benar-benar dilontarkan. Ini disebut **ekspansi**.
+
+## Konsep
+
+Shell melakukan beberapa jenis ekspansi terhadap apa yang kamu ketik, sebelum menjalankannya:
+
+- **Ekspansi wildcard** (globbing): `*.txt` diterjemahkan jadi daftar nama file yang cocok
+- **Ekspansi variabel**: `$HOME` diterjemahkan jadi isi variabel `HOME`
+- **Substitusi perintah**: `$(perintah)` diterjemahkan jadi hasil output perintah itu
+- **Ekspansi aritmatika**: `$((1+2))` diterjemahkan jadi `3`
+
+Tanda kutip mengendalikan seberapa jauh ekspansi terjadi: kutip ganda `"..."` masih mengizinkan
+ekspansi variabel, kutip tunggal `'...'` mematikan semua ekspansi (harfiah apa adanya).
+
+## Mekanisme
+
+Sebelum satu pun program jalan, shell membaca barisan ketikanmu dan menukar bagian-bagian ajaib:
+`*.txt` ditukar jadi daftar nama file nyata, `$HOME` jadi isinya, `$(date)` jadi hasil perintah
+`date`. Program yang akhirnya dipanggil cuma menerima teks HASIL penukaran itu — dia gak pernah
+melihat `*` atau `$HOME` aslinya. Tanda kutip cuma mengatur seberapa banyak penukaran yang shell
+boleh lakukan.
+
+## Command
+
+Lihat isi sebuah variabel lingkungan:
+
+```bash
+echo $HOME
+```
+
+- `$NAMA` mengambil isi variabel; `HOME` = alamat folder home-mu
+- Analoginya: sebut nama panggilan, dunia otomatis tahu siapa yang dimaksud
+
+Sisipkan hasil sebuah perintah ke dalam perintah lain:
+
+```bash
+echo "Hari ini: $(date)"
+```
+
+- `$(perintah)` dijalankan dulu, hasilnya disisipkan ke posisi itu
+- Analoginya: utus kurir mengambil jawaban, lalu tempel jawabannya ke suratmu
+
+Hitung aritmatika langsung di shell:
+
+```bash
+echo $((5 + 3))
+```
+
+- `$((...))` mengevaluasi ekspresi matematika bilangan bulat
+- Analoginya: kalkulator kecil bawaan shell
+
+Bandingkan kutip ganda vs kutip tunggal:
+
+```bash
+echo "Home: $HOME"
+echo 'Home: $HOME'
+```
+
+- Kutip ganda mengizinkan `$HOME` diekspansi; kutip tunggal menampilkannya harfiah
+- Analoginya: kutip ganda = terjemahan otomatis; kutip tunggal = kutipan langsung apa adanya
+
+Cocokkan banyak file sekaligus dengan wildcard:
+
+```bash
+ls *.conf
+```
+
+- `*` mencocokkan berapa pun karakter; `?` mencocokkan tepat satu karakter
+- Analoginya: panggil semua barang berlabel akhiran sama dalam satu seruan
+
+**Kapan ini kepakai:**
+
+- Menyisipkan timestamp ke nama file backup: `backup-$(date +%F).tar.gz`
+- Menulis path relatif terhadap home tanpa hardcode: `cd $HOME/project`
+- Menyaring banyak file config sekaligus: `cp *.conf /etc/nginx/sites-available/`
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "echo $HOME", output: "/home/student" },
+    { cmd: "echo \"Hari ini: $(date +%F)\"", output: "Hari ini: 2026-01-01" },
+    { cmd: "echo $((5 + 3))", output: "8" },
+    { cmd: "echo 'Home: $HOME'", output: "Home: $HOME" },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Lupa pakai kutip di variabel yang isinya ada spasi (`rm $file` padahal `file="dua kata"`) — shell
+  memecahnya jadi dua argumen dan hasilnya kacau; biasakan `"$file"` dengan kutip ganda
+- Tertukar kutip ganda vs tunggal — `'$HOME'` menampilkan teks harfiah `$HOME`, bukan isinya; kalau
+  variabelmu "gak keluar nilainya", cek kamu gak sengaja pakai kutip tunggal
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 7 (Melihat Dunia dari Sudut Pandang
+Shell): ekspansi wildcard, variabel (`$VAR`), substitusi perintah (`$(...)`), ekspansi
+aritmatika (`$((...))`), dan aturan kutip ganda/tunggal.
+
+Selanjutnya: **Jurus Kilat** — setelah paham ekspansi, kamu akan belajar trik keyboard buat
+mengetik & memanggil ulang perintah panjang dengan super cepat.

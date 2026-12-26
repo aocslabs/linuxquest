@@ -1,0 +1,91 @@
+## Konteks Masalah
+
+Aplikasimu tiba-tiba error gak bisa konek ke database, dan kamu bingung: ini masalah aplikasinya,
+atau jaringannya yang putus? Menebak-nebak sambil mengutak-atik kode bisa buang waktu berjam-jam
+kalau ternyata masalahnya cuma koneksi mati. Sebelum menyalahkan aplikasi, kamu butuh cara cepat buat
+memastikan: server tujuan itu benar-benar bisa dijangkau lewat jaringan atau tidak.
+
+## Cerita
+
+Kapalmu baru saja meninggalkan daratan Terminal dan masuk ke **Lautan Jaringan** yang luas. Di
+kabut tebal, hal pertama yang dilakukan pelaut adalah membunyikan sonar — berteriak ke arah gelap
+buat dengar apa ada kapal lain di depan. Di Linux, sonar itu namanya **`ping`**.
+
+## Konsep
+
+- **`ping`** = kirim paket kecil (ICMP ECHO_REQUEST) ke sebuah alamat, tunggu balasannya.
+- Kalau dibalas, jaringan antara kamu dan tujuan **hidup**. Kalau tidak, ada yang putus di tengah
+  jalan (atau tujuannya sengaja diam — banyak server modern blokir ping demi keamanan).
+- Angka `time=...` = seberapa lama pulang-pergi paketnya (round-trip time), makin kecil makin cepat.
+
+## Mekanisme
+
+`ping` mengirim paket kecil bernama ICMP ECHO_REQUEST ke alamat tujuan, lalu menunggu tujuan
+membalasnya. Kalau balasan datang, berarti jalur jaringan bolak-balik antara kamu dan tujuan hidup,
+dan `time=` menunjukkan berapa lama perjalanan pulang-perginya. Kalau gak ada balasan sama sekali,
+entah jalurnya putus di tengah, entah tujuannya sengaja mengabaikan ping (banyak server modern
+memblokir ICMP demi keamanan) — jadi gagal ping tidak selalu berarti servernya mati.
+
+## Command
+
+Tes apakah sebuah alamat bisa dijangkau:
+
+```bash
+ping linuxcommand.org
+```
+
+- Tanpa opsi, `ping` akan **terus** mengirim paket setiap detik sampai kamu hentikan
+- Hentikan dengan `Ctrl-C` — setelah itu `ping` mencetak ringkasan statistik
+- Analoginya: teriak "halooo?" terus-menerus sampai kamu capek dan berhenti sendiri
+
+Batasi jumlah paket biar gak perlu di-`Ctrl-C` manual:
+
+```bash
+ping -c 4 linuxcommand.org
+```
+
+- `-c 4` = kirim tepat 4 paket lalu berhenti otomatis
+- Cocok dipakai di script — gak nyangkut nunggu selamanya
+- Analoginya: bunyikan sonar 4 kali saja, catat hasilnya, selesai
+
+**Kapan ini kepakai:**
+
+- Aplikasi tiba-tiba error, langkah pertama debug: `ping` server database/backend dari mesin web —
+  kalau `100% packet loss`, jaringan putus total, bukan masalah aplikasi
+- Server baru di-setup, `ping` dulu buat mastiin kartu jaringan & rute dasarnya hidup
+
+Catatan: mesin yang membalas ping bisa saja bukan mesin yang kamu maksud persis — satu server bisa
+menghosting banyak nama domain sekaligus. Dan kalau firewall tujuan memblokir ICMP, `ping` gagal
+bukan berarti servernya mati — cuma sonarnya yang "diabaikan".
+
+**Lihat cara kerjanya:**
+
+<AnimatedTerminal
+  lines={[
+    { cmd: "ping -c 4 linuxcommand.org", output: [
+      "PING linuxcommand.org (66.35.250.210) 56(84) bytes of data.",
+      "64 bytes from vhost.sourceforge.net: icmp_seq=1 ttl=43 time=107 ms",
+      "64 bytes from vhost.sourceforge.net: icmp_seq=2 ttl=43 time=108 ms",
+      "64 bytes from vhost.sourceforge.net: icmp_seq=3 ttl=43 time=106 ms",
+      "64 bytes from vhost.sourceforge.net: icmp_seq=4 ttl=43 time=106 ms",
+      "",
+      "--- linuxcommand.org ping statistics ---",
+      "4 packets transmitted, 4 received, 0% packet loss, time 3004ms",
+    ] },
+  ]}
+/>
+
+## Jebakan Umum
+
+- Jalankan `ping` tanpa `-c` di script atau lupa `Ctrl-C` — dia mengirim paket TERUS selamanya dan
+  proses nyangkut nunggu; pakai `ping -c 4` biar berhenti otomatis
+- Simpulkan "server mati" cuma karena ping gagal — banyak firewall memblokir ICMP; server bisa saja
+  hidup dan melayani HTTP walau pingnya diabaikan
+
+## Referensi
+
+Sumber: **The Linux Command Line** (William Shotts) — Bab 16 (Jaringan): `ping` dan cara membaca
+statistik paketnya.
+
+Selanjutnya: **Alamat Dermaga** — setelah tahu tujuan bisa dijangkau, kamu akan belajar menerjemahkan
+nama domain jadi alamat IP-nya (DNS lookup).

@@ -1,0 +1,81 @@
+## Konteks Masalah
+
+Dulu tim membangun infrastruktur dengan klik-klik manual di console cloud atau menjalankan skrip
+sekali pakai — dan hasilnya: tiap server perlahan jadi "beda sendiri" (snowflake server), tak ada yang
+tahu kenapa setelan tertentu dipilih, dan mengulang setup di lingkungan baru mustahil persis sama.
+Kalau orang yang membuatnya keluar, pengetahuannya ikut hilang. Menulis infrastruktur sebagai kode yang
+bisa di-review, di-versi, dan dijalankan ulang menjawab semua itu — dan itulah revolusi yang dibawa Terraform.
+
+## Cerita
+
+Selamat datang di puncak petualangan: **Arsitek Dunia**. Sebelum kamu pegang alat sihirnya,
+kamu perlu ngerti dulu KENAPA arsitek modern gak lagi menumpuk batu manual satu-satu —
+dan kenapa "menulis kode buat bangun infrastruktur" jadi revolusi yang mengubah cara dunia
+software dibangun.
+
+## Konsep
+
+- **DevOps** = pergeseran dari "Dev lempar kode lewat tembok ke Ops" jadi kerja bareng — inti
+  nilainya CAMS (Culture, Automation, Measurement, Sharing), tapi buku ini fokus ke satu:
+  **automasi**.
+- **Infrastructure as Code (IaC)** = kamu tulis DAN jalankan kode buat mendefinisikan,
+  men-deploy, mengubah, dan menghapus infrastruktur — bukan klik-klik manual di dashboard
+  cloud atau ketik perintah shell satu-satu.
+- **5 kategori alat IaC**:
+  1. **Ad hoc scripts** (Bash/Python biasa) — fleksibel tapi gampang jadi spageti kalau dipakai
+     buat infrastruktur besar
+  2. **Configuration management tools** (Chef, Puppet, Ansible, SaltStack) — install & kelola
+     software di server yang SUDAH ADA, dengan konvensi kode & **idempotency** bawaan
+  3. **Server templating tools** (Docker, Packer) — bikin image server yang sudah lengkap
+     terkonfigurasi
+  4. **Orchestration tools** (Kubernetes) — kelola banyak kontainer/server sebagai satu sistem
+  5. **Provisioning tools** (Terraform) — bikin server, database, jaringan itu SENDIRI dari nol,
+     bukan cuma isi softwarenya
+- **Idempotent** = kode yang hasilnya SAMA berapa kali pun dijalankan ulang — beda dari script
+  ad hoc biasa yang harus manual dicek "folder ini udah ada belum" tiap kali.
+
+## Mekanisme
+
+Kelima kategori alat IaC menyelesaikan lapisan berbeda, dan kunci membedakannya: apa yang mereka
+"buat". Config management (Ansible/Chef) mengelola software DI ATAS server yang sudah ada; server
+templating (Packer/Docker) memanggang image; orchestration (Kubernetes) menjalankan banyak kontainer;
+sedangkan **provisioning** (Terraform) membuat infrastruktur mentahnya sendiri — server, jaringan,
+database — dari nol. Yang membuat pendekatan kode ini andal adalah **idempotency**: alih-alih skrip
+yang harus kamu ajari "cek dulu apakah ini sudah ada", Terraform membandingkan keadaan diinginkan dengan
+kenyataan lalu hanya menerapkan selisihnya, jadi menjalankannya berkali-kali menghasilkan hasil yang sama.
+
+## Command
+
+Bab ini murni konsep pengantar — belum ada perintah Terraform yang diperkenalkan (baru
+mulai di Bab 2). Yang perlu kamu bawa dari bab ini:
+
+- Snowflake servers (tiap server beda konfigurasi dikit-dikit karena diubah manual) adalah
+  MASALAH yang IaC selesaikan — disebut *configuration drift*
+- Terraform masuk kategori **provisioning tool**: dia yang bikin infrastruktur MENTAH-nya
+  (server, network, database), beda dari Ansible/Chef yang kelola software DI ATAS server yang
+  sudah ada
+
+**Kapan ini kepakai:**
+
+- Tim masih klik-klik manual di console AWS/GCP tiap deploy → mulai pertimbangkan IaC
+- Server-server production "beda-beda dikit" tanpa alasan jelas → tanda configuration drift,
+  butuh IaC yang idempotent
+- Butuh bikin infrastruktur dari nol (bukan cuma install software) → itu kerjaan provisioning
+  tool kayak Terraform, bukan config management tool
+
+## Jebakan Umum
+
+- Mengira Terraform menggantikan Ansible/Chef (atau sebaliknya) — mereka menyelesaikan lapisan berbeda;
+  Terraform membuat infrastrukturnya, config management mengatur software di atasnya, sering dipakai bersama
+- Tetap mengubah infrastruktur manual di console sambil memakai IaC — menimbulkan configuration drift
+  yang bikin kode tak lagi cocok kenyataan; setelah pakai IaC, ubah lewat kode saja
+
+## Referensi
+
+Sumber: **Terraform: Up and Running** (Yevgeniy Brikman) — Chapter 1 (Why Terraform):
+kebangkitan DevOps, definisi Infrastructure as Code, lima kategori alat IaC (ad hoc scripts,
+configuration management, server templating, orchestration, provisioning), dan konsep
+idempotency.
+
+Selanjutnya: **Cetak Biru Pertama** — kamu akan memasang Terraform dan menulis konfigurasi
+pertamamu untuk membuat infrastruktur nyata.
